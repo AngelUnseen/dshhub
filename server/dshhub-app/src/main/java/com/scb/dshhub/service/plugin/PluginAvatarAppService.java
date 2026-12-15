@@ -104,7 +104,7 @@ public class PluginAvatarAppService {
         }
         obsolete.add(sourceKey);
         deleteOnCommit(plugin, namespace, obsolete);
-        record(plugin, actor, AuditAction.PLUGIN_AVATAR_SAVED, context);
+        record(plugin, actor, AuditAction.SUBMIT_PLUGIN_AVATAR, context);
         index.rebuild();
     }
 
@@ -117,7 +117,7 @@ public class PluginAvatarAppService {
         plugin.setActiveAvatarId(null);
         plugins.save(plugin);
         deleteOnCommit(plugin, namespace, List.of(previous));
-        record(plugin, actor, AuditAction.PLUGIN_AVATAR_REMOVED, context);
+        record(plugin, actor, AuditAction.DELETE_PLUGIN_AVATAR, context);
         index.rebuild();
     }
 

@@ -106,7 +106,7 @@ public class SkillReviewAppService {
                                     String reason,
                                     AuditRequestContext auditContext) {
         SkillRating review = ratingService.hideReview(reviewId, moderatorId, reason);
-        recordModerationAudit(AuditAction.SKILL_REVIEW_HIDE, review, moderatorId, reason, auditContext);
+        recordModerationAudit(AuditAction.HIDE_SKILL_RATING, review, moderatorId, reason, auditContext);
         return toModerationResponse(review);
     }
 
@@ -115,7 +115,7 @@ public class SkillReviewAppService {
                                        String moderatorId,
                                        AuditRequestContext auditContext) {
         SkillRating review = ratingService.restoreReview(reviewId, moderatorId);
-        recordModerationAudit(AuditAction.SKILL_REVIEW_RESTORE, review, moderatorId, null, auditContext);
+        recordModerationAudit(AuditAction.RESTORE_SKILL_RATING, review, moderatorId, null, auditContext);
         return toModerationResponse(review);
     }
 

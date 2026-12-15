@@ -102,7 +102,7 @@ class SkillReviewModerationFlowIntegrationTest {
                 .filter(log -> "SKILL_REVIEW".equals(log.getTargetType()))
                 .map(AuditLog::getAction)
                 .toList();
-        assertThat(actions).contains("SKILL_REVIEW_HIDE", "SKILL_REVIEW_RESTORE");
+        assertThat(actions).contains("HIDE_SKILL_RATING", "RESTORE_SKILL_RATING");
     }
 
     @Test

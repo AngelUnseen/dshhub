@@ -94,7 +94,7 @@ class PluginPublishRetryServiceTest {
     }
 
     @Test
-    @DisplayName("作者本人可重试：计数清零、原因清掉、回队列，审计 PLUGIN_VERSION_PUBLISH_RETRIED")
+    @DisplayName("作者本人可重试：计数清零、原因清掉、回队列，审计 REPUBLISH_PLUGIN_PACKAGE")
     void authorCanRetryAndTheAuditIsRecordedOnce() {
         version.failPublication();
         stoppedTask();
@@ -110,7 +110,7 @@ class PluginPublishRetryServiceTest {
         var action = ArgumentCaptor.forClass(AuditAction.class);
         verify(audit).record(eq(AUTHOR), action.capture(), eq("PLUGIN_VERSION"), eq(VERSION_ID),
                 eq("request-test"), any(), any(), anyString());
-        assertThat(action.getValue()).isEqualTo(AuditAction.PLUGIN_VERSION_PUBLISH_RETRIED);
+        assertThat(action.getValue()).isEqualTo(AuditAction.REPUBLISH_PLUGIN_PACKAGE);
 
         // 幂等：已在队列中等候时重复调用不改首次审计。
         service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null);

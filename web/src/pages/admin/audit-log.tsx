@@ -27,54 +27,48 @@ interface AuditActionGroup {
  * 筛选项的动作码。技能与插件两侧成对出现：漏一侧会让管理员在审计页
  * 找不到对应动作，只能改用全量列表翻页。
  *
- * 这里刻意不列全部 141 个动作码——头像机审、文件浏览这类高频噪声动作留在
+ * 这里刻意不列全部动作码——头像机审、文件浏览这类高频噪声动作留在
  * 全量列表里，筛选只暴露治理与生命周期主干。
  */
 const ACTION_GROUPS: readonly AuditActionGroup[] = [
   {
     labelKey: 'auditLog.filterGroup.skillGovernance',
     actions: [
-      'SKILL_SUBMIT_REVIEW',
-      'SKILL_CONFIRM_PUBLISH',
-      'SKILL_REVIEW_WITHDRAW',
+      'SUBMIT_SKILL_REVIEW',
+      'CONFIRM_SKILL_PUBLISH',
       'RERELEASE_SKILL_VERSION',
       'DELETE_SKILL_VERSION',
       'DELETE_SKILL_HARD',
-      'REVOKE_PROMOTION_TARGET',
+      'REVOKE_SKILL_PROMOTION_TARGET',
       'YANK_SKILL_VERSION',
       'HIDE_SKILL',
       'UNHIDE_SKILL',
       'ARCHIVE_SKILL',
       'UNARCHIVE_SKILL',
-      'SKILL_VISIBILITY_CHANGED',
-      'SKILL_VISIBILITY_SUBMITTED',
+      'CHANGE_SKILL_VISIBILITY',
+      'SUBMIT_SKILL_VISIBILITY',
     ],
   },
   {
     labelKey: 'auditLog.filterGroup.pluginGovernance',
     actions: [
-      'PLUGIN_VERSION_ACCEPTED',
-      'PLUGIN_SUBMIT_REVIEW',
-      'PLUGIN_CONFIRM_PUBLISH',
-      'PLUGIN_REVIEW_WITHDRAW',
+      'SUBMIT_PLUGIN_REVIEW',
+      'CONFIRM_PLUGIN_PUBLISH',
       'RERELEASE_PLUGIN_VERSION',
       'DELETE_PLUGIN_VERSION',
-      'DELETE_PLUGIN',
-      'PLUGIN_VERSION_LISTED',
-      'PLUGIN_VERSION_UPLOADED',
-      'PLUGIN_VERSION_AWAITING_REVIEW',
-      'PLUGIN_VERSION_PUBLISH_FAILED',
-      'PLUGIN_VERSION_PUBLISH_RETRY',
-      'PLUGIN_VERSION_REVIEW_APPROVED',
-      'PLUGIN_VERSION_REVIEW_REJECTED',
-      'PLUGIN_VISIBILITY_CHANGED',
-      'PLUGIN_VISIBILITY_SUBMITTED',
+      'DELETE_PLUGIN_HARD',
+      'CHANGE_PLUGIN_VISIBILITY',
+      'SUBMIT_PLUGIN_VISIBILITY',
       'YANK_PLUGIN_VERSION',
       'HIDE_PLUGIN',
       'UNHIDE_PLUGIN',
       'ARCHIVE_PLUGIN',
       'UNARCHIVE_PLUGIN',
     ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.security',
+    actions: ['RETRY_SECURITY_SCAN'],
   },
   {
     labelKey: 'auditLog.filterGroup.review',
@@ -102,7 +96,7 @@ const ACTION_GROUPS: readonly AuditActionGroup[] = [
   },
   {
     labelKey: 'auditLog.filterGroup.platform',
-    actions: ['COMPAT_PUBLISH', 'REBUILD_SEARCH_INDEX'],
+    actions: ['PUBLISH_SKILL_COMPAT', 'REBUILD_SEARCH_INDEX'],
   },
 ]
 

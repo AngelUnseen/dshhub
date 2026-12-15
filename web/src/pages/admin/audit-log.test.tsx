@@ -119,12 +119,10 @@ describe('AuditLogPage', () => {
     const html = renderToStaticMarkup(<AuditLogPage />)
 
     for (const labelKey of [
-      'auditAction.pluginSubmitReview',
-      'auditAction.pluginConfirmPublish',
-      'auditAction.pluginReviewWithdraw',
-      'auditAction.pluginVersionListed',
-      'auditAction.pluginVersionPublishFailed',
-      'auditAction.pluginVisibilityChanged',
+      'auditAction.submitPluginReview',
+      'auditAction.confirmPluginPublish',
+      'auditAction.submitPluginVisibility',
+      'auditAction.changePluginVisibility',
     ]) {
       expect(html).toContain(labelKey)
     }
@@ -143,7 +141,7 @@ describe('AuditLogPage', () => {
       data: {
         items: [{
           id: 1,
-          action: 'PLUGIN_CONFIRM_PUBLISH',
+          action: 'CONFIRM_PLUGIN_PUBLISH',
           userId: 'admin',
           username: 'Admin',
           ipAddress: '127.0.0.1',
@@ -160,8 +158,8 @@ describe('AuditLogPage', () => {
     })
 
     const html = renderToStaticMarkup(<AuditLogPage />)
-    expect(html).toContain('auditAction.pluginConfirmPublish')
-    expect(html).not.toContain('>PLUGIN_CONFIRM_PUBLISH<')
+    expect(html).toContain('auditAction.confirmPluginPublish')
+    expect(html).not.toContain('>CONFIRM_PLUGIN_PUBLISH<')
   })
 
   it('wraps the detail cell so the full value is available on hover', () => {

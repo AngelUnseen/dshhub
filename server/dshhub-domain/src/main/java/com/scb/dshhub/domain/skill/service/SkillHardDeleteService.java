@@ -161,7 +161,7 @@ public class SkillHardDeleteService {
 
         auditLogService.record(
                 actorUserId,
-                preservePromotionHistory ? AuditAction.REVOKE_PROMOTION_TARGET : AuditAction.DELETE_SKILL_HARD,
+                preservePromotionHistory ? AuditAction.REVOKE_SKILL_PROMOTION_TARGET : AuditAction.DELETE_SKILL_HARD,
                 "SKILL",
                 skill.getId(),
                 requestId,

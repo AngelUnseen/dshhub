@@ -240,7 +240,7 @@ class SkillHardDeleteServiceTest {
                         && keys.contains("target/unique/README.md")
                         && keys.contains("packages/7/22/bundle.zip")));
         verify(promotionRequestRepository, never()).deleteBySourceSkillIdOrTargetSkillId(7L, 7L);
-        verify(auditLogService).record(eq("admin-1"), eq(AuditAction.REVOKE_PROMOTION_TARGET),
+        verify(auditLogService).record(eq("admin-1"), eq(AuditAction.REVOKE_SKILL_PROMOTION_TARGET),
                 eq("SKILL"), eq(7L), eq(null), eq(null), eq(null),
                 eq("{\"namespaceId\":9,\"slug\":\"demo-skill\"}"));
     }

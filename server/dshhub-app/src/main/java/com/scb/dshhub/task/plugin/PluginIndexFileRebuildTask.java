@@ -1,6 +1,5 @@
 package com.scb.dshhub.task.plugin;
 
-import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import com.scb.dshhub.config.PluginIndexSchedulingConfig;
@@ -12,7 +11,6 @@ import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
-import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.infra.plugin.index.PluginIndexFileService;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import io.micrometer.core.instrument.Counter;
@@ -45,7 +43,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * </ol>
  *
  * <p>刻意<b>不产生 {@code PLUGIN_*} 错误码</b>（裁决 D10）：那是用户可见契约，
- * {@code LocalizedDomainException} 会拒绝未冻结的码；索引构建失败是后台事件，只进日志、指标与审计。
+ * {@code LocalizedDomainException} 会拒绝未冻结的码；索引构建失败是后台事件，只进日志与指标。
  */
 @Component
 public class PluginIndexFileRebuildTask {
@@ -60,7 +58,6 @@ public class PluginIndexFileRebuildTask {
     private final PluginIndexService pluginIndexService;
     private final PluginIndexStateRepository pluginIndexStateRepository;
     private final PluginIndexFileService pluginIndexFileService;
-    private final AuditLogService auditLogService;
     private final TransactionTemplate transactionTemplate;
     private final MeterRegistry meterRegistry;
     private final Timer buildTimer;
@@ -72,7 +69,6 @@ public class PluginIndexFileRebuildTask {
     public PluginIndexFileRebuildTask(PluginIndexService pluginIndexService,
                                       PluginIndexStateRepository pluginIndexStateRepository,
                                       PluginIndexFileService pluginIndexFileService,
-                                      AuditLogService auditLogService,
                                       PlatformTransactionManager transactionManager,
                                       MeterRegistry meterRegistry,
                                       Clock clock,
@@ -80,7 +76,6 @@ public class PluginIndexFileRebuildTask {
         this.pluginIndexService = pluginIndexService;
         this.pluginIndexStateRepository = pluginIndexStateRepository;
         this.pluginIndexFileService = pluginIndexFileService;
-        this.auditLogService = auditLogService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.meterRegistry = meterRegistry;
         this.clock = clock;
@@ -230,13 +225,6 @@ public class PluginIndexFileRebuildTask {
                     state.releaseWithError(claim.claimedAt(), lastError);
                     pluginIndexStateRepository.save(state);
                 }));
-        try {
-            auditLogService.record("system", AuditAction.PLUGIN_INDEX_BUILD_FAILED, "PLUGIN_INDEX_STATE",
-                    (long) STATE_ID, null, null, null,
-                    "{\"gen\":" + claim.gen() + ",\"error\":\"" + lastError.replace("\"", "'") + "\"}");
-        } catch (RuntimeException e) {
-            log.warn("Failed to audit the plugin index build failure: {}", e.getClass().getSimpleName());
-        }
         log.warn("Plugin index generation {} not published; keeping the previous index. {}",
                 claim.gen(), lastError);
     }

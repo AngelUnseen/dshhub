@@ -1,12 +1,8 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
@@ -26,7 +22,6 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitRouting;
 import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
-import com.scb.dshhub.observability.RequestIdAccessor;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
  * worker 的持久化边界：每个方法都是一个短事务，网络调用留在事务之外。
  *
  * <p>运行时状态机、扫描轮次与代发任务都以 {@code plugin_version} 为键：这里不存在第二个
- * 状态载体，也没有「提交单」可回查。把"状态迁移 + 审计 + 索引标脏"放在同一个事务里，
+ * 状态载体，也没有「提交单」可回查。状态迁移与「索引标脏」放在同一个事务里，
  * 是为了让"版本说已上架"和"索引该重建"两件事不会只落一半；跨步骤的长操作
  * （读暂存包、扫描、代发）刻意留在事务外，否则一次 120s 的扫描会一直占着数据库连接。
  */
@@ -57,21 +52,16 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
     private final PluginPublicationTaskRepository publicationTasks;
     private final PluginIndexStateRepository indexStates;
     private final PluginAvatarAppService avatarAvatars;
-    private final AuditLogService auditLogService;
-    private final RequestIdAccessor requestIdAccessor;
     private final PluginSubmitRetryPolicy retryPolicy;
     private final Clock clock;
     private final ReviewTaskRepository reviewTasks;
     private final org.springframework.context.ApplicationEventPublisher events;
-    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public PluginVersionStateService(PluginRepository plugins,
                                      PluginVersionRepository versions,
                                      PluginPublicationTaskRepository publicationTasks,
                                      PluginIndexStateRepository indexStates,
                                      PluginAvatarAppService avatarAvatars,
-                                     AuditLogService auditLogService,
-                                     RequestIdAccessor requestIdAccessor,
                                      PluginSubmitRetryPolicy retryPolicy,
                                      Clock clock,
                                      ReviewTaskRepository reviewTasks,
@@ -81,8 +71,6 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         this.publicationTasks = publicationTasks;
         this.indexStates = indexStates;
         this.avatarAvatars = avatarAvatars;
-        this.auditLogService = auditLogService;
-        this.requestIdAccessor = requestIdAccessor;
         this.retryPolicy = retryPolicy;
         this.clock = clock;
         this.reviewTasks = reviewTasks;
@@ -148,8 +136,6 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
             version.queueInternalPublication();
             versions.save(version);
             publicationTasks.save(new PluginPublicationTask(versionId, Instant.now(clock)));
-            recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_PUBLISH_SCHEDULED, versionId,
-                    Map.of("version", version.getVersion()));
             return;
         }
         version.markPublished(Instant.now(clock));
@@ -159,8 +145,6 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         avatarAvatars.activate(version, plugin, null);
         plugins.save(plugin);
         markIndexDirty();
-        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_LISTED, versionId,
-                Map.of("version", version.getVersion()));
     }
 
     /**
@@ -178,25 +162,11 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
 
         boolean reviewRequired = requiresReview(plugin) && !version.isAutoPublish();
         // Only the round that still owns the version may move it; a direct-publish version keeps
-        // its publication state and only gains the audit.
+        // its publication state.
         if (version.getStatus() == PluginVersionStatus.SCANNING) {
             version.completeScan(reviewRequired);
         }
         versions.save(version);
-
-        if (reviewRequired && version.getStatus() == PluginVersionStatus.PENDING_REVIEW) {
-            recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_AWAITING_REVIEW, versionId,
-                    Map.of("version", version.getVersion()));
-            return;
-        }
-        if (!version.isAutoPublish()) {
-            recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_UPLOADED, versionId,
-                    Map.of("version", version.getVersion()));
-            return;
-        }
-        // Direct publish: the version was already released at acceptance, the scan is only an audit.
-        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_LISTED, versionId,
-                Map.of("version", version.getVersion()));
     }
 
     @Override
@@ -208,12 +178,6 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         }
         version.failScan();
         versions.save(version);
-        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_SCAN_FAILED, versionId,
-                Map.of("version", version.getVersion(), "errorCode", sanitize(failureReason)));
-    }
-
-    private static String sanitize(String value) {
-        return value == null ? "PLUGIN_SCAN_FAILED" : truncate(value, 64);
     }
 
     @Transactional
@@ -251,7 +215,6 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         PluginPublicationTask task = requirePublicationTask(versionId);
         Instant now = Instant.now(clock);
         task.retry(owner, now, nextAttemptAt, errorCode);
-        markQueuedVersionRetry(versionId, errorCode, nextAttemptAt);
         publicationTasks.save(task);
     }
 
@@ -259,7 +222,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
     public void failPublicationTask(Long versionId, String owner, String errorCode) {
         PluginPublicationTask task = requirePublicationTask(versionId);
         task.fail(owner, Instant.now(clock), errorCode);
-        markQueuedVersionFailed(versionId, errorCode);
+        markQueuedVersionFailed(versionId);
         publicationTasks.save(task);
     }
 
@@ -289,45 +252,17 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         avatarAvatars.activate(version, plugin, staged);
         plugins.save(plugin);
         markIndexDirty();
-
-        Map<String, Object> detail = Map.of(
-                "version", version.getVersion(),
-                "packageName", plugin.getPackageName(),
-                "sourceType", version.getSubmissionSource().dbValue());
-        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_LISTED, versionId, detail);
-        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_LISTED, versionId, detail);
-    }
-
-    /**
-     * 队列态可重试失败（design §4.6 的 5xx/网络分支）：版本仍停在 {@code PUBLISHING}，
-     * 计数与退避时间只由任务行推进；审计 {@code PLUGIN_PUBLISH_RETRY}（warning 级语义）。
-     */
-    @Transactional
-    public void markQueuedVersionRetry(Long versionId, String sanitizedErrorCode, Instant nextAttemptAt) {
-        PluginVersion version = requireVersion(versionId);
-        // 版本状态不变，无需回写：重试线索全部在 plugin_publication_task 上。
-        PluginPublicationTask task = requirePublicationTask(versionId);
-        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_PUBLISH_RETRY, versionId,
-                Map.of("version", version.getVersion(),
-                        "errorCode", sanitizedErrorCode,
-                        "level", "warning",
-                        "publishAttempt", task.getAttemptCount(),
-                        "nextAttemptAt", nextAttemptAt.toString()));
     }
 
     /**
      * 队列态停机（4xx 不可重试，或重试耗尽）：版本进入 {@code PUBLISH_FAILED}，
-     * 脱敏原因由任务行的 {@code last_error_code} 持有；审核结论不回滚；审计 {@code PLUGIN_PUBLISH_FAILED}。
+     * 脱敏原因由任务行的 {@code last_error_code} 持有；审核结论不回滚。
      */
     @Transactional
-    public void markQueuedVersionFailed(Long versionId, String sanitizedErrorCode) {
+    public void markQueuedVersionFailed(Long versionId) {
         PluginVersion version = requireVersion(versionId);
         version.failPublication();
         versions.save(version);
-        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_PUBLISH_FAILED, versionId,
-                Map.of("version", version.getVersion(),
-                        "errorCode", sanitizedErrorCode,
-                        "retryable", false));
     }
 
     private PluginVersion requireVersion(Long versionId) {
@@ -440,33 +375,4 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         }
     }
 
-    private String toJson(Object value) {
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("failed to serialize scan report content", e);
-        }
-    }
-
-    private void recordVersion(String actor, AuditAction action, Long versionId, Map<String, Object> detail) {
-        auditLogService.record(actor, action, "PLUGIN_VERSION", versionId,
-                requestIdAccessor.current(), null, null, toJson(detail));
-    }
-
-    /** 用户在界面上发起的动作带客户端上下文，便于事后区分「谁在什么时候点的重试」。 */
-    private void recordVersion(String actor, AuditAction action, Long versionId, Map<String, Object> detail,
-                               com.scb.dshhub.service.AuditRequestContext context) {
-        auditLogService.record(actor, action, "PLUGIN_VERSION", versionId,
-                requestIdAccessor.current(),
-                context == null ? null : context.clientIp(),
-                context == null ? null : context.userAgent(),
-                toJson(detail));
-    }
-
-    private static String truncate(String value, int max) {
-        if (value == null) {
-            return null;
-        }
-        return value.length() <= max ? value : value.substring(0, max);
-    }
 }

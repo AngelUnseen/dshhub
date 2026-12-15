@@ -129,7 +129,7 @@ public class PluginVersionAcceptService {
                 if (!PluginGovernanceService.isReplaceableAtPublish(matched.getStatus())) {
                     throw bumpVersion(pkg, matched.getStatus().name());
                 }
-                governance.replaceUnpublishedVersion(owner, matched, actorId, requestIdAccessor.current());
+                governance.replaceUnpublishedVersion(owner, matched);
             }
         }
         return createVersion(pkg, command, namespace, owner == null ? null : owner.getId(),
@@ -152,7 +152,7 @@ public class PluginVersionAcceptService {
                     .ifPresent(reviewTasks::delete);
             pending.withdrawReview();
             versions.save(pending);
-            auditLogService.record(actorId, AuditAction.PLUGIN_REVIEW_WITHDRAW, "PLUGIN_VERSION", pending.getId(),
+            auditLogService.record(actorId, AuditAction.REVIEW_WITHDRAW, "PLUGIN_VERSION", pending.getId(),
                     requestIdAccessor.current(), null, null,
                     toJson(Map.of("version", pending.getVersion(), "reason", "superseded_by_publish")));
         }
@@ -315,9 +315,6 @@ public class PluginVersionAcceptService {
         }
         created = versions.save(created);
 
-        recordAccepted(created, pkg, namespace.getId(), created.getAvatarUploadId() != null,
-                auditContext);
-
         // 元数据快照在受理时冻结：扫描完成不再需要重新读包（与技能侧解析即落库同义）。
         created = versionState.freezeMetadataSnapshot(created, PluginMetadataJson.toJson(presented));
 
@@ -381,26 +378,6 @@ public class PluginVersionAcceptService {
                         "version", pkg.version(),
                         "sourceType", pkg.source().dbValue(),
                         "existingStatus", existingStatus));
-    }
-
-    /** @param avatarAttached 本次受理是否带上了用户选填的头像（只记布尔，不记对象键） */
-    private void recordAccepted(PluginVersion version, PluginPackageIntakeService.Prepared pkg,
-                                Long namespaceId, boolean avatarAttached,
-                                AuditRequestContext auditContext) {
-        Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("packageName", pkg.packageName());
-        detail.put("version", version.getVersion());
-        detail.put("sourceType", pkg.source().dbValue());
-        detail.put("namespaceId", namespaceId);
-        detail.put("versionId", version.getId());
-        detail.put("sha512", pkg.sha512());
-        detail.put("avatar", avatarAttached);
-        // 刻意不写对象键与上传文件名：裸对象 key 不进审计 detail（决策定稿 §四「不外溢」）。
-        auditLogService.record(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_ACCEPTED,
-                "PLUGIN_VERSION", version.getId(), requestIdAccessor.current(),
-                auditContext == null ? null : auditContext.clientIp(),
-                auditContext == null ? null : auditContext.userAgent(),
-                toJson(detail));
     }
 
     private String toJson(Map<String, Object> detail) {

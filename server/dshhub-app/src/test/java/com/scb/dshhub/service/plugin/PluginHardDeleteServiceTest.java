@@ -73,7 +73,7 @@ class PluginHardDeleteServiceTest {
                 keys -> keys.contains("plugin-packages/11/package.tgz")
                         && keys.contains("plugins/11/package.json")
                         && keys.contains("plugin/icon/demo.png")));
-        verify(audit).record(eq("admin"), eq(AuditAction.DELETE_PLUGIN), eq("PLUGIN"), eq(7L),
+        verify(audit).record(eq("admin"), eq(AuditAction.DELETE_PLUGIN_HARD), eq("PLUGIN"), eq(7L),
                 isNull(), isNull(), isNull(), any());
         verify(compensation, never()).recordFailure(any(), any(), any(), anyList(), any());
     }

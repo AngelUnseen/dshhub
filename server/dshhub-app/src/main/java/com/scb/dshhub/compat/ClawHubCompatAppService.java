@@ -474,7 +474,7 @@ public class ClawHubCompatAppService {
                                           String detailJson) {
         auditLogService.record(
                 userId,
-                AuditAction.COMPAT_PUBLISH,
+                AuditAction.PUBLISH_SKILL_COMPAT,
                 "SKILL_VERSION",
                 versionId,
                 requestIdAccessor.current(),

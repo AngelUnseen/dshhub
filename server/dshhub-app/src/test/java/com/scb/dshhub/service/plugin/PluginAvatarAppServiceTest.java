@@ -97,7 +97,7 @@ class PluginAvatarAppServiceTest {
         } finally {
             clearSynchronization();
         }
-        verify(audit).record(eq("owner"), eq(AuditAction.PLUGIN_AVATAR_SAVED), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("owner"), eq(AuditAction.SUBMIT_PLUGIN_AVATAR), eq("PLUGIN"), eq(2L),
                 isNull(), isNull(), isNull(), isNull());
         verify(index).rebuild();
     }
@@ -156,7 +156,7 @@ class PluginAvatarAppServiceTest {
         } finally {
             clearSynchronization();
         }
-        verify(audit).record(eq("owner"), eq(AuditAction.PLUGIN_AVATAR_REMOVED), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("owner"), eq(AuditAction.DELETE_PLUGIN_AVATAR), eq("PLUGIN"), eq(2L),
                 isNull(), isNull(), isNull(), isNull());
         verify(index).rebuild();
     }

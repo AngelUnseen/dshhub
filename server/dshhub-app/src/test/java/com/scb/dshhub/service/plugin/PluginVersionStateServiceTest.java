@@ -1,18 +1,13 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
@@ -23,7 +18,6 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.security.SecurityVerdict;
@@ -32,18 +26,14 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
-import com.scb.dshhub.observability.RequestIdAccessor;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
@@ -70,7 +60,6 @@ class PluginVersionStateServiceTest {
     private PluginPublicationTaskRepository publicationTasks;
     private PluginIndexStateRepository indexStates;
     private ReviewTaskRepository reviewTasks;
-    private AuditLogService auditLogService;
     private org.springframework.context.ApplicationEventPublisher events;
     private PluginVersionStateService service;
 
@@ -81,7 +70,6 @@ class PluginVersionStateServiceTest {
         publicationTasks = mock(PluginPublicationTaskRepository.class);
         indexStates = mock(PluginIndexStateRepository.class);
         reviewTasks = mock(ReviewTaskRepository.class);
-        auditLogService = mock(AuditLogService.class);
         events = mock(org.springframework.context.ApplicationEventPublisher.class);
 
         when(reviewTasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -89,8 +77,7 @@ class PluginVersionStateServiceTest {
 
         service = new PluginVersionStateService(plugins, versions, publicationTasks,
                 indexStates, mock(PluginAvatarAppService.class),
-                auditLogService,
-                mock(RequestIdAccessor.class), new PluginSubmitRetryPolicy(5), clock,
+                new PluginSubmitRetryPolicy(5), clock,
                 reviewTasks, events);
     }
 
@@ -209,36 +196,14 @@ class PluginVersionStateServiceTest {
     }
 
     @Test
-    @DisplayName("a retryable publication failure advances the counter but keeps PUBLISHING")
-    void queuedVersionRetryAdvancesOnlyTheCounter() {
-        PluginVersion version = queuedVersion(PluginSubmitSource.ZIP);
-        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
-        var task = new com.scb.dshhub.domain.plugin.PluginPublicationTask(VERSION_ID, Instant.now(clock));
-        org.springframework.test.util.ReflectionTestUtils.setField(task, "attemptCount", 1);
-        when(publicationTasks.findByVersionId(VERSION_ID)).thenReturn(Optional.of(task));
-
-        service.markQueuedVersionRetry(VERSION_ID, "PLUGIN_NPM_REGISTRY_UNREACHABLE",
-                Instant.now(clock).plusSeconds(4));
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(task.getAttemptCount()).isEqualTo(1);
-        ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
-        verify(auditLogService).record(eq("user-1"), eq(AuditAction.PLUGIN_VERSION_PUBLISH_RETRY), eq("PLUGIN_VERSION"),
-                eq(VERSION_ID), any(), any(), any(), detail.capture());
-        assertThat(detail.getValue()).contains("PLUGIN_NPM_REGISTRY_UNREACHABLE");
-    }
-
-    @Test
-    @DisplayName("a stopped publication keeps the sanitized reason and never reverts the verdict")
+    @DisplayName("a stopped publication never reverts the verdict")
     void queuedVersionFailureStopsWithoutRevertingTheVerdict() {
         PluginVersion version = queuedVersion(PluginSubmitSource.ZIP);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
 
-        service.markQueuedVersionFailed(VERSION_ID, "PLUGIN_NPM_UNAUTHORIZED");
+        service.markQueuedVersionFailed(VERSION_ID);
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        verify(auditLogService).record(eq("user-1"), eq(AuditAction.PLUGIN_VERSION_PUBLISH_FAILED), eq("PLUGIN_VERSION"),
-                eq(VERSION_ID), any(), any(), any(), any());
     }
 
     @Test

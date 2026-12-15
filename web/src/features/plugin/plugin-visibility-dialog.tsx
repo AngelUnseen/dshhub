@@ -50,7 +50,11 @@ export function PluginVisibilityDialog({ namespace, slug, visibility, disabled =
     onError: (cause) => setError(cause instanceof Error ? cause.message : t('skillVisibility.failed')),
   })
   const withdrawal = useMutation({
-    mutationFn: () => fetchJson<Result>(path + '/withdraw', { method: 'POST', headers: getCsrfHeaders() }),
+    mutationFn: async () => {
+      const reviewTaskId = state.data?.reviewTaskId
+      if (!reviewTaskId) throw new Error(t('skillVisibility.failed'))
+      await fetchJson<void>(WEB_API_PREFIX + '/reviews/' + reviewTaskId + '/withdraw', { method: 'POST', headers: getCsrfHeaders() })
+    },
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['plugins'] }),

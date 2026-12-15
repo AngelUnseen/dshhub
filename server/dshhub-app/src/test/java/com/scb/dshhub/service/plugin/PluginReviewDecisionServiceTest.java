@@ -43,7 +43,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
-import org.mockito.Mockito;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class PluginReviewDecisionServiceTest {
@@ -121,7 +120,7 @@ class PluginReviewDecisionServiceTest {
         verifyNoInteractions(index);
 
         var detail = ArgumentCaptor.forClass(String.class);
-        verify(audit).record(eq(reviewer), eq(approve ? AuditAction.PLUGIN_VERSION_REVIEW_APPROVED : AuditAction.PLUGIN_VERSION_REVIEW_REJECTED),
+        verify(audit).record(eq(reviewer), eq(approve ? AuditAction.REVIEW_APPROVE : AuditAction.REVIEW_REJECT),
                 eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), detail.capture());
         var json = mapper.readTree(detail.getValue());
         assertThat(json.path("selfReview").isBoolean()).isTrue();
@@ -153,11 +152,8 @@ class PluginReviewDecisionServiceTest {
         verify(version, never()).queueInternalPublication();
         verify(version).markPublished(any(Instant.class));
         verify(index).rebuild();
-        var actions = ArgumentCaptor.forClass(AuditAction.class);
-        verify(audit, Mockito.times(2)).record(eq("admin"), actions.capture(),
+        verify(audit).record(eq("admin"), eq(AuditAction.REVIEW_APPROVE),
                 eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), anyString());
-        assertThat(actions.getAllValues()).containsExactly(
-                AuditAction.PLUGIN_VERSION_REVIEW_APPROVED, AuditAction.PLUGIN_VERSION_LISTED);
     }
 
     @Test
@@ -293,11 +289,8 @@ class PluginReviewDecisionServiceTest {
                 com.scb.dshhub.domain.review.ReviewDecisionMethod.SYSTEM_AUTOMATIC, "scan-1");
         verify(version).markPublished(any(Instant.class));
         verify(index).rebuild();
-        var actions = ArgumentCaptor.forClass(AuditAction.class);
-        verify(audit, Mockito.times(2)).record(eq("system"), actions.capture(),
-                eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), anyString());
-        assertThat(actions.getAllValues()).containsExactly(
-                AuditAction.PLUGIN_VERSION_REVIEW_APPROVED, AuditAction.PLUGIN_VERSION_LISTED);
+        // 与技能侧自动通过一致：系统免审不写审核审计。
+        verifyNoInteractions(audit);
     }
 
     @Test

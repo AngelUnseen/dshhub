@@ -11,8 +11,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.domain.audit.AuditAction;
-import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.Plugin;
@@ -76,7 +74,6 @@ class PluginIndexFileRebuildTaskTest {
     private PluginIndexStateRepository stateRepository;
     private PluginIndexFileService publisher;
     private PluginIndexReadCache readCache;
-    private AuditLogService auditLogService;
     private SimpleMeterRegistry meterRegistry;
     private PluginIndexState state;
     private PluginIndexFileRebuildTask worker;
@@ -88,7 +85,6 @@ class PluginIndexFileRebuildTaskTest {
         stateRepository = mock(PluginIndexStateRepository.class);
         publisher = mock(PluginIndexFileService.class);
         readCache = new PluginIndexReadCache(Clock.fixed(NOW, ZoneOffset.UTC), 60L);
-        auditLogService = mock(AuditLogService.class);
         meterRegistry = new SimpleMeterRegistry();
 
         state = PluginIndexState.seeded();
@@ -218,9 +214,6 @@ class PluginIndexFileRebuildTaskTest {
 
         assertThat(state.getLastError()).startsWith("V16: ");
         assertThat(state.getLastError()).doesNotContain("PLUGIN_");
-        // 审计动作名是运维口径，不是 API 错误码。
-        verify(auditLogService, times(1)).record(anyString(), any(AuditAction.class), anyString(), anyLong(),
-                any(), any(), any(), anyString());
     }
 
     @Test
@@ -289,7 +282,7 @@ class PluginIndexFileRebuildTaskTest {
     private PluginIndexFileRebuildTask newWorker(Duration lease) {
         PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
         when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
-        return new PluginIndexFileRebuildTask(indexService, stateRepository, publisher, auditLogService,
+        return new PluginIndexFileRebuildTask(indexService, stateRepository, publisher,
                 transactionManager, meterRegistry, Clock.fixed(NOW, ZoneOffset.UTC), lease);
     }
 

@@ -102,7 +102,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
             task.setStatus(approve ? ReviewTaskStatus.APPROVED : ReviewTaskStatus.REJECTED);
             task.setReviewedAt(Instant.now()); task.setReviewedBy(userId); task.setReviewComment(comment);
             task.recordDecision(ReviewDecisionMethod.HUMAN, null);
-            record(task, userId, approve ? AuditAction.PLUGIN_VISIBILITY_APPROVED : AuditAction.PLUGIN_VISIBILITY_REJECTED, comment, context);
+            record(task, userId, approve ? AuditAction.REVIEW_APPROVE : AuditAction.REVIEW_REJECT, comment, context);
             return task;
         }
         PluginVersion version = version(task);
@@ -124,13 +124,13 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
         task.setReviewedBy(userId);
         task.setReviewComment(comment);
         task.recordDecision(ReviewDecisionMethod.HUMAN, null);
-        record(task, userId, approve ? AuditAction.PLUGIN_VERSION_REVIEW_APPROVED : AuditAction.PLUGIN_VERSION_REVIEW_REJECTED, comment, context);
+        record(task, userId, approve ? AuditAction.REVIEW_APPROVE : AuditAction.REVIEW_REJECT, comment, context);
 
         if (!approve) {
             version.reject("PLUGIN_REVIEW_REJECTED");
             versions.save(version);
         } else {
-            releaseApproved(plugin, version, now, userId, task, context);
+            releaseApproved(plugin, version, now);
         }
         return task;
     }
@@ -174,8 +174,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
                 || !plugin.getId().equals(version.getPluginId())) {
             throw new DomainBadRequestException("review.unsupported_subject");
         }
-        record(task, "system", AuditAction.PLUGIN_VERSION_REVIEW_APPROVED, null, null);
-        releaseApproved(plugin, version, Instant.now(), "system", task, null);
+        releaseApproved(plugin, version, Instant.now());
         return true;
     }
 
@@ -185,8 +184,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
      * queued for internal publication. The container is saved before the version so the pointer and
      * the status land in one flush.
      */
-    private void releaseApproved(Plugin plugin, PluginVersion version, Instant now, String actor,
-                                 ReviewTask task, AuditRequestContext context) {
+    private void releaseApproved(Plugin plugin, PluginVersion version, Instant now) {
         // 与技能侧 ReviewService 一致：审核通过即把版本请求的可见范围写回容器，
         // 不等代发完成——范围是审批结论，不是上架结果。
         if (version.getRequestedVisibility() != null) {
@@ -200,7 +198,6 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
             avatarAvatars.activate(version, plugin, null);
             plugins.save(plugin);
             index.rebuild();
-            record(task, actor, AuditAction.PLUGIN_VERSION_LISTED, null, context);
         } else {
             // 审核通过与内部代发任务同一事务登记：提交后由任务 worker 领走。
             version.queueInternalPublication();

@@ -56,7 +56,7 @@ class PluginVisibilityAppServiceTest {
         assertThat(plugin.getVisibility()).isEqualTo(to);
         assertThat(plugin.getUpdatedAt()).isEqualTo(clock.instant());
         verify(index).rebuild();
-        verify(audit).record(eq("author"), eq(AuditAction.PLUGIN_VISIBILITY_CHANGED), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("author"), eq(AuditAction.CHANGE_PLUGIN_VISIBILITY), eq("PLUGIN"), eq(2L),
                 any(), eq("127.0.0.1"), eq("test"),
                 eq("{\"previous\":\"%s\",\"requested\":\"%s\",\"reasonCode\":\"policy\"}".formatted(from, to)));
     }
@@ -129,9 +129,26 @@ class PluginVisibilityAppServiceTest {
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.getUpdatedBy()).isEqualTo("reviewer");
         verify(index).rebuild();
-        verify(audit).record(eq("reviewer"), eq(AuditAction.PLUGIN_VISIBILITY_CHANGED), eq("PLUGIN"), eq(2L), any(),
+        verify(audit).record(eq("reviewer"), eq(AuditAction.CHANGE_PLUGIN_VISIBILITY), eq("PLUGIN"), eq(2L), any(),
                 eq("127.0.0.1"), eq("test"), org.mockito.ArgumentMatchers.contains("\"reviewTaskId\":19"));
         org.mockito.Mockito.verify(versions, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void withdrawRecordsGenericReviewWithdrawAudit() {
+        Plugin plugin = givenPlugin(PluginVisibility.PRIVATE);
+        var version = versions.findById(3L).orElseThrow();
+        var task = com.scb.dshhub.domain.review.ReviewTask.forPluginVisibility(
+                plugin, version, PluginVisibility.PUBLIC, "author");
+        ReflectionTestUtils.setField(task, "id", 21L);
+        when(pending.pending(2L)).thenReturn(Optional.of(task));
+        when(requestId.current()).thenReturn("req-1");
+
+        service.withdraw("team", "hello", "author", Map.of(), Set.of(), context);
+
+        verify(audit).record(eq("author"), eq(AuditAction.REVIEW_WITHDRAW), eq("PLUGIN"), eq(2L),
+                eq("req-1"), eq("127.0.0.1"), eq("test"),
+                eq("{\"previous\":\"PRIVATE\",\"requested\":\"PUBLIC\",\"reviewTaskId\":21}"));
     }
 
     /** 最近一次插件扫描审计：已扫描、无失败、结论为安全。 */

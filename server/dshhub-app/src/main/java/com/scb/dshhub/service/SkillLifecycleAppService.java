@@ -186,7 +186,7 @@ public class SkillLifecycleAppService {
         SkillVersion withdrawnVersion = reviewService.withdrawReview(skillVersion.getId(), userId, ownerPlatformRoles(skill, userId));
         auditLogService.record(
                 userId,
-                AuditAction.SKILL_REVIEW_WITHDRAW,
+                AuditAction.REVIEW_WITHDRAW,
                 "SKILL_VERSION",
                 skillVersion.getId(),
                 null,
@@ -261,7 +261,7 @@ public class SkillLifecycleAppService {
         );
         auditLogService.record(
                 userId,
-                AuditAction.SKILL_SUBMIT_REVIEW,
+                AuditAction.SUBMIT_SKILL_REVIEW,
                 "SKILL_VERSION",
                 skillVersion.getId(),
                 null,
@@ -303,7 +303,7 @@ public class SkillLifecycleAppService {
         }
         auditLogService.record(
                 userId,
-                AuditAction.SKILL_CONFIRM_PUBLISH,
+                AuditAction.CONFIRM_SKILL_PUBLISH,
                 "SKILL_VERSION",
                 skillVersion.getId(),
                 null,

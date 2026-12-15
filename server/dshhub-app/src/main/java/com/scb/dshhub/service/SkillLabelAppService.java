@@ -107,7 +107,7 @@ public class SkillLabelAppService {
                 platformRoles(userId)
         );
         TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
-        recordAudit(AuditAction.SKILL_LABEL_ATTACH, userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        recordAudit(AuditAction.ATTACH_SKILL_LABEL, userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return toDtos(List.of(attached)).getFirst();
     }
 
@@ -130,7 +130,7 @@ public class SkillLabelAppService {
                 platformRoles(userId)
         );
         TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
-        recordAudit(AuditAction.SKILL_LABEL_DETACH, userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        recordAudit(AuditAction.DETACH_SKILL_LABEL, userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return new MessageResponse("Label detached");
     }
 

@@ -81,7 +81,7 @@ public class PluginVisibilityAppService {
                 .map(SecurityAudit::getTaskId)
                 .ifPresent(task::setVisibilityScanTaskId);
         reviews.save(task);
-        record(plugin, userId, AuditAction.PLUGIN_VISIBILITY_SUBMITTED, target, reason, context, task.getId());
+        record(plugin, userId, AuditAction.SUBMIT_PLUGIN_VISIBILITY, target, reason, context, task.getId());
         return new VisibilityResponse(plugin.getVisibility(), target, task.getId());
     }
     public VisibilityResponse withdraw(String namespace, String slug, String userId,
@@ -92,7 +92,7 @@ public class PluginVisibilityAppService {
         task.setStatus(ReviewTaskStatus.SUPERSEDED);
         task.setReviewedBy(userId); task.setReviewedAt(clock.instant());
         task.setReviewComment("WITHDRAWN"); reviews.save(task);
-        record(plugin, userId, AuditAction.PLUGIN_VISIBILITY_WITHDRAWN, task.getPluginRequestedVisibility(), null, context, task.getId());
+        record(plugin, userId, AuditAction.REVIEW_WITHDRAW, task.getPluginRequestedVisibility(), null, context, task.getId());
         return response(plugin);
     }
 
@@ -160,7 +160,7 @@ public class PluginVisibilityAppService {
         apply(plugin, target, actor, reason, context, null);
     }
     private void apply(Plugin plugin, PluginVisibility target, String actor, String reason, AuditRequestContext context, Long taskId) {
-        record(plugin, actor, AuditAction.PLUGIN_VISIBILITY_CHANGED, target, reason, context, taskId);
+        record(plugin, actor, AuditAction.CHANGE_PLUGIN_VISIBILITY, target, reason, context, taskId);
         plugin.changeVisibility(target, actor, clock.instant()); plugins.save(plugin); index.rebuild();
     }
     private void record(Plugin plugin, String actor, AuditAction action, PluginVisibility target, String reason, AuditRequestContext context) {

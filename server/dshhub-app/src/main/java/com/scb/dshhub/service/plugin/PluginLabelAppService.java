@@ -126,7 +126,7 @@ public class PluginLabelAppService {
                 platformRoles(userId)
         );
         TransactionUtil.afterCommit(pluginIndexSyncService::rebuildPlugin);
-        recordAudit(AuditAction.PLUGIN_LABEL_ATTACH, userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        recordAudit(AuditAction.ATTACH_PLUGIN_LABEL, userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return toDtos(List.of(attached)).getFirst();
     }
 
@@ -149,7 +149,7 @@ public class PluginLabelAppService {
                 platformRoles(userId)
         );
         TransactionUtil.afterCommit(pluginIndexSyncService::rebuildPlugin);
-        recordAudit(AuditAction.PLUGIN_LABEL_DETACH, userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        recordAudit(AuditAction.DETACH_PLUGIN_LABEL, userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return new MessageResponse("Label detached");
     }
 

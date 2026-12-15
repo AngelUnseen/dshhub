@@ -47,7 +47,7 @@ describe('PluginVisibilityDialog', () => {
     const invalidation = vi.spyOn(client, 'invalidateQueries')
     fireEvent.click(await screen.findByRole('button', { name: zh.plugin.visibility.change.withdraw }))
     await waitFor(() => expect(api.changeVisibility).toHaveBeenCalledWith(
-      '/api/web/plugins/team/foo/visibility/withdraw', expect.objectContaining({ method: 'POST' }),
+      '/api/web/reviews/42/withdraw', expect.objectContaining({ method: 'POST' }),
     ))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(invalidation).toHaveBeenCalledWith({ queryKey: ['plugins', 'detail', 'team', 'foo'] })

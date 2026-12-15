@@ -13,7 +13,7 @@ const groups = [
   {
     label: '插件版本与治理',
     options: [
-      { value: 'PLUGIN_CONFIRM_PUBLISH', label: '确认发布插件', keywords: 'PLUGIN_CONFIRM_PUBLISH' },
+      { value: 'CONFIRM_PLUGIN_PUBLISH', label: '确认发布插件', keywords: 'CONFIRM_PLUGIN_PUBLISH' },
       { value: 'HIDE_PLUGIN', label: '隐藏插件', keywords: 'HIDE_PLUGIN' },
     ],
   },
@@ -72,7 +72,7 @@ describe('SearchableSelect', () => {
     renderSelect()
     openSelect()
 
-    search('PLUGIN_CONFIRM')
+    search('CONFIRM_PLUGIN')
 
     const options = screen.getAllByRole('option')
     expect(options).toHaveLength(1)

@@ -96,7 +96,7 @@ public class PluginHardDeleteService {
 
         auditLogService.record(
                 actorId,
-                AuditAction.DELETE_PLUGIN,
+                AuditAction.DELETE_PLUGIN_HARD,
                 "PLUGIN", plugin.getId(),
                 requestIdAccessor.current(),
                 clientIp,

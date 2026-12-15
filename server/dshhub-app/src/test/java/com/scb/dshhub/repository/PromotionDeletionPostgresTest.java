@@ -128,7 +128,7 @@ class PromotionDeletionPostgresTest {
         assertThat(skills.existsById(graph.source().getId())).isFalse();
         assertThat(jdbc.queryForObject("SELECT status FROM promotion_revocation_request WHERE id = ?",
                 String.class, request.getId())).isEqualTo("APPROVED");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE action = 'REVOKE_PROMOTION_TARGET' AND target_id = ?",
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE action = 'REVOKE_SKILL_PROMOTION_TARGET' AND target_id = ?",
                 Integer.class, graph.target().getId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_log WHERE action = 'DELETE_SKILL_HARD' AND target_id = ?",
                 Integer.class, graph.source().getId())).isEqualTo(1);

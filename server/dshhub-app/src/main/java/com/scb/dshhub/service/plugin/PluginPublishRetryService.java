@@ -174,7 +174,7 @@ public class PluginPublishRetryService {
                     "version", version.getVersion(),
                     "packageName", plugin.getPackageName(),
                     "action", "RETRY"));
-            audit.record(actorId, AuditAction.PLUGIN_VERSION_PUBLISH_RETRIED, "PLUGIN_VERSION", version.getId(),
+            audit.record(actorId, AuditAction.REPUBLISH_PLUGIN_PACKAGE, "PLUGIN_VERSION", version.getId(),
                     requestIds.current(),
                     context == null ? null : context.clientIp(),
                     context == null ? null : context.userAgent(),

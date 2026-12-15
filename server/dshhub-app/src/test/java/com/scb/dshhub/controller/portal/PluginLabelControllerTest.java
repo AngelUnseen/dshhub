@@ -130,7 +130,7 @@ class PluginLabelControllerTest {
             // 标签不是插件版本的一部分：挂摘只标脏索引，不动 updated_at（与技能侧一致）。
             assertThat(plugin.getUpdatedAt()).isNull();
             verify(index).rebuildPlugin();
-            verify(audit).record(eq(actor.id()), eq(attach ? AuditAction.PLUGIN_LABEL_ATTACH : AuditAction.PLUGIN_LABEL_DETACH),
+            verify(audit).record(eq(actor.id()), eq(attach ? AuditAction.ATTACH_PLUGIN_LABEL : AuditAction.DETACH_PLUGIN_LABEL),
                     eq("PLUGIN"), eq(2L), eq("trace-123"), any(), eq("S27"), contains("pick"));
             if (attach) {
                 verify(links).save(any(PluginLabel.class));

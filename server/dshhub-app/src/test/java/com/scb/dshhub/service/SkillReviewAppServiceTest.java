@@ -181,7 +181,7 @@ class SkillReviewAppServiceTest {
 
         verify(auditLogService).record(
                 eq("admin"),
-                eq(AuditAction.SKILL_REVIEW_HIDE),
+                eq(AuditAction.HIDE_SKILL_RATING),
                 eq("SKILL_REVIEW"),
                 eq(null),
                 eq("request-1"),
