@@ -34,6 +34,11 @@ services:
       DSHHUB_STORAGE_S3_REGION: us-east-1
       DSHHUB_STORAGE_S3_FORCE_PATH_STYLE: "true"
       DSHHUB_STORAGE_S3_AUTO_CREATE_BUCKET: "true"
+      # 读走 group（安装/元数据/tarball），写走 hosted（代发只 PUT 到托管仓库）。
+      DSHHUB_PLUGIN_NPM_REGISTRY_URL: http://nexus:8081/repository/npm-group/
+      DSHHUB_PLUGIN_NPM_PUBLISH_URL: http://nexus:8081/repository/npm-hosted/
+      DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME: dshhub
+      DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD: dshhub_dev
       BOOTSTRAP_ADMIN_ENABLED: "true"
       BOOTSTRAP_ADMIN_USER_ID: staging-admin
       BOOTSTRAP_ADMIN_USERNAME: admin
@@ -44,7 +49,7 @@ services:
       OAUTH2_GITHUB_CLIENT_SECRET: local-placeholder
       DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET: staging-download-secret-32-bytes
       DSHHUB_SECURITY_SCANNER_ENABLED: "true"
-      DSHHUB_SECURITY_SCANNER_URL: http://skill-scanner:8000
+      DSHHUB_SECURITY_SCANNER_URL: http://scanner:8000
       DSHHUB_SECURITY_SCANNER_MODE: upload
       # Local staging needs typed Suite review writes so public Suite market fixtures can be submitted and approved.
       DSHHUB_SUITE_REVIEW_WRITES_ENABLED: "true"
@@ -53,7 +58,9 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      skill-scanner:
+      scanner:
+        condition: service_healthy
+      nexus:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
@@ -85,19 +92,22 @@ services:
       retries: 6
       start_period: 10s
 
-  verdaccio:
-    image: ${VERDACCIO_IMAGE:-verdaccio/verdaccio:6}
+  nexus:
+    image: ${NEXUS_IMAGE:-sonatype/nexus3:3.98.6}
     ports:
-      - "127.0.0.1:4873:4873"
+      - "127.0.0.1:8081:8081"
+    environment:
+      INSTALL4J_ADD_VM_PARAMS: "-Xms512m -Xmx1536m -XX:MaxDirectMemorySize=1536m -Djava.util.prefs.userRoot=/nexus-data/javaprefs -Dfile.encoding=UTF-8"
     volumes:
-      # 供开发机安装依赖：本地没有的包回源 npmmirror，详见 docker/verdaccio/config.yaml 头部注释。
-      - ./docker/verdaccio/config.yaml:/verdaccio/conf/config.yaml:ro
-      - verdaccio_data:/verdaccio/storage
+      # npm 读写分离私服：npm-hosted 托管、npm-proxy 代理公共 npm、npm-group 聚合读；
+      # 仓库与账号由 `make staging` 幂等创建（scripts/nexus-init.sh）。
+      - nexus_data:/nexus-data
     healthcheck:
-      test: [ "CMD", "node", "-e", "fetch('http://127.0.0.1:4873/-/ping').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" ]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/service/rest/v1/status"]
       interval: 10s
       timeout: 5s
-      retries: 6
+      retries: 18
+      start_period: 90s
 
 volumes:
-  verdaccio_data:
+  nexus_data:

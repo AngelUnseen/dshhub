@@ -156,6 +156,56 @@ class NpmRegistryPublishTest {
     }
 
     @Test
+    @DisplayName("Nexus disable-redeploy rejects a duplicate with 400 'does not allow updating assets' and is a conflict")
+    void publishNexusDisableRedeploy400IsConflict() throws Exception {
+        publishStatus = 400;
+        publishBody = "{\"error\":\"Repository does not allow updating assets: npm-hosted\"}";
+
+        assertThatThrownBy(() -> adapter("svc-user", "svc-password").publish(tarball(), PACKAGE_NAME, VERSION))
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
+                        error -> assertThat(error.errorCode()).isEqualTo("PLUGIN_CONFLICT_VERSION_EXISTS"));
+    }
+
+    @Test
+    @DisplayName("Nexus Community Edition 403 before EULA acceptance is a publish failure, not a credential problem")
+    void publishNexusEulaNotAcceptedIsPublishFailed() throws Exception {
+        publishStatus = 403;
+        publishBody = "You must accept the End User License Agreement (EULA) before proceeding.";
+
+        assertThatThrownBy(() -> adapter("svc-user", "svc-password").publish(tarball(), PACKAGE_NAME, VERSION))
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
+                        error -> assertThat(error.errorCode()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED"));
+    }
+
+    @Test
+    @DisplayName("publish PUTs to publish-url while dist.tarball advertises the public read (group) URL")
+    void publishTargetsPublishUrlAndAdvertisesReadUrlInTarball() throws Exception {
+        String readUrl = "http://group.read.test/repository/npm-group/";
+        NpmRegistryHttpClient client = new NpmRegistryHttpClient(new NoNetworkHttpClient(),
+                readUrl, baseUrl(), "svc-user", "svc-password");
+
+        client.publish(tarball(), PACKAGE_NAME, VERSION);
+
+        assertThat(publishRequests).hasSize(1);
+        assertThat(publishRequests.get(0).rawPath()).isEqualTo("/%40scope%2Fdemo");
+        JsonNode document = objectMapper.readTree(publishRequests.get(0).body());
+        assertThat(document.path("versions").path(VERSION).path("dist").path("tarball").asText())
+                .isEqualTo("http://group.read.test/repository/npm-group/%40scope%2Fdemo/-/demo-1.0.0.tgz");
+    }
+
+    @Test
+    @DisplayName("a blank publish-url falls back to registry-url so single-repository registries still publish")
+    void publishBlankPublishUrlFallsBackToRegistryUrl() throws Exception {
+        NpmRegistryHttpClient client = new NpmRegistryHttpClient(new NoNetworkHttpClient(),
+                baseUrl(), "  ", "svc-user", "svc-password");
+
+        client.publish(tarball(), PACKAGE_NAME, VERSION);
+
+        assertThat(publishRequests).hasSize(1);
+        assertThat(publishRequests.get(0).rawPath()).isEqualTo("/%40scope%2Fdemo");
+    }
+
+    @Test
     @DisplayName("when the registry only accepts npm tokens, publish logs in once and retries with the token")
     void publishFallsBackToTokenLogin() throws Exception {
         requireBearer = true;

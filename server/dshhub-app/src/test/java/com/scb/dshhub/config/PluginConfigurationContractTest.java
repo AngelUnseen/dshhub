@@ -16,6 +16,7 @@ class PluginConfigurationContractTest {
 
     private static final List<String> REQUIRED_ENV_VARS = List.of(
             "DSHHUB_PLUGIN_NPM_REGISTRY_URL",
+            "DSHHUB_PLUGIN_NPM_PUBLISH_URL",
             "DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME",
             "DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD",
             "DSHHUB_PLUGIN_NPM_CONNECT_TIMEOUT_MS",

@@ -144,7 +144,10 @@ dshhub:
   # this block yet.
   plugin:
     npm:
-      registry-url: ${DSHHUB_PLUGIN_NPM_REGISTRY_URL:http://localhost:4873}
+      # 读入口（Nexus npm-group）：安装命令、元数据读取、tarball 下载都走这里，强制匿名只读。
+      registry-url: ${DSHHUB_PLUGIN_NPM_REGISTRY_URL:http://localhost:8081/repository/npm-group/}
+      # 写入口（Nexus npm-hosted）：平台代发只 PUT 到这里；留空回退 registry-url（单仓库部署兼容）。
+      publish-url: ${DSHHUB_PLUGIN_NPM_PUBLISH_URL:http://localhost:8081/repository/npm-hosted/}
       registry-username: ${DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME:dshhub}
       registry-password: ${DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD:dshhub_dev}
       # 可选：CI/托管环境直接下发令牌时用它（Bearer），留空则用账号密码 Basic，

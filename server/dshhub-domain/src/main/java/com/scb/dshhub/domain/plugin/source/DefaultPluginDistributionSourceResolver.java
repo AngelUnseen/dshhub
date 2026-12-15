@@ -20,6 +20,10 @@ import org.springframework.stereotype.Component;
  *   <li>其余 → {@code Npm(registryUrl)}。</li>
  * </ol>
  *
+ * <p>{@code registryUrl} 是公开读入口（Nexus {@code npm-group}，聚合托管包与公共 npm 代理），
+ * 只用于生成安装提示与索引地址；平台代发走独立写入口 {@code publish-url}（{@code npm-hosted}），
+ * 不参与分发来源判定。
+ *
  * <p><b>判据只看本地库，不再读 registry</b>（2026-12-14 变更）。原实现向
  * {@code GET {registry}/{name}/{version}} 要一个"存在"的答案，但私服配了
  * {@code proxy: taobao}——本地没有的包会回源公共 npm，于是"上游有同名同版本"被当成

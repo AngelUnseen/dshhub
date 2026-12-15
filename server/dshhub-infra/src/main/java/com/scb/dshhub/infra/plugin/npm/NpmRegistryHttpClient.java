@@ -56,12 +56,17 @@ import org.springframework.stereotype.Component;
  *   <li>{@link #downloadTarball} 只接受<b>精确版本</b>（不接受 range / dist-tag），并校验
  *       {@code dist.integrity}——否则"扫的字节"与"上游以为的字节"可能不是同一份；</li>
  *   <li>{@link #publish} 走 npm 客户端同一条写协议（{@code PUT /{name}} + 内联
- *       {@code _attachments}），因此 Verdaccio / Nexus / Artifactory / 自研私服<b>共用一份实现</b>：
+ *       {@code _attachments}），因此 Nexus / Artifactory / 自研私服<b>共用一份实现</b>：
  *       差别只在地址前缀、鉴权方式与"重复发布"的状态码，三点都在下面按注册表能力收敛，而不是各写一套。</li>
  * </ol>
  *
+ * <p>读写分离：{@code registry-url} 是公开读入口（Nexus {@code npm-group}：托管 + 代理公共 npm
+ * 的聚合），元数据 GET、tarball 下载以及发布文档里回写的 {@code dist.tarball} 都基于它；
+ * {@code publish-url} 是写入口（Nexus {@code npm-hosted}），{@link #publish} 与令牌登录只打这里。
+ * {@code publish-url} 留空时回退到 {@code registry-url}，兼容单仓库私服（如未拆分的 Verdaccio）。
+ *
  * <p>写鉴权（§3.3）：优先用配置的静态令牌（{@code Bearer}），否则先试 {@code Basic}
- * 账号密码——Verdaccio / Nexus / Artifactory 都接受它；若私服只认令牌（{@code 401}），
+ * 账号密码——Nexus / Artifactory / Verdaccio 都接受它；若私服只认令牌（{@code 401}），
  * 再走 {@code npm login} 等价的一次交换（{@code PUT /-/user/org.couchdb.user:<user>}）拿令牌重试一次，
  * 令牌按 TTL 缓存。账号密码只落在请求头里，不进日志、错误信息、索引或提交快照。
  *
@@ -84,7 +89,7 @@ public class NpmRegistryHttpClient {
     private static final String PUBLISH_FAILED = "PLUGIN_NPM_REGISTRY_PUBLISH_FAILED";
     private static final String CONFLICT = "PLUGIN_CONFLICT_VERSION_EXISTS";
 
-    /** {@code npm login} 的 legacy 端点；Verdaccio / Nexus / Artifactory 均实现。 */
+    /** {@code npm login} 的 legacy 端点；Nexus / Artifactory / Verdaccio 均实现。 */
     private static final String LOGIN_PATH = "/-/user/org.couchdb.user:";
     /** 代发是「一次 PUT 内联整包」，读超时不能沿用元数据 GET 的 15s。 */
     private static final Duration PUBLISH_TIMEOUT = Duration.ofSeconds(120);
@@ -95,7 +100,10 @@ public class NpmRegistryHttpClient {
     private static final int MAX_PACKAGE_JSON_BYTES = 4 * 1024 * 1024;
 
     private final HttpClient httpClient;
+    /** 公开读入口（Nexus npm-group）：元数据 GET、tarball 下载与安装提示的基址。 */
     private final String registryUrl;
+    /** 写入口（Nexus npm-hosted）：代发 PUT 与令牌登录的基址；留空时回退 registryUrl。 */
+    private final String publishUrl;
     private final String registryUsername;
     private final String registryPassword;
     private final String registryToken;
@@ -107,23 +115,39 @@ public class NpmRegistryHttpClient {
             String registryUrl,
             String registryUsername,
             String registryPassword) {
-        this(httpClient, registryUrl, registryUsername, registryPassword, "");
+        this(httpClient, registryUrl, "", registryUsername, registryPassword, "");
+    }
+
+    public NpmRegistryHttpClient(
+            HttpClient httpClient,
+            String registryUrl,
+            String publishUrl,
+            String registryUsername,
+            String registryPassword) {
+        this(httpClient, registryUrl, publishUrl, registryUsername, registryPassword, "");
     }
 
     @Autowired
     public NpmRegistryHttpClient(
             @Qualifier("pluginNpmHttpClient") HttpClient httpClient,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
+            @Value("${dshhub.plugin.npm.publish-url:}") String publishUrl,
             @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
             @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword,
             @Value("${dshhub.plugin.npm.registry-token:}") String registryToken) {
         this.httpClient = httpClient;
-        String trimmed = registryUrl == null ? "" : registryUrl.trim();
-        this.registryUrl = trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
+        this.registryUrl = normalizeBaseUrl(registryUrl);
+        String normalizedPublish = normalizeBaseUrl(publishUrl);
+        this.publishUrl = normalizedPublish.isBlank() ? this.registryUrl : normalizedPublish;
         // 只做 null 归一化，不去 trim 用户名/密码：密码中的空格可能是有意设置的。
         this.registryUsername = registryUsername == null ? "" : registryUsername;
         this.registryPassword = registryPassword == null ? "" : registryPassword;
         this.registryToken = registryToken == null ? "" : registryToken.trim();
+    }
+
+    private static String normalizeBaseUrl(String url) {
+        String trimmed = url == null ? "" : url.trim();
+        return trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
     }
 
     /**
@@ -252,7 +276,7 @@ public class NpmRegistryHttpClient {
             throw publishFailed("staged tarball is unreadable", 0);
         }
         String body = writeJson(publishDocument(packageJson, packageName, version, bytes));
-        String uri = registryUrl + "/" + encodePackageName(packageName);
+        String uri = publishUrl + "/" + encodePackageName(packageName);
 
         HttpResponse response = send(uri, body, authHeaderValue(), PUBLISH_TIMEOUT);
         if (response.status() == 401) {
@@ -310,6 +334,8 @@ public class NpmRegistryHttpClient {
         ObjectNode dist = versionNode.putObject("dist");
         dist.put("shasum", sha1Hex(tarballBytes));
         dist.put("integrity", "sha512-" + sha512Base64(tarballBytes));
+        // 发布文档里的 dist.tarball 固定指向公开读入口（group）：消费端始终经 group 拉包，
+        // 即使本次 PUT 落在 hosted 仓库，也不必把 hosted 地址暴露给安装方。
         dist.put("tarball", registryUrl + "/" + encodePackageName(packageName) + "/-/" + fileName);
 
         ObjectNode document = objectMapper.createObjectNode();
@@ -352,7 +378,7 @@ public class NpmRegistryHttpClient {
         if (registryUsername.isBlank() || registryPassword.isBlank()) {
             return "";
         }
-        String uri = registryUrl + LOGIN_PATH + URLEncoder.encode(registryUsername, StandardCharsets.UTF_8);
+        String uri = publishUrl + LOGIN_PATH + URLEncoder.encode(registryUsername, StandardCharsets.UTF_8);
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("_id", "org.couchdb.user:" + registryUsername);
         payload.put("name", registryUsername);
@@ -407,11 +433,11 @@ public class NpmRegistryHttpClient {
         } catch (IOException e) {
             log.warn("npm registry write failed: errorType={}", e.getClass().getSimpleName());
             throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
-                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
+                    Map.of("registryHost", hostOfPublishRegistry(), "retryable", true));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
-                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
+                    Map.of("registryHost", hostOfPublishRegistry(), "retryable", true));
         }
     }
 
@@ -423,9 +449,17 @@ public class NpmRegistryHttpClient {
         }
         log.warn("npm registry rejected the publication: status={}, name={}, version={}",
                 status, packageName, version);
-        if (status == 409 || (status == 403 && looksLikeDuplicate(response.body()))) {
+        // Nexus 托管仓库 writePolicy=ALLOW_ONCE（Disable redeploy）对同版本重发返回
+        // 400 + "Repository does not allow updating assets"；与 Artifactory 的 403 文案同理，
+        // 归一为 PLUGIN_CONFLICT_VERSION_EXISTS，由 worker 按已上架收敛。
+        if (status == 409 || ((status == 400 || status == 403) && looksLikeDuplicate(response.body()))) {
             throw new DomainConflictException("plugin.error.versionExists", CONFLICT, Map.of(
                     "packageName", packageName, "version", version, "status", status));
+        }
+        // Nexus 3.77+ Community Edition 在管理员接受 EULA 前，所有上传/下载都返回 403，
+        // 正文是 EULA 提示而不是凭据/权限问题；归为发布失败，避免误报成"没有权限读取"。
+        if (status == 403 && looksLikeEulaNotAccepted(response.body())) {
+            throw publishFailed("registry EULA has not been accepted", status);
         }
         if (status == 401 || status == 403) {
             throw new DomainBadGatewayException("plugin.error.npmUnauthorized", UNAUTHORIZED,
@@ -433,7 +467,7 @@ public class NpmRegistryHttpClient {
         }
         if (status >= 500) {
             throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE, Map.of(
-                    "registryHost", hostOfRegistry(), "retryable", true, "status", status));
+                    "registryHost", hostOfPublishRegistry(), "retryable", true, "status", status));
         }
         throw publishFailed("registry rejected the publication document", status);
     }
@@ -452,9 +486,14 @@ public class NpmRegistryHttpClient {
                 || lower.contains("already publish")
                 || lower.contains("cannot overwrite")
                 || lower.contains("not permitted to overwrite")
+                || lower.contains("does not allow updating assets")
                 || lower.contains("overwrite")
                 || lower.contains("e409")
                 || lower.contains("conflict");
+    }
+
+    private static boolean looksLikeEulaNotAccepted(String body) {
+        return body != null && body.toLowerCase(java.util.Locale.ROOT).contains("end user license agreement");
     }
 
     private LocalizedDomainException publishFailed(String reason, int status) {
@@ -714,8 +753,16 @@ public class NpmRegistryHttpClient {
     }
 
     private String hostOfRegistry() {
+        return hostOf(registryUrl);
+    }
+
+    private String hostOfPublishRegistry() {
+        return hostOf(publishUrl);
+    }
+
+    private static String hostOf(String url) {
         try {
-            String host = URI.create(registryUrl).getHost();
+            String host = URI.create(url).getHost();
             return host == null ? "" : host;
         } catch (RuntimeException e) {
             return "";

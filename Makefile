@@ -1,4 +1,4 @@
-.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci web-lint-gate verdaccio-user-init
+.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke nexus-init parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci web-lint-gate
 
 .DEFAULT_GOAL := help
 DEV_DIR := .dev
@@ -10,10 +10,10 @@ DEV_WEB_URL := http://localhost:3000
 DEV_WEB_HOST ?= 127.0.0.1
 DEV_API_URL := http://localhost:8080
 DEV_SCANNER_URL := http://localhost:8000
-DEV_VERDACCIO_URL := http://localhost:4873
-DEV_VERDACCIO_HOST := 127.0.0.1
-DEV_VERDACCIO_USERNAME ?= dshhub
-DEV_VERDACCIO_PASSWORD ?= dshhub_dev
+NEXUS_URL ?= http://localhost:8081
+NEXUS_ADMIN_USER ?= admin
+DEV_NPM_REGISTRY_USERNAME ?= dshhub
+DEV_NPM_REGISTRY_PASSWORD ?= dshhub_dev
 STAGING_API_URL := http://localhost:8080
 STAGING_WEB_URL := http://localhost
 STAGING_SERVER_IMAGE := dshhub-server:staging
@@ -31,9 +31,6 @@ STAGING_COMPOSE_PROJECT_NAME ?= dshhub-staging
 DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME) -f docker-compose.yml -f docker-compose.dev.yml
 STAGING_BASE_COMPOSE := docker compose -p $(STAGING_COMPOSE_PROJECT_NAME)
 STAGING_COMPOSE := $(STAGING_BASE_COMPOSE) -f docker-compose.yml -f docker-compose.staging.yml
-
-export DEV_VERDACCIO_USERNAME
-export DEV_VERDACCIO_PASSWORD
 
 .PHONY: business-logs-demo-up business-logs-demo-status business-logs-demo-records business-logs-demo-verify business-logs-demo-down
 business-logs-demo-up: ## 启动本地业务日志 Collector（BUSINESS_LOGS_BACKEND=host 或 container）
@@ -55,9 +52,9 @@ help: ## 显示帮助
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
-dev: ## 启动本地开发环境（依赖服务，含 skill-scanner）
+dev: ## 启动本地开发环境（依赖服务，含 skill-scanner / Nexus）
 	$(DEV_COMPOSE) up -d --wait --remove-orphans
-	@$(MAKE) verdaccio-user-init
+	@$(MAKE) nexus-init
 	@echo "Services ready."
 	@echo "Start backend with: make dev-server"
 	@echo "Start frontend with: make dev-web"
@@ -336,16 +333,23 @@ validate-release-config: ## 校验发布环境变量文件（默认 .env.release
 	./scripts/validate-release-config.sh .env.release
 
 staging: ## 构建并启动 staging 环境，运行 smoke test（混合模式：后端镜像 + 前端静态文件）
-	@echo "=== [1/5] Building backend JAR and Docker image ==="
+	@echo "=== [1/6] Building backend JAR and Docker image ==="
 	cd server && ./mvnw package -DskipTests -B -q
 	docker build -t $(STAGING_SERVER_IMAGE) -f server/Dockerfile.dev server
-	@echo "=== [2/5] Building frontend static files ==="
+	@echo "=== [2/6] Building frontend static files ==="
 	cd web && pnpm run build
-	@echo "=== [3/5] Starting dependency services ==="
+	@echo "=== [3/6] Starting dependency services ==="
 	$(STAGING_BASE_COMPOSE) up -d --wait
-	@echo "=== [4/5] Starting staging services ==="
-	$(STAGING_COMPOSE) up -d --wait server web
-	@echo "=== [5/5] Running smoke tests ==="
+	@echo "=== [4/6] Starting staging services ==="
+	$(STAGING_COMPOSE) up -d --wait nexus server web
+	@echo "=== [5/6] Initializing Nexus npm repositories ==="
+	@NEXUS_URL="$(NEXUS_URL)" \
+	NEXUS_CONTAINER="$$($(STAGING_COMPOSE) ps -q nexus)" \
+	NEXUS_ADMIN_USER="$(NEXUS_ADMIN_USER)" \
+	DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME="$(DEV_NPM_REGISTRY_USERNAME)" \
+	DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD="$(DEV_NPM_REGISTRY_PASSWORD)" \
+	bash scripts/nexus-init.sh
+	@echo "=== [6/6] Running smoke tests ==="
 	@if SMOKE_ADMIN_USERNAME=admin SMOKE_ADMIN_PASSWORD='Admin@staging2026' \
 		bash scripts/smoke-test.sh $(STAGING_API_URL); then \
 		echo ""; \
@@ -437,21 +441,10 @@ docs-preview: ## 预览构建后的文档站点
 test-redis-cluster: ## 使用真实 Redis Cluster 验证 Spring Data、Session 和 Redisson Stream
 	./scripts/redis-cluster-integration-test.sh
 
-verdaccio-user-init: ## npm 私服初始化账号
-	@code=000; attempt=0; \
-	while [ $$attempt -lt 30 ]; do \
-		attempt=$$((attempt + 1)); \
-		code=$$(printf '{"name":"%s","password":"%s"}' "$$DEV_VERDACCIO_USERNAME" "$$DEV_VERDACCIO_PASSWORD" \
-			| curl -s -o /dev/null -w '%{http_code}' -X PUT \
-			  -H 'content-type: application/json' -d @- \
-			  "$(DEV_VERDACCIO_URL)/-/user/org.couchdb.user:$$DEV_VERDACCIO_USERNAME" 2>/dev/null); \
-		case $$code in \
-			200|201|409) break ;; \
-		esac; \
-		sleep 1; \
-	done; \
-	case $$code in \
-		200|201) echo "verdaccio: user $$DEV_VERDACCIO_USERNAME created" ;; \
-        409) echo "verdaccio: user $$DEV_VERDACCIO_USERNAME already registered" ;; \
-		*) echo "verdaccio: init failed (HTTP $$code) - is the verdaccio container up?" >&2; exit 1 ;; \
-	esac
+nexus-init: ## 初始化 Nexus npm 读写分离仓库与发布账号
+	@NEXUS_URL="$(NEXUS_URL)" \
+	NEXUS_CONTAINER="$$($(DEV_COMPOSE) ps -q nexus)" \
+	NEXUS_ADMIN_USER="$(NEXUS_ADMIN_USER)" \
+	DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME="$(DEV_NPM_REGISTRY_USERNAME)" \
+	DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD="$(DEV_NPM_REGISTRY_PASSWORD)" \
+	bash scripts/nexus-init.sh

@@ -98,10 +98,11 @@ public class PluginMarketConfig {
     public NpmRegistryHttpClient probeRegistryPort(
             @Qualifier("pluginIndexProbeHttpClient") HttpClient pluginIndexProbeHttpClient,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
+            @Value("${dshhub.plugin.npm.publish-url:}") String publishUrl,
             @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
             @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword) {
         return new NpmRegistryHttpClient(pluginIndexProbeHttpClient,
-                registryUrl, registryUsername, registryPassword);
+                registryUrl, publishUrl, registryUsername, registryPassword);
     }
 
     @Bean

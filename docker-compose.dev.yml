@@ -1,17 +1,21 @@
 services:
-  verdaccio:
-    image: ${VERDACCIO_IMAGE:-verdaccio/verdaccio:6}
+  nexus:
+    image: ${NEXUS_IMAGE:-sonatype/nexus3:3.98.6}
     ports:
-      - "127.0.0.1:4873:4873"
+      - "127.0.0.1:8081:8081"
+    environment:
+      # 本地开发限制 JVM 堆，避免 Nexus 抢占过多内存；prefs 路径跟随 Nexus 数据卷。
+      INSTALL4J_ADD_VM_PARAMS: "-Xms512m -Xmx1024m -XX:MaxDirectMemorySize=1024m -Djava.util.prefs.userRoot=/nexus-data/javaprefs -Dfile.encoding=UTF-8"
     volumes:
-      # 供开发机安装依赖：本地没有的包回源 npmmirror，详见 docker/verdaccio/config.yaml 头部注释。
-      - ./docker/verdaccio/config.yaml:/verdaccio/conf/config.yaml:ro
-      - verdaccio_data:/verdaccio/storage
+      # npm 读写分离私服：npm-hosted 托管、npm-proxy 代理公共 npm、npm-group 聚合读；
+      # 仓库与账号由 `make nexus-init` 幂等创建（scripts/nexus-init.sh）。
+      - nexus_data:/nexus-data
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4873/-/ping').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/service/rest/v1/status"]
       interval: 10s
       timeout: 5s
-      retries: 6
+      retries: 18
+      start_period: 90s
 
 volumes:
-  verdaccio_data:
+  nexus_data:
