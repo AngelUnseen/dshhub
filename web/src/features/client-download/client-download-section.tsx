@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Download, Sparkles } from 'lucide-react'
-import { clientDownloadFileUrl } from '@/api/client-downloads'
+import { clientDownloadFileUrl } from '@/api/client'
 import { APP_FRAME_CLASS_NAME } from '@/shared/lib/layout-frame'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import { platformShortLabel } from './client-download'

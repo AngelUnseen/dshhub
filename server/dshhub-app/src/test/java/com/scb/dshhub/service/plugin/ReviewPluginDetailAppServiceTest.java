@@ -1,6 +1,5 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -19,9 +17,7 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.rbac.RbacService;
-import com.scb.dshhub.cache.PluginStagedFileIndexCache;
 import com.scb.dshhub.config.PluginStagedFileProperties;
-import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -34,8 +30,6 @@ import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.security.SecurityAuditRepository;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
-import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
@@ -44,10 +38,10 @@ import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.ReviewSkillDetailResponse;
-import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -72,13 +66,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.mockito.ArgumentCaptor;
 
 /**
  * 审核详情与暂存包浏览：只认版本，不再有提交单分支。
  *
- * <p>文件读取的三层防护（可读性 → 路径语法 → 白名单命中）都在读归档之前，
- * 字节一致性校验在返回任何内容之前；任一失败都不落字节、只落脱敏审计。
+ * <p>文件读取的三层防护（可读性 → 路径语法 → 白名单命中）都在读对象之前，
+ * 字节一致性校验在返回任何内容之前。
  */
 class ReviewPluginDetailAppServiceTest {
     private static final Long VERSION_ID = 12L;
@@ -106,12 +99,11 @@ class ReviewPluginDetailAppServiceTest {
     private final PluginVersion version = mock(PluginVersion.class);
     private final Plugin plugin = mock(Plugin.class);
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
-    private final PluginArchiveReaderPort archive = mock(PluginArchiveReaderPort.class);
     private final PluginStoredFileReader storedFiles = mock(PluginStoredFileReader.class);
-    private final AuditLogService audit = mock(AuditLogService.class);
     private final ObjectMapper mapper = new ObjectMapper();
-    private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    private final StagedFileEntry entry =
+            new StagedFileEntry(PATH, TEXT.length, false, false, 21L, sha256(TEXT), "text/plain");
     private ReviewPluginDetailAppService service;
 
     @BeforeEach
@@ -119,10 +111,10 @@ class ReviewPluginDetailAppServiceTest {
         var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
         service = new ReviewPluginDetailAppService(versions, files, reviewTasks, plugins,
-                namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
-                new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS,
-                audit, mapper,
-                requestIds, meters, CLOCK, mock(SecurityAuditRepository.class),
+                namespaces, reviewPermissions, rbac, storage, storedFiles,
+                properties, LIMITS,
+                mapper,
+                meters, CLOCK, mock(SecurityAuditRepository.class),
                 mock(com.scb.dshhub.domain.plugin.index.PluginIconStorePort.class),
                 new com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder("https://hub.example", "/"));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
@@ -131,19 +123,17 @@ class ReviewPluginDetailAppServiceTest {
         when(version.getVersion()).thenReturn("1.0.0");
         when(version.getCreatedBy()).thenReturn("author");
         when(version.getTarballKey()).thenReturn(VERSION_KEY);
+        when(version.getSha512()).thenReturn(sha512(ARCHIVE));
         when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(plugin.getPackageName()).thenReturn("@example/plugin");
         when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(new Namespace("team", "Team", "owner")));
         when(storage.exists(VERSION_KEY)).thenReturn(true);
-        stage(ARCHIVE);
-        var entry = new StagedFileEntry(PATH, TEXT.length, false, false);
-        when(archive.readIndex(any(), eq(LIMITS))).thenReturn(new StagedFileListing(
-                VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry)));
-        when(archive.readEntry(any(), eq(entry), eq(LIMITS)))
+        when(storedFiles.listing(eq(version), eq(LIMITS))).thenReturn(Optional.of(new StagedFileListing(
+                VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry))));
+        when(storedFiles.read(eq(version), eq(entry), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
-        when(archive.detectBinary(any(), eq(PATH))).thenReturn(new BinaryVerdict(false, false, "text/plain"));
     }
 
     @AfterEach
@@ -174,8 +164,10 @@ class ReviewPluginDetailAppServiceTest {
         assertThat(detail.visibilityChange()).isNull();
         // 内容段与技能侧同一组字段：展示三段带来源，版本信息里没有产物指纹这一格。
         assertThat(detail.presentation()).isNotNull();
+        // 包内文件清单与技能侧 files 同位内联：审核页不再单独拉清单。
+        assertThat(detail.files())
+                .extracting(entry -> entry.filePath()).containsExactly(PATH);
         assertThat(detail.comparison()).isNull();
-        verifyNoInteractions(storage, archive);
     }
 
     @Test
@@ -300,14 +292,14 @@ class ReviewPluginDetailAppServiceTest {
         assertStatus(403, () -> call(operation, "member", Map.of(NAMESPACE_ID, NamespaceRole.MEMBER)));
         assertStatus(403, () -> call(operation, "outsider", Map.of()));
         // 无审核任务、非作者、非空间管理员：读不到别人的版本。
-        verifyNoInteractions(archive);
+        verifyNoInteractions(storedFiles);
 
         when(version.getTarballKey()).thenReturn(null);
         assertStatus(410, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
         when(version.getTarballKey()).thenReturn(VERSION_KEY);
         when(storage.exists(VERSION_KEY)).thenReturn(false);
         assertStatus(410, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
-        verifyNoInteractions(archive);
+        verifyNoInteractions(storedFiles);
     }
 
     @ParameterizedTest
@@ -316,7 +308,7 @@ class ReviewPluginDetailAppServiceTest {
         when(versions.findById(VERSION_ID)).thenReturn(Optional.empty());
 
         assertStatus(404, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
-        verifyNoInteractions(storage, archive);
+        verifyNoInteractions(storage, storedFiles);
     }
 
     @ParameterizedTest
@@ -338,7 +330,7 @@ class ReviewPluginDetailAppServiceTest {
                 ReviewSubjectType.PLUGIN_VERSION, PLUGIN_ID, "1.0.0")).thenReturn(List.of(task));
 
         assertStatus(403, () -> call(operation, reviewerId, reviewerRoles));
-        verifyNoInteractions(archive, storage);
+        verifyNoInteractions(storedFiles, storage);
 
         var namespace = new Namespace("team", "Team", "owner");
         var platformRoles = Set.of("SKILL_ADMIN");
@@ -352,99 +344,67 @@ class ReviewPluginDetailAppServiceTest {
 
     @Test
     void changedStoredBytesAreRejectedBeforeReadingAnyText() {
-        when(storage.getObject(VERSION_KEY)).thenAnswer(invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
+        when(storedFiles.read(eq(version), any(), eq(LIMITS))).thenThrow(new DomainConflictException(
+                "plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of()));
 
         var failure = assertThrows(LocalizedDomainException.class, () -> call(Operation.TEXT, ADMIN_ID, ADMIN_ROLES));
 
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
         assertThat(failure.statusCode()).isEqualTo(409);
-        verifyNoInteractions(archive);
         assertThat(meters.find("dshhub.plugin.staged_file").tag("result", "mismatch").counter().count()).isEqualTo(1);
     }
 
-    @ParameterizedTest
-    @EnumSource(Operation.class)
-    void recordsSuccessfulReadsOrFailsClosedWhenAuditCannotBeWritten(Operation operation) throws Exception {
-        call(operation, ADMIN_ID, ADMIN_ROLES);
-        var detail = ArgumentCaptor.forClass(String.class);
-        verify(audit).record(eq("admin"), eq(operation.versionAction), eq("PLUGIN_VERSION"),
-                eq(VERSION_ID), nullable(String.class), nullable(String.class), nullable(String.class),
-                detail.capture());
-        var payload = mapper.readTree(detail.getValue());
-        assertThat(payload.path("versionId").asLong()).isEqualTo(VERSION_ID);
-        if (operation != Operation.LIST) {
-            assertThat(payload.path("path").asText()).isEqualTo(PATH);
-        }
-        assertThat(payload.path("result").asText()).isNotBlank();
-
-        when(audit.record(eq("admin"), eq(operation.versionAction), eq("PLUGIN_VERSION"),
-                eq(VERSION_ID), nullable(String.class), nullable(String.class), nullable(String.class), any()))
-                .thenThrow(new IllegalStateException("audit store unavailable"));
-        assertStatus(503, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
-    }
-
     @Test
-    void versionFileReadsUseVersionSnapshotAndAuditTheVersionTarget() throws Exception {
-        StagedFileListing listing = service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
+    void versionFileReadsUseVersionSnapshot() {
+        StagedFileListing listing = service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES);
         assertThat(listing.entries()).extracting(StagedFileEntry::path).containsExactly(PATH);
-        assertThat(service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null).bytes()).isEqualTo(TEXT);
-        assertThat(service.openVersionDownload(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null).bytes()).isEqualTo(TEXT);
-
-        var auditDetail = ArgumentCaptor.forClass(String.class);
-        verify(audit, times(3)).record(eq("admin"), any(), eq("PLUGIN_VERSION"), eq(VERSION_ID),
-                nullable(String.class), nullable(String.class), nullable(String.class), auditDetail.capture());
-        for (String serialized : auditDetail.getAllValues()) {
-            assertThat(mapper.readTree(serialized).path("versionId").asLong()).isEqualTo(VERSION_ID);
-        }
+        assertThat(service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES).bytes()).isEqualTo(TEXT);
+        assertThat(service.openVersionDownload(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES).bytes()).isEqualTo(TEXT);
     }
+
     @Test
     void browsingPrefersStoredFileRowsOverTheTarball() {
         StagedFileListing stored = new StagedFileListing(VERSION_ID, null, CLOCK.instant(), 1,
-                (long) TEXT.length, LIMITS, List.of(new StagedFileEntry(PATH, TEXT.length, false, false)));
+                (long) TEXT.length, LIMITS, List.of(entry));
         when(storedFiles.listing(version, LIMITS)).thenReturn(Optional.of(stored));
         when(storedFiles.read(eq(version), any(), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain; charset=utf-8", false));
 
-        assertThat(service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null).entryCount()).isEqualTo(1);
-        assertThat(service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null).bytes())
+        assertThat(service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES).entryCount()).isEqualTo(1);
+        assertThat(service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES).bytes())
                 .isEqualTo(TEXT);
 
         // 有逐文件行时不再取整包：没有临时文件，也不解 tarball。
         verify(storage, never()).getObject(anyString());
-        verifyNoInteractions(archive);
     }
 
     @Test
     void versionFileAccessRejectsAPlainNamespaceMemberBeforeStorage() {
         Map<Long, NamespaceRole> memberRoles = Map.of(NAMESPACE_ID, NamespaceRole.MEMBER);
 
-        assertStatus(403, () -> service.listVersion(VERSION_ID, "member", memberRoles, null));
+        assertStatus(403, () -> service.listVersion(VERSION_ID, "member", memberRoles));
 
-        verifyNoInteractions(storage, archive);
-        verify(audit).record(eq("member"), eq(AuditAction.PLUGIN_VERSION_FILES_VIEWED),
-                eq("PLUGIN_VERSION"), eq(VERSION_ID), nullable(String.class),
-                nullable(String.class), nullable(String.class), any());
+        verifyNoInteractions(storedFiles, storage);
     }
 
     @Test
-    void concurrentRequestsShareIndexAndChangedShaRequiresAnotherRead() throws Exception {
+    void concurrentRequestsReadTheStoredListingConsistently() throws Exception {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            Callable<StagedFileListing> request = () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
+            Callable<StagedFileListing> request = () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES);
             for (var result : executor.invokeAll(Collections.nCopies(10, request))) {
                 assertThat(result.get().entries()).extracting(StagedFileEntry::path).containsExactly(PATH);
             }
         }
-        service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
-        verify(archive, times(1)).readIndex(any(), eq(LIMITS));
-
-        stage("new staged archive".getBytes(StandardCharsets.UTF_8));
-        service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
-        verify(archive, times(2)).readIndex(any(), eq(LIMITS));
+        service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES);
+        verify(storedFiles, times(11)).listing(eq(version), eq(LIMITS));
     }
 
-    private void stage(byte[] bytes) {
-        when(version.getSha512()).thenReturn(sha512(bytes));
-        when(storage.getObject(VERSION_KEY)).thenAnswer(invocation -> new ByteArrayInputStream(bytes));
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     private static String sha512(byte[] bytes) {
@@ -461,21 +421,13 @@ class ReviewPluginDetailAppServiceTest {
 
     private void call(Operation operation, String userId, Map<Long, NamespaceRole> roles) {
         switch (operation) {
-            case LIST -> service.listVersion(VERSION_ID, userId, roles, null);
-            case TEXT -> service.readVersionText(VERSION_ID, PATH, userId, roles, null);
-            case DOWNLOAD -> service.openVersionDownload(VERSION_ID, PATH, userId, roles, null);
+            case LIST -> service.listVersion(VERSION_ID, userId, roles);
+            case TEXT -> service.readVersionText(VERSION_ID, PATH, userId, roles);
+            case DOWNLOAD -> service.openVersionDownload(VERSION_ID, PATH, userId, roles);
         }
     }
 
     enum Operation {
-        LIST(AuditAction.PLUGIN_VERSION_FILES_VIEWED),
-        TEXT(AuditAction.PLUGIN_VERSION_FILE_VIEWED),
-        DOWNLOAD(AuditAction.PLUGIN_VERSION_FILE_DOWNLOADED);
-
-        private final AuditAction versionAction;
-
-        Operation(AuditAction versionAction) {
-            this.versionAction = versionAction;
-        }
+        LIST, TEXT, DOWNLOAD
     }
 }

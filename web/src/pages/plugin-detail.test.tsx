@@ -38,7 +38,7 @@ let readOnly = false
 let publishedStatus = 'PUBLISHED'
 let skillAdmin = false
 let presentationOverview: string | undefined
-let fileEntries: Array<{ path: string; size: number; binary: boolean; sensitive: boolean }> = []
+let fileEntries: Array<{ id?: number | null; filePath: string; fileSize: number; contentType?: string | null; sha256?: string | null; binary: boolean }> = []
 /** 路由 search：`?version=` 的用例临时改写它，其余用例保持空对象。 */
 let search: Record<string, unknown> = {}
 /** 版本概述取数失败的桩：`?version=` 指向不存在 / 无权版本时置 404。 */
@@ -76,7 +76,7 @@ vi.mock('@tanstack/react-query', async () => ({
     isError: Boolean(presentationError) && queryKey.includes('overview'),
     error: queryKey.includes('overview') ? presentationError : null,
     data: queryKey.includes('overview') ? { overview: presentationOverview }
-      : queryKey.includes('files') ? { limits: { maxTextBytes: 1024 }, entries: fileEntries } : undefined,
+      : queryKey.includes('files') ? fileEntries : undefined,
   }),
 }))
 vi.mock('@/features/plugin/plugin-publish', () => ({
@@ -553,7 +553,7 @@ it('prefers the selected version overview to README', () => {
 })
 
 it('shows a file tab and the skill-style sidebar browser when files exist', () => {
-  fileEntries = [{ path: 'index.js', size: 4, binary: false, sensitive: false }]
+  fileEntries = [{ id: 1, filePath: 'index.js', fileSize: 4, contentType: 'application/javascript', sha256: 'abc123', binary: false }]
   render(<PluginDetailPage />)
   expect(screen.getByRole('tab', { name: 'detail.tabFiles' })).toBeTruthy()
   expect(screen.getByRole('button', { name: /fileTree.title/ })).toBeTruthy()

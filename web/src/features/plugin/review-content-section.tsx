@@ -10,6 +10,8 @@ import { PluginReviewFields } from './review-fields'
 
 interface PluginReviewContentSectionProps {
   detail?: ReviewPluginDetail
+  /** 审核任务 id：审核文件内容/下载与技能侧共用 `GET /api/web/reviews/{id}/file`。 */
+  reviewId?: number
   /** 审核任务自带的简介；版本快照没留简介时的兜底，与技能侧 `skill.summary` 同位。 */
   summary?: string | null
   isLoading?: boolean
@@ -26,7 +28,7 @@ interface PluginReviewContentSectionProps {
  *
  * <p>末段与技能页不同是主体的：技能放合规声明，插件放版本事实（包名 / 版本状态 / 构建证据）。
  */
-export function PluginReviewContentSection({ detail, summary, isLoading, hasError, onRetry }: PluginReviewContentSectionProps) {
+export function PluginReviewContentSection({ detail, reviewId, summary, isLoading, hasError, onRetry }: PluginReviewContentSectionProps) {
   const { t } = useTranslation()
 
   if (isLoading) return <Card className="h-56 animate-shimmer" />
@@ -49,7 +51,7 @@ export function PluginReviewContentSection({ detail, summary, isLoading, hasErro
       downloadHref={detail.downloadUrl}
       downloadLabel={t('plugin.review.downloadPackage')}
       summary={presentation?.summary ?? detail.plugin?.summary ?? summary}
-      renderFiles={() => <PluginFileBrowser versionId={detail.versionId} documentation={documentation} />}
+      renderFiles={() => <PluginFileBrowser reviewId={reviewId} files={detail.files ?? []} documentation={documentation} />}
       overview={overview
         ? <MarkdownRenderer content={overview} />
         : <p className="text-sm text-muted-foreground">{t('reviewWorkbench.notProvided')}</p>}

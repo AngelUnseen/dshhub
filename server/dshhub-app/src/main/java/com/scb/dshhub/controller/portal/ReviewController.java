@@ -11,6 +11,7 @@ import com.scb.dshhub.dto.ReviewSkillDetailResponse;
 import com.scb.dshhub.dto.ReviewProgressPageResponse;
 import com.scb.dshhub.dto.ReviewTaskRequest;
 import com.scb.dshhub.dto.ReviewTaskResponse;
+import com.scb.dshhub.dto.PluginStagedFileBinaryMetaResponse;
 import com.scb.dshhub.dto.ReviewPluginDetailResponse;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.GovernanceWorkflowAppService;
@@ -19,6 +20,7 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -269,10 +271,17 @@ public class ReviewController extends BaseApiController {
     }
 
     /**
-     * 获取待审版本的文件内容。
+     * 获取待审版本的文件内容（技能与插件共用同一出口，与技能侧 {@code /skills/.../file} 同形）。
+     *
+     * <p>技能返回原始字节流；插件正文在 {@code preview=true} 时按「文本 / 二进制标记」区分，
+     * 缺省（下载）返回原始字节。两者都复用同一个 {@code path}/{@code preview} 参数。
      */
     @GetMapping("/{id}/file")
-    public ResponseEntity<InputStreamResource> getReviewFile(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "Raw review file content; plugin binary previews return metadata",
+            content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                    schema = @Schema(type = "string", format = "binary")))
+    public ResponseEntity<?> getReviewFile(
             @PathVariable Long id,
             @RequestParam("path") String path,
             @Parameter(description = "是否按 256 KiB 上限读取预览；缺省 false 保留完整文件读取")
@@ -284,6 +293,24 @@ public class ReviewController extends BaseApiController {
             return ResponseEntity.badRequest().build();
         }
 
+        if (governanceWorkflowAppService.isPluginVersionReview(id)) {
+            var payload = governanceWorkflowAppService.getReviewPluginFile(
+                    id, path, userId, userNsRoles, preview);
+            if (preview && (payload.binary() || payload.bytes() == null)) {
+                return ResponseEntity.ok()
+                        .headers(pluginFileHeaders())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(new PluginStagedFileBinaryMetaResponse(
+                                true, payload.detectedType(), payload.entry().path(), payload.entry().size()));
+            }
+            return ResponseEntity.ok()
+                    .headers(pluginFileHeaders())
+                    .contentType(preview
+                            ? new MediaType("text", "plain", StandardCharsets.UTF_8)
+                            : MediaType.APPLICATION_OCTET_STREAM)
+                    .body(payload.bytes());
+        }
+
         java.io.InputStream content = governanceWorkflowAppService.getReviewFileContent(
                 id, path, userId, userNsRoles, preview
         );
@@ -291,6 +318,15 @@ public class ReviewController extends BaseApiController {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
                 .body(new InputStreamResource(content));
+    }
+
+    private static HttpHeaders pluginFileHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setCacheControl("no-store");
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+        headers.set("Cross-Origin-Resource-Policy", "same-origin");
+        return headers;
     }
 
     /**

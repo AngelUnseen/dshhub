@@ -43,8 +43,8 @@ import type { FileTreeNode } from '@/features/skill/file-tree-builder'
 import { resolvePackageRelativeLink } from '@/features/skill/package-relative-link'
 import { buildApiUrl } from '@/api/client'
 import { usePluginReadme } from '@/features/plugin/plugin-readme-queries'
-import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
+import { fetchJson, getCsrfHeaders, pluginFilesApi, WEB_API_PREFIX } from '@/api/client'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { formatCompactCount } from '@/shared/lib/number-format'
 import { cn } from '@/shared/lib/utils'
@@ -64,6 +64,9 @@ import {
 } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
+
+/** 与技能侧 FilePreviewDialog 的 256 KiB 预览上限同一口径。 */
+const MAX_PREVIEW_BYTES = 256 * 1024
 
 /** 停在「待上架」的两种版本状态才有重试入口（服务端只接受这两个，其余恒 409）。 */
 const RETRYABLE_VERSION_STATUSES = ['APPROVED', 'SCAN_PASSED']
@@ -146,40 +149,31 @@ export function PluginDetailPage() {
       : selectedVersion && selectedVersion === headlineVersion?.version ? headlineVersion : null
   const showingUnpublishedPreview = selectedVersionRow != null && selectedVersionRow.status !== 'PUBLISHED'
   const fileBase = selectedVersion
-    ? buildApiUrl(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersion)}/files`)
+    ? buildApiUrl(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersion)}/file`)
     : null
   const fileListing = useQuery({
     queryKey: ['plugins', namespace, slug, 'versions', selectedVersion, 'files'],
-    queryFn: async ({ signal }) => {
-      if (!fileBase) throw new Error('Plugin version is unavailable')
-      const response = await fetch(fileBase, { signal, cache: 'no-store' })
-      if (!response.ok) throw new Error(`Plugin files: ${response.status}`)
-      const listing = await response.json() as components['schemas']['PluginStagedFileListingResponse']
-      return {
-        limits: { maxTextBytes: listing.limits?.maxTextBytes ?? 0 },
-        entries: (listing.entries ?? []).filter(entry => Boolean(entry.path)).map(entry => ({
-          path: entry.path ?? '', size: entry.size ?? 0,
-          binary: entry.binary === true, sensitive: entry.sensitive === true,
-        })),
-      }
+    queryFn: ({ signal }) => {
+      if (!selectedVersion) throw new Error('Plugin version is unavailable')
+      return pluginFilesApi.versionListing(namespace, slug, selectedVersion, { signal })
     },
     enabled: Boolean(detail.data && selectedVersion),
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   })
-  const files = fileListing.data?.entries.map((entry, id) => ({
-    id, filePath: entry.path, fileSize: entry.size, contentType: '', sha256: '',
+  const files = fileListing.data?.map((entry, id) => ({
+    id, filePath: entry.filePath, fileSize: entry.fileSize,
+    contentType: entry.contentType ?? '', sha256: entry.sha256 ?? '',
   })) ?? []
-  const selectedEntry = fileListing.data?.entries.find(entry => entry.path === previewNode?.path)
-  const previewAllowed = Boolean(selectedEntry && !selectedEntry.binary && !selectedEntry.sensitive
-    && selectedEntry.size <= (fileListing.data?.limits.maxTextBytes ?? 0))
+  const selectedEntry = fileListing.data?.find(entry => entry.filePath === previewNode?.path)
+  const previewAllowed = Boolean(selectedEntry && !selectedEntry.binary
+    && selectedEntry.fileSize <= MAX_PREVIEW_BYTES)
   const preview = useQuery({
     queryKey: ['plugins', namespace, slug, selectedVersion, 'file', previewNode?.path],
     queryFn: async ({ signal }) => {
-      const response = await fetch(`${fileBase}/content?${new URLSearchParams({ path: previewNode?.path ?? '' })}`, { signal, cache: 'no-store' })
-      if (!response.ok) throw new Error(t('plugin.review.files.error'))
-      if (!response.headers.get('content-type')?.startsWith('text/plain')) return null
-      return response.text()
+      if (!selectedVersion || !previewNode) return null
+      const content = await pluginFilesApi.versionContent(namespace, slug, selectedVersion, previewNode.path, { signal })
+      return content.kind === 'text' ? content.text : null
     },
     enabled: Boolean(fileBase && previewNode && previewAllowed),
     retry: false,
@@ -523,7 +517,7 @@ export function PluginDetailPage() {
   const downloadPreviewFile = () => {
     if (!fileBase || !previewNode) return
     const link = document.createElement('a')
-    link.href = `${fileBase}/download?${new URLSearchParams({ path: previewNode.path })}`
+    link.href = `${fileBase}?${new URLSearchParams({ path: previewNode.path })}`
     link.download = previewNode.name
     link.click()
   }
@@ -1299,7 +1293,7 @@ export function PluginDetailPage() {
       <FilePreviewDialog open={previewNode != null} onOpenChange={open => { if (!open) setPreviewNode(null) }}
         node={previewNode} content={preview.data ?? null} isLoading={preview.isFetching}
         error={preview.error} onDownload={downloadPreviewFile}
-        maxPreviewBytes={fileListing.data?.limits.maxTextBytes}
+        maxPreviewBytes={MAX_PREVIEW_BYTES}
         onLinkClick={(href, event) => openPackageLink(href, event, previewNode?.path)}
         closeAnalyticsId="plugin.file.close" downloadAnalyticsId="plugin.file.download" copyAnalyticsId="plugin.file.copy" />
     </div>

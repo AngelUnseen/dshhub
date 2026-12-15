@@ -1,5 +1,7 @@
 package com.scb.dshhub.dto;
 
+import java.util.List;
+
 /**
  * {@code GET /api/v1/reviews/{id}/plugin-detail} 的响应体。
  *
@@ -19,8 +21,9 @@ package com.scb.dshhub.dto;
  *       技能包由作者直接上传，没有构建环节。</li>
  * </ol>
  *
- * <p>包内文件仍走独立端点（{@code /plugins/versions/{versionId}/files}）：插件清单带敏感标记与
- * 二进制判定，且要支持按需读取单个文件，内联进详情会把整份清单塞进每一条审核视图。
+ * <p>包内文件清单与技能侧 {@code files} 同位同名随详情一次下发：字段与 {@link SkillFileResponse}
+ * 对齐，仅额外带一个 {@code binary} 区分二进制文件；审核页的内容区与技能侧一样直接读详情，
+ * 不再单独请求清单。按单文件读取正文仍走 {@code /plugins/versions/{versionId}/files/content}。
  *
  * <p>展示三段与 {@code overviewSource} 的口径完全沿用 {@code PluginMetadata}：门户覆盖值
  * （{@code WEB}）→ 包内 {@code dsh.overview}（{@code PACKAGE}）→ 包根 README 快照（{@code README}），
@@ -32,6 +35,7 @@ package com.scb.dshhub.dto;
  * @param versionStatus 版本状态（{@code PENDING_REVIEW} / {@code SCANNING} / {@code SCAN_FAILED} …）；
  *                      与技能侧 {@code versions[].status} 同义，页头摘要与前置禁用都用它
  * @param presentation 本次生效的展示内容（展示名 / 简介 / 概述 / 概述来源）
+ * @param files 包内文件清单；与技能侧 {@code ReviewSkillDetailResponse.files} 同位同形（仅多一个 {@code binary}）
  * @param documentationPath 说明文档在包内的路径；没有正文时为 {@code null}
  * @param documentationContent 说明文档正文（README 快照）；没有正文时为 {@code null}
  * @param downloadUrl 本次审核版本的整包下载地址；与技能侧 {@code downloadUrl} 同形
@@ -44,6 +48,7 @@ public record ReviewPluginDetailResponse(PluginProfile plugin,
                                          Long versionId,
                                          String versionStatus,
                                          ReviewSkillDetailResponse.Presentation presentation,
+                                         List<PluginFileResponse> files,
                                          String documentationPath,
                                          String documentationContent,
                                          String downloadUrl,

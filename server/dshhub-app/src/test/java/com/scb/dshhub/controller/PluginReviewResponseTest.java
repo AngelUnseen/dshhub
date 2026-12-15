@@ -40,7 +40,7 @@ class PluginReviewResponseTest {
         var review = new ReviewPluginDetailResponse(
                 new ReviewPluginDetailResponse.PluginProfile(21L, "team", "example-plugin", "@team/example-plugin",
                         "Example plugin", "Summary", "PUBLIC", null),
-                "1.0.0", 42L, "PENDING", null, null, null,
+                "1.0.0", 42L, "PENDING", null, null, null, null,
                 "/api/v1/reviews/91/download", null, null, null);
         Object response = switch (surface) {
             case QUEUE -> {

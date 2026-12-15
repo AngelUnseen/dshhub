@@ -1,11 +1,11 @@
 /**
  * Presentation helpers for the client download band.
  *
- * <p>All catalogue state lives behind the API now (`@/api/client-downloads`); this module only
+ * <p>All catalogue state lives behind the API now (`@/api/client`); this module only
  * keeps the pure formatting rules that both the landing band and the backstage share, so the two
  * screens cannot drift on how a platform is named or how a package size is written.
  */
-import type { ClientPlatform } from '@/api/client-downloads'
+import type { ClientPlatform } from '@/api/client'
 
 export type {
   AdminClientDownloadOverview,
@@ -17,7 +17,7 @@ export type {
   ClientReleaseInput,
   PlatformMoveDirection,
   ReleaseMutationResult,
-} from '@/api/client-downloads'
+} from '@/api/client'
 
 /** Mirrors the server-side hard limit so the form can reject an oversized file before uploading. */
 export const MAX_PACKAGE_BYTES = 500 * 1024 * 1024

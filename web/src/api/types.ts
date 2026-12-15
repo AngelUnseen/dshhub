@@ -621,8 +621,19 @@ export interface SkillDeleteResult {
  * <p>展示三段与变更对照收敛到技能侧同一组手写类型（`ReviewPresentation` / `ReviewComparison`），
  * 生成契约里可选的字段在这里变成「有则齐全」，两个页面因此可以共用同一个渲染骨架与对照面板。
  */
+/** 插件包内文件条目：字段与技能侧 `SkillFileResponse` 对齐，仅额外带一个 `binary`。 */
+export interface PluginFileItem {
+  id?: number | null
+  filePath: string
+  fileSize: number
+  contentType?: string | null
+  sha256?: string | null
+  binary: boolean
+}
+
 export type ReviewPluginDetail = Omit<components['schemas']['ReviewPluginDetailResponse'],
-  'presentation' | 'comparison'> & {
+  'presentation' | 'comparison' | 'fileListing'> & {
+  files?: PluginFileItem[] | null
   presentation?: ReviewPresentation | null
   comparison?: ReviewComparison | null
 }

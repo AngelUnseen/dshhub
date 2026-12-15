@@ -79,8 +79,10 @@ public class PluginStoredFileReader {
                 throw limit("maxUncompressedBytes", limits.maxUncompressedBytes(), total);
             }
             BinaryVerdict verdict = PluginFileClassification.detect(null, row.getFilePath());
+            String contentType = row.getContentType() == null || row.getContentType().isBlank()
+                    ? verdict.detectedType() : row.getContentType();
             entries.add(new StagedFileEntry(row.getFilePath(), size, verdict.binary(),
-                    verdict.sensitive()));
+                    verdict.sensitive(), row.getId(), row.getSha256(), contentType));
             hashes.add(new PackageContentFingerprint.FileHash(row.getFilePath(), row.getSha256()));
         }
         // 指纹只从行上已有的 sha256 派生，不读对象：清单请求不能变成一次全量下载。

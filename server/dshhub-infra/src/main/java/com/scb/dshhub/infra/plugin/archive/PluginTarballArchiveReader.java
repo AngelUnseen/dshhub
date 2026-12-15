@@ -22,9 +22,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -98,9 +101,22 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
                     throw unsafe("ENTRY_SIZE_CHANGED");
                 }
                 int prefixSize = (int) (selected ? size : Math.min(size, SAMPLE_BYTES));
-                byte[] prefix = tar.readNBytes(prefixSize);
-                if (prefix.length != prefixSize || tar.skip(size - prefixSize) != size - prefixSize) {
-                    throw unsafe("UNPACK_FAILED");
+                byte[] prefix = readExactly(tar, prefixSize);
+                // 历史版本没有逐文件行，清单仍需返回与技能侧同形的 sha256；
+                // 索引遍历时顺带按条目字节算摘要，避免清单请求再读一次整包。
+                MessageDigest digest = sha256Digest();
+                digest.update(prefix);
+                long remaining = size - prefixSize;
+                if (remaining > 0) {
+                    byte[] buffer = new byte[(int) Math.min(SAMPLE_BYTES, remaining)];
+                    while (remaining > 0) {
+                        int read = tar.read(buffer, 0, (int) Math.min(buffer.length, remaining));
+                        if (read < 0) {
+                            throw unsafe("UNPACK_FAILED");
+                        }
+                        digest.update(buffer, 0, read);
+                        remaining -= read;
+                    }
                 }
                 long compressedBytes = gzip.getCompressedCount() - compressedStart;
                 if (size > limits.bombEntryThresholdBytes() && size > 100 * (compressedBytes + SAMPLE_BYTES)) {
@@ -108,7 +124,8 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
                 }
                 BinaryVerdict verdict = detectBinary(prefix, path);
                 if (expected == null) {
-                    entries.add(new StagedFileEntry(path, size, verdict.binary(), verdict.sensitive()));
+                    entries.add(new StagedFileEntry(path, size, verdict.binary(), verdict.sensitive(),
+                            null, HexFormat.of().formatHex(digest.digest()), verdict.detectedType()));
                 } else if (selected) {
                     content = new StagedEntryBytes(path, prefix, verdict.detectedType(), false);
                     break;
@@ -124,6 +141,27 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
         }
         return new Traversal(new StagedFileListing(null, null, Instant.now(),
                 entries.size(), total, limits, List.copyOf(entries)), content);
+    }
+
+    private static byte[] readExactly(InputStream in, int size) throws IOException {
+        byte[] bytes = new byte[size];
+        int offset = 0;
+        while (offset < size) {
+            int read = in.read(bytes, offset, size - offset);
+            if (read < 0) {
+                throw unsafe("UNPACK_FAILED");
+            }
+            offset += read;
+        }
+        return bytes;
+    }
+
+    private static MessageDigest sha256Digest() {
+        try {
+            return MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("SHA-256 digest is unavailable", failure);
+        }
     }
 
     private String entryPath(TarArchiveEntry entry) {

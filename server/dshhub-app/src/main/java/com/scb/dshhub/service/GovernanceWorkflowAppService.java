@@ -182,6 +182,23 @@ public class GovernanceWorkflowAppService {
                 : reviewSkillDetailAppService.downloadReviewPackage(reviewTaskId, userId, roles);
     }
 
+    public boolean isPluginVersionReview(Long reviewTaskId) {
+        return reviewPluginDetailAppService.isPluginVersionReview(reviewTaskId);
+    }
+
+    /**
+     * 审核页单文件读取（插件）：与技能侧共用 {@code GET /reviews/{id}/file} 出口。
+     */
+    public ReviewPluginDetailAppService.StagedFilePayload getReviewPluginFile(Long reviewTaskId,
+                                                                              String filePath,
+                                                                              String userId,
+                                                                              Map<Long, NamespaceRole> userNsRoles,
+                                                                              boolean preview) {
+        return reviewPluginDetailAppService.readReviewFile(
+                reviewTaskId, filePath, userId,
+                userNsRoles != null ? userNsRoles : Map.of(), preview);
+    }
+
     /**
      * Reads a single file from the review-bound skill version.
      * Delegates to ReviewSkillDetailAppService for authorization and file access.

@@ -1060,7 +1060,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/suites/{suiteId}/entries": {
+    "/api/v1/suites/{suiteId}/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -1077,7 +1077,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/suites/{suiteId}/entries": {
+    "/api/web/suites/{suiteId}/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -1273,7 +1273,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Validate and preview one Suite Bundle entries */
+        /** Validate and preview one Suite Bundle archive */
         post: operations["previewSkillSuiteBundle"];
         delete?: never;
         options?: never;
@@ -1290,7 +1290,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Validate and preview one Suite Bundle entries */
+        /** Validate and preview one Suite Bundle archive */
         post: operations["previewSkillSuiteBundle_1"];
         delete?: never;
         options?: never;
@@ -1590,38 +1590,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/skills/{namespace}/{slug}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["archiveSkill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/skills/{namespace}/{slug}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["archiveSkill_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/web/skills/{namespace}/{slug}/confirm-publish": {
         parameters: {
             query?: never;
@@ -1777,6 +1745,38 @@ export interface paths {
         put?: never;
         post: operations["submit_1_1"];
         delete: operations["delete_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/{namespace}/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archiveSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/skills/{namespace}/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archiveSkill_1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2550,38 +2550,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/{namespace}/{slug}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["archivePlugin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/{namespace}/{slug}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["archivePlugin_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/plugins/{namespace}/{slug}/confirm-publish": {
         parameters: {
             query?: never;
@@ -2641,6 +2609,38 @@ export interface paths {
         put?: never;
         post: operations["save_1"];
         delete: operations["delete_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archivePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archivePlugin_1"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3062,7 +3062,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/namespaces/{slug}/entries": {
+    "/api/v1/namespaces/{slug}/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -3078,7 +3078,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/namespaces/{slug}/entries": {
+    "/api/web/namespaces/{slug}/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -4067,7 +4067,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/namespaces/{slug}/entries": {
+    "/api/v1/admin/namespaces/{slug}/archive": {
         parameters: {
             query?: never;
             header?: never;
@@ -5925,70 +5925,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/files/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["download"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/{namespace}/{slug}/versions/{version}/files/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["download_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/{namespace}/{slug}/versions/{version}/files/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["content"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/files/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["content_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/plugins/{namespace}/{slug}/versions/{version}/files": {
         parameters: {
             query?: never;
@@ -5996,7 +5932,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listing"];
+        get: operations["listFiles_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6012,7 +5948,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listing_1"];
+        get: operations["listFiles_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6173,102 +6109,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getSecurityAudits_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/versions/{versionId}/files/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["download_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/versions/{versionId}/files/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["download_3"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/versions/{versionId}/files/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["content_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/versions/{versionId}/files/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["content_3"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/versions/{versionId}/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listing_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/versions/{versionId}/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listing_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7442,7 +7282,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["download_4"];
+        get: operations["download"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10894,6 +10734,16 @@ export interface components {
             builderImageDigest?: string;
             packageManager?: string;
         };
+        PluginFileResponse: {
+            /** Format: int64 */
+            id?: number;
+            filePath?: string;
+            /** Format: int64 */
+            fileSize?: number;
+            contentType?: string;
+            sha256?: string;
+            binary?: boolean;
+        };
         PluginProfile: {
             /** Format: int64 */
             id?: number;
@@ -10912,6 +10762,7 @@ export interface components {
             versionId?: number;
             versionStatus?: string;
             presentation?: components["schemas"]["ReviewPresentation"];
+            files?: components["schemas"]["PluginFileResponse"][];
             documentationPath?: string;
             documentationContent?: string;
             downloadUrl?: string;
@@ -11242,36 +11093,19 @@ export interface components {
             shortDescription?: string;
             overview?: string;
         };
-        Entry: {
-            path?: string;
-            /** Format: int64 */
-            size?: number;
-            binary?: boolean;
-            sensitive?: boolean;
-        };
-        Limits: {
+        ApiResponseListPluginFileResponse: {
             /** Format: int32 */
-            maxEntries?: number;
-            /** Format: int64 */
-            maxUncompressedBytes?: number;
-            /** Format: int64 */
-            maxEntryBytes?: number;
-            /** Format: int64 */
-            maxTextBytes?: number;
-            /** Format: int32 */
-            maxRatio?: number;
-        };
-        PluginStagedFileListingResponse: {
-            sha512?: string;
-            fingerprint?: string;
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginFileResponse"][];
             /** Format: date-time */
-            indexedAt?: string;
-            /** Format: int32 */
-            entryCount?: number;
-            /** Format: int64 */
-            totalBytes?: number;
-            limits?: components["schemas"]["Limits"];
-            entries?: components["schemas"]["Entry"][];
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponsePluginVersionResponse: {
             /** Format: int32 */
@@ -16336,60 +16170,6 @@ export interface operations {
             };
         };
     };
-    archiveSkill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdminSkillActionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
-                };
-            };
-        };
-    };
-    archiveSkill_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdminSkillActionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
-                };
-            };
-        };
-    };
     confirmPublish: {
         parameters: {
             query?: never;
@@ -16744,6 +16524,60 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    archiveSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminSkillActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    archiveSkill_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminSkillActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -18092,60 +17926,6 @@ export interface operations {
             };
         };
     };
-    archivePlugin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdminPluginActionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
-                };
-            };
-        };
-    };
-    archivePlugin_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdminPluginActionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
-                };
-            };
-        };
-    };
     confirmPublish_2: {
         parameters: {
             query?: never;
@@ -18296,6 +18076,60 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    archivePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    archivePlugin_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -21960,7 +21794,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Complete skill entries */
+            /** @description Complete skill archive */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -21992,7 +21826,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Complete skill entries */
+            /** @description Complete skill archive */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -22948,13 +22782,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Raw review file content; plugin binary previews return metadata */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/octet-stream": string;
                 };
             };
         };
@@ -22974,13 +22808,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Raw review file content; plugin binary previews return metadata */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/octet-stream": string;
                 };
             };
         };
@@ -23836,111 +23670,7 @@ export interface operations {
             };
         };
     };
-    download: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-                version: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    download_1: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-                version: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    content: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-                version: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": Record<string, never>;
-                };
-            };
-        };
-    };
-    content_1: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-                version: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": Record<string, never>;
-                };
-            };
-        };
-    };
-    listing: {
+    listFiles_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -23959,12 +23689,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                    "*/*": components["schemas"]["ApiResponseListPluginFileResponse"];
                 };
             };
         };
     };
-    listing_1: {
+    listFiles_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -23983,7 +23713,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                    "*/*": components["schemas"]["ApiResponseListPluginFileResponse"];
                 };
             };
         };
@@ -24003,13 +23733,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Raw package file content; text is UTF-8 and binary files are returned as bytes */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/octet-stream": string;
                 };
             };
         };
@@ -24029,13 +23759,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Raw package file content; text is UTF-8 and binary files are returned as bytes */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/octet-stream": string;
                 };
             };
         };
@@ -24274,146 +24004,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListSecurityAuditResponse"];
-                };
-            };
-        };
-    };
-    download_2: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                versionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    download_3: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                versionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    content_2: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                versionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": Record<string, never>;
-                };
-            };
-        };
-    };
-    content_3: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                versionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": Record<string, never>;
-                };
-            };
-        };
-    };
-    listing_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                versionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
-                };
-            };
-        };
-    };
-    listing_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                versionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
                 };
             };
         };
@@ -26108,7 +25698,7 @@ export interface operations {
             };
         };
     };
-    download_4: {
+    download: {
         parameters: {
             query?: never;
             header?: never;

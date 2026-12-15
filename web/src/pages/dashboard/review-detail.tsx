@@ -292,7 +292,7 @@ function ReviewDetailScreen({
           {reviewSkillDetail?.avatarChange && <ReviewAvatarChangeSection change={reviewSkillDetail.avatarChange} name={reviewSkillDetail.skill.displayName || review.skillSlug || ''} />}
 
           {isPluginReview && (
-            <PluginReviewContentSection key={pluginDetail?.versionId ?? 'pending'} detail={pluginDetail}
+            <PluginReviewContentSection key={pluginDetail?.versionId ?? 'pending'} detail={pluginDetail} reviewId={taskId}
               summary={review.summary} isLoading={isPluginDetailLoading} hasError={isPluginDetailError}
               onRetry={() => void refetchPluginDetail()} />
           )}

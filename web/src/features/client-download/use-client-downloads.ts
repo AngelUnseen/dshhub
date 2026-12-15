@@ -6,7 +6,7 @@ import {
   type ClientPlatformInput,
   type ClientReleaseInput,
   type PlatformMoveDirection,
-} from '@/api/client-downloads'
+} from '@/api/client'
 
 export const CLIENT_DOWNLOADS_QUERY_KEY = ['client-downloads', 'latest'] as const
 export const ADMIN_CLIENT_DOWNLOADS_QUERY_KEY = ['client-downloads', 'admin'] as const

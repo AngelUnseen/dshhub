@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -21,10 +22,14 @@ import com.scb.dshhub.domain.namespace.NamespaceMember;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginStatus;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
+import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +57,7 @@ class PluginDetailControllerTest {
     @MockBean private PluginLabelAppService labels;
     @MockBean private PluginSearchAppService pluginSearch;
     @MockBean private NamespaceMemberRepository namespaceMembers;
+    @MockBean private ReviewPluginDetailAppService reviewPluginDetailAppService;
 
     @Test
     void ignoresVersionQueryAndReturnsTheLatestVersionWithNoStore() throws Exception {
@@ -93,8 +99,12 @@ class PluginDetailControllerTest {
     void versionFileEndpointServesTheReadmeAndReturnsNoContentWhenTheVersionHasNone() throws Exception {
         // 与技能侧 GET /versions/{v}/file?path=README.md 同一形状：同一段路径、同一个 path 参数、
         // 纯文本 + no-store，正文不进详情包。
-        when(query.readPluginFile(eq("team"), eq("demo"), eq("1.1.0"), eq("README.md"), any(), any(), any()))
-                .thenReturn(Optional.of("# Demo\n\n用法"));
+        PluginVersion version = mock(PluginVersion.class);
+        when(query.readableFileVersion(eq("team"), eq("demo"), eq("1.1.0"), any(), any(), any()))
+                .thenReturn(version);
+        when(reviewPluginDetailAppService.readAuthorizedVersionText(eq(version), eq("README.md"), any()))
+                .thenReturn(new ReviewPluginDetailAppService.StagedFilePayload(null,
+                        "# Demo\n\n用法".getBytes(StandardCharsets.UTF_8), false, "text/plain"));
         mvc.perform(get("/api/web/plugins/team/demo/versions/1.1.0/file").param("path", "README.md"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
@@ -102,8 +112,10 @@ class PluginDetailControllerTest {
                 .andExpect(content().string("# Demo\n\n用法"));
 
         // 这个版本没有 README 是正常结果：204 而不是 404，前端按空态渲染。
-        when(query.readPluginFile(eq("team"), eq("demo"), eq("1.0.0"), eq("README.md"), any(), any(), any()))
-                .thenReturn(Optional.empty());
+        when(query.readableFileVersion(eq("team"), eq("demo"), eq("1.0.0"), any(), any(), any()))
+                .thenReturn(version);
+        when(reviewPluginDetailAppService.readAuthorizedVersionText(eq(version), eq("README.md"), any()))
+                .thenThrow(new DomainNotFoundException("error.plugin.fileNotFound", "README.md"));
         mvc.perform(get("/api/web/plugins/team/demo/versions/1.0.0/file").param("path", "README.md"))
                 .andExpect(status().isNoContent());
     }

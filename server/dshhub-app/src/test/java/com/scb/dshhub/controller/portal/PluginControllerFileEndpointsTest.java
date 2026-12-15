@@ -8,24 +8,36 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
-import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
+import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+import com.scb.dshhub.dto.ApiResponseFactory;
+import com.scb.dshhub.dto.PluginFileResponse;
+import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.ReviewPluginDetailAppService;
+import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.StaticMessageSource;
 
-class PluginDetailFileControllerTest {
+class PluginControllerFileEndpointsTest {
     private final PluginQueryService query = mock(PluginQueryService.class);
+    private final PluginLabelAppService labels = mock(PluginLabelAppService.class);
+    private final PluginPublicUrlBuilder publicUrls =
+            new PluginPublicUrlBuilder("https://hub.example", "/");
     private final ReviewPluginDetailAppService files = mock(ReviewPluginDetailAppService.class);
-    private final PluginDetailFileController controller = new PluginDetailFileController(query, files);
+    private final ApiResponseFactory responses = new ApiResponseFactory(new StaticMessageSource(),
+            Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC), mock(RequestIdAccessor.class));
+    private final PluginController controller =
+            new PluginController(query, labels, publicUrls, files, responses);
     private final HttpServletRequest request = mock(HttpServletRequest.class);
 
     @Test
@@ -34,8 +46,8 @@ class PluginDetailFileControllerTest {
                 eq("reader"), eq(Map.of()), eq(Set.of())))
                 .thenThrow(new DomainForbiddenException("error.plugin.access.denied", "demo"));
 
-        assertThatThrownBy(() -> controller.listing("team", "demo", "1.0.0", "reader",
-                Map.of(), null, request)).isInstanceOf(DomainForbiddenException.class);
+        assertThatThrownBy(() -> controller.listFiles("team", "demo", "1.0.0", "reader",
+                Map.of(), null)).isInstanceOf(DomainForbiddenException.class);
         verifyNoInteractions(files);
     }
 
@@ -45,27 +57,26 @@ class PluginDetailFileControllerTest {
         when(version.getId()).thenReturn(7L);
         when(query.readableFileVersion(eq("team"), eq("demo"), eq("1.0.0"),
                 eq("reader"), eq(Map.of()), eq(Set.of()))).thenReturn(version);
-        ArchiveLimits limits = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
-        when(files.listAuthorizedVersion(eq(version), eq("reader"), any())).thenReturn(
-                new StagedFileListing(7L, "sha", Instant.EPOCH, 1, 4, limits,
-                        List.of(new StagedFileEntry("index.js", 4, false, false))));
+        PluginFileResponse file = new PluginFileResponse(11L, "index.js", 4L,
+                "application/javascript", "abc123", false);
+        when(files.listAuthorizedVersionFiles(eq(version), eq("reader"))).thenReturn(List.of(file));
 
-        var response = controller.listing("team", "demo", "1.0.0", "reader", Map.of(), null, request);
+        var response = controller.listFiles("team", "demo", "1.0.0", "reader", Map.of(), null);
         assertThat(response.getHeaders().getCacheControl()).contains("no-store");
-        assertThat(response.getBody().entries()).hasSize(1);
-        assertThat(response.getBody().entries().getFirst().path()).isEqualTo("index.js");
+        assertThat(response.getBody().code()).isZero();
+        assertThat(response.getBody().data()).hasSize(1);
+        assertThat(response.getBody().data().getFirst().filePath()).isEqualTo("index.js");
+        assertThat(response.getBody().data().getFirst().binary()).isFalse();
     }
 
     @Test
-    void contentAndDownloadCheckVersionBeforeReadingBytes() {
+    void contentChecksVersionBeforeReadingBytes() {
         when(query.readableFileVersion(eq("team"), eq("demo"), eq("1.0.0"),
                 eq("reader"), eq(Map.of()), eq(Set.of())))
                 .thenThrow(new DomainForbiddenException("error.plugin.access.denied", "demo"));
 
-        assertThatThrownBy(() -> controller.content("team", "demo", "1.0.0", "index.js",
-                "reader", Map.of(), null, request)).isInstanceOf(DomainForbiddenException.class);
-        assertThatThrownBy(() -> controller.download("team", "demo", "1.0.0", "index.js",
-                "reader", Map.of(), null, request)).isInstanceOf(DomainForbiddenException.class);
+        assertThatThrownBy(() -> controller.getPluginFile("team", "demo", "1.0.0", "index.js",
+                "reader", Map.of(), null)).isInstanceOf(DomainForbiddenException.class);
         verifyNoInteractions(files);
     }
 }

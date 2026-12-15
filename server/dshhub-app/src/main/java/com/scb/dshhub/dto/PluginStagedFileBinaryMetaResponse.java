@@ -8,11 +8,9 @@ package com.scb.dshhub.dto;
  * @param detectedType 判定出的内容类型（如 {@code application/octet-stream}）
  * @param path         包内相对路径
  * @param size         文件字节数
- * @param sensitive    是否命中敏感文件标记（只标记、不隐藏、不阻断，§7.6.3）
  */
 public record PluginStagedFileBinaryMetaResponse(boolean binary,
                                                  String detectedType,
                                                  String path,
-                                                 long size,
-                                                 boolean sensitive) {
+                                                 long size) {
 }

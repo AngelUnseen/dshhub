@@ -30,7 +30,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('react-i18next', () => ({
-  // `@/api/client-downloads` pulls in the shared api client, which initialises i18n on import.
+  // `@/api/client` pulls in the shared api client, which initialises i18n on import.
   initReactI18next: { type: '3rdParty', init: () => undefined },
   useTranslation: () => ({
     t: (key: string, options?: { platform?: string }) =>

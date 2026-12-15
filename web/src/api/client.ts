@@ -16,6 +16,7 @@ import type {
   MergeApprovalDetails,
   MergeVerifyRequest,
   ReviewPluginDetail,
+  PluginFileItem,
   ReviewSkillDetail,
   ReviewProgressPage,
   ReviewTask,
@@ -257,6 +258,10 @@ type RequestWithTimeout = RequestInit & {
   timeoutMs?: number
 }
 
+function isAbortError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError'
+}
+
 function createRequestSignal(init?: RequestWithTimeout): { signal?: AbortSignal, cleanup: () => void } {
   if (!init?.timeoutMs && !init?.signal) {
     return { signal: init?.signal ?? undefined, cleanup: () => {} }
@@ -340,6 +345,35 @@ export async function fetchText(input: RequestInfo | URL, init?: RequestInit): P
     throw new Error(`HTTP ${response.status}`)
   }
   return response.text()
+}
+
+/**
+ * Fetch a raw response that does not use the shared `ApiResponse` envelope
+ * (plugin file content returns `text/plain` or binary metadata). Error responses still
+ * use the envelope and are folded into `ApiError`.
+ */
+async function fetchFile(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(withBaseUrl(input), {
+      cache: 'no-store',
+      ...init,
+      headers: withRequestHeaders(init?.headers),
+    })
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
+    throw new ApiError('apiError.networkError', 0)
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as Partial<ApiEnvelope<unknown>> | null
+    const envelope = payload && typeof payload.code === 'number' ? payload : null
+    const messageKey = envelope?.errorCode || envelope?.msg
+    throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg,
+      messageKey, envelope?.errorCode ?? undefined, envelope?.details ?? undefined)
+  }
+  return response
 }
 
 function withBaseUrl(input: RequestInfo | URL): RequestInfo | URL {
@@ -2022,4 +2056,196 @@ export const notificationApi = {
       body: JSON.stringify({ preferences }),
     })
   },
+}
+
+// ---------------------------------------------------------------------------
+// Plugin package file browsing
+//
+// Listing returns the shared ApiResponse envelope with the same fields as the skill file
+// list plus `binary`, so it goes through `fetchJson`. Content still returns a raw payload
+// (`text/plain` or binary metadata) and uses `fetchFile`.
+// ---------------------------------------------------------------------------
+
+/** Previewable content: plain text, or a binary marker decided by the server. */
+export type PluginFileContent =
+  | { kind: 'text'; text: string }
+  | { kind: 'binary'; declaredBinary: boolean }
+
+async function readPluginFileContent(response: Response): Promise<PluginFileContent> {
+  const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+  if (mediaType === 'text/plain') {
+    return { kind: 'text', text: await response.text() }
+  }
+  if (mediaType === 'application/json') {
+    const metadata = await response.json().catch(() => null) as { binary?: boolean } | null
+    return { kind: 'binary', declaredBinary: metadata?.binary === true }
+  }
+  return { kind: 'binary', declaredBinary: false }
+}
+
+function pluginVersionFilesPath(namespace: string, slug: string, version: string): string {
+  return `${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/files`
+}
+
+function pluginVersionFilePath(namespace: string, slug: string, version: string): string {
+  return `${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/file`
+}
+
+function reviewFilePath(reviewId: number): string {
+  return `${WEB_API_PREFIX}/reviews/${reviewId}/file`
+}
+
+export const pluginFilesApi = {
+  versionListing: (
+    namespace: string, slug: string, version: string, options?: { signal?: AbortSignal },
+  ): Promise<PluginFileItem[]> =>
+    fetchJson<PluginFileItem[]>(pluginVersionFilesPath(namespace, slug, version), { signal: options?.signal }),
+
+  versionContent: async (
+    namespace: string, slug: string, version: string, path: string, options?: { signal?: AbortSignal },
+  ): Promise<PluginFileContent> => {
+    const response = await fetchFile(
+      `${pluginVersionFilePath(namespace, slug, version)}?${new URLSearchParams({ path })}`,
+      { signal: options?.signal },
+    )
+    return readPluginFileContent(response)
+  },
+
+  reviewContent: async (
+    reviewId: number, path: string, options?: { signal?: AbortSignal },
+  ): Promise<PluginFileContent> => {
+    const response = await fetchFile(
+      `${reviewFilePath(reviewId)}?${new URLSearchParams({ path, preview: 'true' })}`,
+      { signal: options?.signal },
+    )
+    return readPluginFileContent(response)
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Client downloads (DSH desktop app distribution)
+//
+// Platforms are data, not a front-end enum: the backstage creates them and the landing
+// dropdown renders whatever the catalogue returns. Only the live package of each platform is
+// ever part of the public response, so the landing page cannot leak drafts or history.
+// ---------------------------------------------------------------------------
+
+export interface ClientPlatform {
+  /** Stable identifier used by the API and storage keys; never localised. */
+  id: string
+  /** Display name shown in the landing dropdown, e.g. `Windows 7（64 位）`. */
+  label: string
+  /** System requirement shown under the label, e.g. `Windows 7 或更高版本`. */
+  requirement: string
+  sortOrder: number
+}
+
+export interface ClientDownloadRelease {
+  id: number
+  platformId: string
+  version: string
+  fileName: string
+  sizeBytes: number
+  sha256: string | null
+  releasedAt: string
+  releaseNotes: string
+  published: boolean
+  downloadCount: number
+  /** Server path of the file endpoint; resolve it with `clientDownloadFileUrl`. */
+  downloadUrl: string
+}
+
+/** Landing view: one entry per platform that actually has a live package. */
+export interface ClientPlatformDownload {
+  platform: ClientPlatform
+  release: ClientDownloadRelease
+}
+
+export interface ClientDownloadCatalogue {
+  downloads: ClientPlatformDownload[]
+}
+
+export interface AdminClientDownloadOverview {
+  platforms: ClientPlatform[]
+  releases: ClientDownloadRelease[]
+}
+
+/** Sort order is owned by the server: new platforms append, reordering uses explicit moves. */
+export interface ClientPlatformInput {
+  id: string
+  label: string
+  requirement: string
+}
+
+export type PlatformMoveDirection = 'up' | 'down'
+
+/** Everything needed to upload one package; the file name and size come from `file` itself. */
+export interface ClientReleaseInput {
+  platformId: string
+  version: string
+  releaseNotes: string
+  published: boolean
+  file: File
+}
+
+/**
+ * Publishing is exclusive per platform: going live retires the previous package, and
+ * `replacedVersion` names what it displaced so the UI can say so.
+ */
+export interface ReleaseMutationResult {
+  release: ClientDownloadRelease
+  replacedVersion: string | null
+}
+
+const CLIENT_DOWNLOADS_ADMIN_BASE = '/api/v1/admin/client-downloads'
+
+function writeJson<T>(path: string, method: 'POST' | 'PUT' | 'DELETE', payload?: unknown): Promise<T> {
+  return fetchJson<T>(path, {
+    method,
+    headers: getCsrfHeaders(payload === undefined ? undefined : { 'Content-Type': 'application/json' }),
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  })
+}
+
+export const clientDownloadsApi = {
+  catalogue: () => fetchJson<ClientDownloadCatalogue>('/api/v1/client-downloads'),
+
+  adminOverview: () => fetchJson<AdminClientDownloadOverview>(CLIENT_DOWNLOADS_ADMIN_BASE),
+
+  createPlatform: (input: ClientPlatformInput) =>
+    writeJson<ClientPlatform>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/platforms`, 'POST', input),
+
+  updatePlatform: (id: string, input: Omit<ClientPlatformInput, 'id'>) =>
+    writeJson<ClientPlatform>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/platforms/${encodeURIComponent(id)}`, 'PUT', input),
+
+  deletePlatform: (id: string) =>
+    writeJson<void>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/platforms/${encodeURIComponent(id)}`, 'DELETE'),
+
+  movePlatform: (id: string, direction: PlatformMoveDirection) =>
+    writeJson<ClientPlatform[]>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/platforms/${encodeURIComponent(id)}/move`, 'POST', { direction }),
+
+  uploadRelease: async (input: ClientReleaseInput) => {
+    const body = new FormData()
+    body.append('file', input.file)
+    body.append('platformId', input.platformId)
+    body.append('version', input.version)
+    body.append('releaseNotes', input.releaseNotes)
+    body.append('published', String(input.published))
+    return fetchJson<ReleaseMutationResult>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/releases`, {
+      method: 'POST',
+      headers: getCsrfHeaders(),
+      body,
+    })
+  },
+
+  setPublication: (id: number, published: boolean) =>
+    writeJson<ReleaseMutationResult>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/releases/${id}/publication`, 'PUT', { published }),
+
+  deleteRelease: (id: number) =>
+    writeJson<void>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/releases/${id}`, 'DELETE'),
+}
+
+/** The API returns a path so buckets or presigned hosts can change without touching rows. */
+export function clientDownloadFileUrl(downloadUrl: string): string {
+  return downloadUrl.startsWith('/') ? buildApiUrl(downloadUrl) : downloadUrl
 }

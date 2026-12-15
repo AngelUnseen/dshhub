@@ -6,16 +6,24 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginDetailResponse;
+import com.scb.dshhub.dto.PluginFileResponse;
 import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginPresentationResponse;
 import com.scb.dshhub.dto.PluginVersionResponse;
+import com.scb.dshhub.ratelimit.RateLimit;
+import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -44,15 +52,18 @@ public class PluginController extends BaseApiController {
     private final PluginQueryService pluginQueryService;
     private final PluginLabelAppService pluginLabelAppService;
     private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
+    private final ReviewPluginDetailAppService reviewPluginDetailAppService;
 
     public PluginController(PluginQueryService pluginQueryService,
                             PluginLabelAppService pluginLabelAppService,
                             PluginPublicUrlBuilder pluginPublicUrlBuilder,
+                            ReviewPluginDetailAppService reviewPluginDetailAppService,
                             ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pluginQueryService = pluginQueryService;
         this.pluginLabelAppService = pluginLabelAppService;
         this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
+        this.reviewPluginDetailAppService = reviewPluginDetailAppService;
     }
 
     /**
@@ -132,14 +143,18 @@ public class PluginController extends BaseApiController {
     }
 
     /**
-     * 获取指定版本的文件内容（插件侧只保留 README 快照，{@code path} 只认包根 README 名）。
+     * 读取指定版本包内单个文件（与技能侧 {@code /skills/{ns}/{slug}/versions/{version}/file?path=} 同形）。
      *
-     * <p>与技能侧 {@code GET /{ns}/{slug}/versions/{version}/file?path=} 完全同形——同一段路径、
-     * 同一个 {@code path} query param、同一响应形态（纯文本、no-store、不进详情包）。没有 README
-     * 时回 204：「这个版本没写 README」是正常结果，不是错误。
+     * <p>文本返回 {@code text/plain}，二进制返回 {@code application/octet-stream} 原始字节；
+     * 预览与单文件下载共用本端点（不再有单独的 {@code /files/content}、{@code /files/download}）。
+     * 包根 README 不存在时回 204（详情页概述按空态渲染），其余路径缺失按 404 领域异常返回。
      */
     @GetMapping("/{namespace}/{slug}/versions/{version}/file")
-    public ResponseEntity<byte[]> getPluginFile(
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "Raw package file content; text is UTF-8 and binary files are returned as bytes",
+            content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM_VALUE,
+                    schema = @Schema(type = "string", format = "binary")))
+    public ResponseEntity<?> getPluginFile(
             @PathVariable String namespace,
             @PathVariable String slug,
             @PathVariable String version,
@@ -147,17 +162,66 @@ public class PluginController extends BaseApiController {
             @RequestAttribute(value = "userId", required = false) String userId,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
+        PluginVersion row = readableFileVersion(namespace, slug, version, userId, userNsRoles, principal);
+        try {
+            var payload = reviewPluginDetailAppService.readAuthorizedVersionText(row, path, userId);
+            return ResponseEntity.ok()
+                    .headers(fileHeaders())
+                    .contentType(payload.binary() ? MediaType.APPLICATION_OCTET_STREAM : TEXT_PLAIN_UTF8)
+                    .body(payload.bytes());
+        } catch (DomainNotFoundException missing) {
+            if (isReadmePath(path)) {
+                return ResponseEntity.noContent().build();
+            }
+            throw missing;
+        }
+    }
+
+    /**
+     * 列出指定版本的包内文件清单（与技能侧 {@code SkillController#listFiles} 同位同形）。
+     *
+     * <p>响应为 {@code ApiResponse<List<PluginFileResponse>>}；条目与技能侧
+     * {@link com.scb.dshhub.dto.SkillFileResponse} 字段对齐，仅额外带 {@code binary}。
+     */
+    @GetMapping("/{namespace}/{slug}/versions/{version}/files")
+    @RateLimit(category = "plugin-file-browse", authenticated = 60, anonymous = 30)
+    public ResponseEntity<ApiResponse<List<PluginFileResponse>>> listFiles(
+            @PathVariable String namespace, @PathVariable String slug, @PathVariable String version,
+            @RequestAttribute(value = "userId", required = false) String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        PluginVersion row = readableFileVersion(namespace, slug, version, userId, roles, principal);
+        List<PluginFileResponse> files = reviewPluginDetailAppService.listAuthorizedVersionFiles(row, userId);
+        return ResponseEntity.ok().headers(fileHeaders()).body(ok("response.success.read", files));
+    }
+
+    private static boolean isReadmePath(String path) {
+        if (path == null || path.isBlank()) {
+            return false;
+        }
+        String normalized = path.strip();
+        if (normalized.indexOf('/') >= 0 || normalized.indexOf('\\') >= 0) {
+            return false;
+        }
+        return PackageEntries.readmeCandidates().stream()
+                .anyMatch(name -> name.equalsIgnoreCase(normalized));
+    }
+
+    private PluginVersion readableFileVersion(String namespace, String slug, String version, String userId,
+                                              Map<Long, NamespaceRole> roles, PlatformPrincipal principal) {
         Set<String> platformRoles = principal == null || principal.platformRoles() == null
                 ? Set.of() : principal.platformRoles();
+        return pluginQueryService.readableFileVersion(namespace, slug, version, userId,
+                roles == null ? Map.of() : roles, platformRoles);
+    }
 
-        return pluginQueryService.readPluginFile(namespace, slug, version, path,
-                        userId, namespaceRoles, platformRoles)
-                .map(content -> ResponseEntity.ok()
-                        .header(HttpHeaders.CACHE_CONTROL, "no-store, must-revalidate")
-                        .contentType(TEXT_PLAIN_UTF8)
-                        .body(content.getBytes(StandardCharsets.UTF_8)))
-                .orElseGet(() -> ResponseEntity.noContent().build());
+    private static HttpHeaders fileHeaders() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setCacheControl("no-store");
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.set("Content-Security-Policy", "default-src 'none'; sandbox");
+        headers.set("Cross-Origin-Resource-Policy", "same-origin");
+        return headers;
     }
 
     /**

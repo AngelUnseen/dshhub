@@ -1,25 +1,20 @@
 package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-
-
-import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.cache.PluginStagedFileIndexCache;
 import com.scb.dshhub.config.PluginStagedFileProperties;
-import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
@@ -28,18 +23,16 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.security.SecurityAuditRepository;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
-import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
-import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.dto.ReviewSkillDetailResponse.Presentation;
 import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -59,15 +52,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.mockito.ArgumentCaptor;
 
 /**
  * T12 的安全回归补充（S5 / S7 服务层缺口 / S11）：
  *
  * <ul>
  *   <li><b>S5</b>：8 条路径穿越参数化——穿越参数全部 400/404，绝不 200；</li>
- *   <li><b>S7 服务层缺口</b>：文本预览超上限 413 且不读条目字节（不截断）、
- *       清单超限 400 整次拒绝（不返回半份清单）；</li>
+ *   <li><b>S7 服务层缺口</b>：文本读取不再按旧的 512 KiB 预览上限拒绝，预览大小与前端 256 KiB
+ *       统一口径；清单超限 400 整次拒绝（不返回半份清单）；</li>
  *   <li><b>S11</b>：410 路径对 {@code NpmRegistryPort} 调用为 0——由构造约束 +
  *       反射双重保证（服务类不持有任何 registry 依赖）。</li>
  * </ul>
@@ -95,12 +87,10 @@ class ReviewPluginDetailAppServiceSecurityTest {
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginVersion version = mock(PluginVersion.class);
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
-    private final PluginArchiveReaderPort archive = mock(PluginArchiveReaderPort.class);
     private final PluginStoredFileReader storedFiles = mock(PluginStoredFileReader.class);
-    private final AuditLogService audit = mock(AuditLogService.class);
-    private final ObjectMapper mapper = new ObjectMapper();
-    private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    private final StagedFileEntry entry =
+            new StagedFileEntry(PATH, TEXT.length, false, false, 21L, sha256(TEXT), "text/plain");
     private ReviewPluginDetailAppService service;
 
     @BeforeEach
@@ -113,10 +103,10 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         service = new ReviewPluginDetailAppService(versions,
                 mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class), reviewTasks, plugins,
-                namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
-                new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS,
-                audit, mapper,
-                requestIds, meters, CLOCK, mock(SecurityAuditRepository.class),
+                namespaces, reviewPermissions, rbac, storage, storedFiles,
+                properties, LIMITS,
+                new com.fasterxml.jackson.databind.ObjectMapper(),
+                meters, CLOCK, mock(SecurityAuditRepository.class),
                 mock(com.scb.dshhub.domain.plugin.index.PluginIconStorePort.class),
                 new com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder("https://hub.example", "/"));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
@@ -124,14 +114,12 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
         when(version.getCreatedBy()).thenReturn("author");
         when(version.getTarballKey()).thenReturn(VERSION_KEY);
+        when(version.getSha512()).thenReturn(sha512(ARCHIVE));
         when(storage.exists(VERSION_KEY)).thenReturn(true);
-        stage(ARCHIVE);
-        var entry = new StagedFileEntry(PATH, TEXT.length, false, false);
-        when(archive.readIndex(any(), eq(LIMITS))).thenReturn(new StagedFileListing(
-                VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry)));
-        when(archive.readEntry(any(), eq(entry), eq(LIMITS)))
+        when(storedFiles.listing(eq(version), eq(LIMITS))).thenReturn(Optional.of(new StagedFileListing(
+                VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry))));
+        when(storedFiles.read(eq(version), eq(entry), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
-        when(archive.detectBinary(any(), eq(PATH))).thenReturn(new BinaryVerdict(false, false, "text/plain"));
     }
 
     @AfterEach
@@ -148,9 +136,9 @@ class ReviewPluginDetailAppServiceSecurityTest {
     @DisplayName("S5: path traversal payloads are rejected with 400/404 on content and download")
     void traversalPayloadsNeverSucceed(String path, int expectedStatus) {
         var contentFailure = assertThrows(LocalizedDomainException.class,
-                () -> service.readVersionText(VERSION_ID, path, ADMIN_ID, ADMIN_ROLES, null));
+                () -> service.readVersionText(VERSION_ID, path, ADMIN_ID, ADMIN_ROLES));
         var downloadFailure = assertThrows(LocalizedDomainException.class,
-                () -> service.openVersionDownload(VERSION_ID, path, ADMIN_ID, ADMIN_ROLES, null));
+                () -> service.openVersionDownload(VERSION_ID, path, ADMIN_ID, ADMIN_ROLES));
 
         assertThat(contentFailure.statusCode()).isEqualTo(expectedStatus);
         assertThat(downloadFailure.statusCode()).isEqualTo(expectedStatus);
@@ -173,41 +161,41 @@ class ReviewPluginDetailAppServiceSecurityTest {
     }
 
     // ------------------------------------------------------------------
-    // S7 服务层缺口：文本预览 413 上限 + 清单超限 400 整次拒绝
+    // S7 服务层缺口：文本预览上限 + 清单超限 400 整次拒绝
     // ------------------------------------------------------------------
 
     @Test
-    @DisplayName("S7: text above the preview limit is rejected 413 without reading any bytes")
-    void textAbovePreviewLimitIsRejectedWithoutPartialContent() {
-        var oversized = new StagedFileEntry(PATH, 513, false, false);
-        when(archive.readIndex(any(), eq(LIMITS))).thenReturn(new StagedFileListing(
-                VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, 513, LIMITS, List.of(oversized)));
-        when(archive.readEntry(any(), eq(oversized), eq(LIMITS)))
+    @DisplayName("与技能侧一致：文本读取不再按旧的 512 KiB 预览上限拒绝，预览大小由前端 256 KiB 统一限制")
+    void textAboveLegacyPreviewLimitIsStillReadable() {
+        var oversized = new StagedFileEntry(PATH, 513, false, false, 22L, sha256(TEXT), "text/plain");
+        when(storedFiles.listing(eq(version), eq(LIMITS))).thenReturn(Optional.of(new StagedFileListing(
+                VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, 513, LIMITS, List.of(oversized))));
+        when(storedFiles.read(eq(version), eq(oversized), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
 
-        var failure = assertThrows(LocalizedDomainException.class,
-                () -> service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null));
+        var payload = service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES);
 
-        assertThat(failure.statusCode()).isEqualTo(413);
-        assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_TOO_LARGE");
-        // 不截断：超限拒绝整次读取，绝不返回前 N 字节（readEntry 零调用；readIndex 仅为白名单）。
-        verify(archive, never()).readEntry(any(), any(), any());
-        // 同一条目走下载端点仍然可用（≤ 单文件上限 1000 字节）。
-        var download = service.openVersionDownload(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null);
+        assertThat(payload.bytes()).isEqualTo(TEXT);
+        verify(storedFiles).read(eq(version), eq(oversized), eq(LIMITS));
+        // 同一条目走下载端点同样可用（≤ 单文件上限 1000 字节）。
+        var download = service.openVersionDownload(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES);
         assertThat(download.bytes()).isEqualTo(TEXT);
     }
 
     @Test
-    @DisplayName("S7: archive limit violations reject the whole browse with 400 and no partial listing")
+    @DisplayName("S7: listing limit violations reject the whole browse with 400 and no partial listing")
     void archiveLimitViolationsRejectTheWholeBrowse() {
-        when(archive.readIndex(any(), eq(LIMITS))).thenThrow(new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of()));
+        when(storedFiles.listing(eq(version), eq(LIMITS)))
+                .thenThrow(new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded",
+                        "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of()));
 
-        var failure = assertThrows(LocalizedDomainException.class, () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null));
+        var failure = assertThrows(LocalizedDomainException.class,
+                () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES));
 
         // 归档清单超限属于输入非法（不是“无法处理”），随 422 桶拆分归到 400
         assertThat(failure.statusCode()).isEqualTo(400);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
-        verify(archive).readIndex(any(), eq(LIMITS));
+        verify(storedFiles).listing(eq(version), eq(LIMITS));
     }
 
     // ------------------------------------------------------------------
@@ -223,11 +211,12 @@ class ReviewPluginDetailAppServiceSecurityTest {
             when(storage.exists(VERSION_KEY)).thenReturn(false);
         }
 
-        var failure = assertThrows(LocalizedDomainException.class, () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null));
+        var failure = assertThrows(LocalizedDomainException.class,
+                () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES));
 
         assertThat(failure.statusCode()).isEqualTo(410);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_PACKAGE_PURGED");
-        verifyNoInteractions(archive);
+        verifyNoInteractions(storedFiles);
         // 结构性保证：服务与缓存的字段里不存在任何 NpmRegistryPort（或其实现）依赖，
         // "410 后回退私服/上游"在类型上不可能发生。
         assertThat(fieldsAssignableTo(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class,
@@ -253,30 +242,27 @@ class ReviewPluginDetailAppServiceSecurityTest {
     // ------------------------------------------------------------------
 
     @Test
-    @DisplayName("S9: tampered staged bytes are rejected 409 with a mismatch alarm before reading text")
+    @DisplayName("S9: tampered stored file bytes are rejected 409 with a mismatch alarm before reading text")
     void tamperedBytesAreRejectedBeforeReadingText() {
-        when(storage.getObject(VERSION_KEY)).thenAnswer(
-                invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
+        when(storedFiles.read(eq(version), any(), eq(LIMITS)))
+                .thenThrow(new DomainConflictException("plugin.error.stagedPackageMismatch",
+                        "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of()));
 
         var failure = assertThrows(LocalizedDomainException.class,
-                () -> service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null));
+                () -> service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES));
 
         assertThat(failure.statusCode()).isEqualTo(409);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
-        verifyNoInteractions(archive);
-        var detail = ArgumentCaptor.forClass(String.class);
-        verify(audit).record(any(), any(), any(), any(), any(), any(), any(), detail.capture());
-        try {
-            var payload = mapper.readTree(detail.getValue());
-            assertThat(payload.path("result").asText()).isEqualTo("mismatch");
-        } catch (Exception parsingFailure) {
-            throw new AssertionError("audit detail must be valid JSON", parsingFailure);
-        }
+        assertThat(meters.find("dshhub.plugin.staged_file").tag("result", "mismatch").counter().count())
+                .isEqualTo(1);
     }
 
-    private void stage(byte[] bytes) {
-        when(version.getSha512()).thenReturn(sha512(bytes));
-        when(storage.getObject(VERSION_KEY)).thenAnswer(invocation -> new ByteArrayInputStream(bytes));
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     private static String sha512(byte[] bytes) {

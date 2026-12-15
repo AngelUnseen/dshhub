@@ -171,6 +171,10 @@ vi.mock('@/features/review/use-review-file', () => ({
 vi.mock('@/api/client', () => ({
   buildApiUrl: (path: string) => path,
   WEB_API_PREFIX: '/api/web',
+  ApiError: class extends Error {
+    constructor(message: string, public status: number) { super(message) }
+  },
+  pluginFilesApi: { reviewContent: vi.fn() },
 }))
 
 import { NamespaceReviewDetailPage, ReviewDetailPage } from './review-detail'
@@ -294,8 +298,10 @@ describe('ReviewDetailPage', () => {
     expect(screen.queryByRole('tab', { name: 'plugin.review.files.title' })).toBeNull()
     expect(screen.getByRole('tab', { name: 'review.tabSourceSecurity' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'reviewWorkbench.browseFiles' }))
-    expect(useQueryMock).toHaveBeenCalledWith(expect.objectContaining({
-      queryKey: ['plugin-review-files', 42], enabled: true,
+    // 清单随审核详情内联下发（与技能侧 files 同位），不再单独请求文件清单。
+    expect(screen.getByRole('heading', { name: 'plugin.review.files.title' })).toBeTruthy()
+    expect(useQueryMock).not.toHaveBeenCalledWith(expect.objectContaining({
+      queryKey: ['plugin-review-files', 42],
     }))
     expect(useReviewSkillDetailMock.mock.calls.every(([, enabled]) => enabled === false)).toBe(true)
     expect((screen.getByRole('button', { name: 'reviewWorkbench.approve.publish' }) as HTMLButtonElement).disabled).toBe(false)
@@ -304,8 +310,8 @@ describe('ReviewDetailPage', () => {
     rerender(<ReviewDetailPage />)
     expect(screen.getByText('reviewWorkbench.viewOnly')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'reviewWorkbench.approve.publish' })).toBeNull()
-    expect(useQueryMock).toHaveBeenCalledWith(expect.objectContaining({
-      queryKey: ['plugin-review-files', 42], enabled: true,
+    expect(useQueryMock).not.toHaveBeenCalledWith(expect.objectContaining({
+      queryKey: ['plugin-review-files', 42],
     }))
     useReviewDetailMock.mockReturnValue({ data: { ...data, status: 'APPROVED' }, isLoading: false })
     rerender(<ReviewDetailPage />)
