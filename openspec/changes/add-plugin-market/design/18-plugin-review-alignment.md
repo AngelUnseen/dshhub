@@ -35,7 +35,7 @@
 7. **互斥**：受理 / 提审 / 确认三处都先校验"无待审的范围申请"。
 8. **同坐标替换**：已存在的 `name@version` 只有两种结果——`PUBLISHED` / `YANKED` / `PUBLISHING` /
    `PUBLISH_FAILED` 抛 409 冲突；`DRAFT` / `SCAN_FAILED` / `UPLOADED` / `REJECTED` 删除旧版本及其制品后
-   按新提交受理（`PluginGovernanceService#replaceUnpublishedVersion`，可替换集合与技能侧
+   按新提交受理（`PluginGovernanceService#deleteReplaceableVersionArtifacts`，可替换集合与技能侧
    `REPLACEABLE_VERSION_STATUSES` 逐字一致）。制品清理含待审任务、扫描报告行、暂存包与版本行
    （`plugin_publication_task` 由外键级联带走），并记 `PLUGIN_VERSION_REPLACED` 审计。
 

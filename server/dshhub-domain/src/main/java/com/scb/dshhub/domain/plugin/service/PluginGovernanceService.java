@@ -177,7 +177,7 @@ public class PluginGovernanceService {
      * </ul>
      */
     @Transactional
-    public void replaceUnpublishedVersion(Plugin plugin, PluginVersion version) {
+    public void deleteReplaceableVersionArtifacts(Plugin plugin, PluginVersion version) {
         if (!isReplaceableAtPublish(version.getStatus())) {
             // 防御性兜底：调用方本应先判定并给出带 existingStatus 的 409，走到这里说明判定与删除脱节。
             throw new DomainConflictException("plugin.error.bumpVersion", "PLUGIN_CONFLICT_BUMP_VERSION",

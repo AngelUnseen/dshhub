@@ -19,7 +19,6 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
-import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.domain.security.SecurityScanService;
@@ -29,7 +28,6 @@ import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.repository.PluginVisibilityQueryRepository;
 import com.scb.dshhub.service.AuditRequestContext;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -129,7 +127,7 @@ public class PluginVersionAcceptService {
                 if (!PluginGovernanceService.isReplaceableAtPublish(matched.getStatus())) {
                     throw bumpVersion(pkg, matched.getStatus().name());
                 }
-                governance.replaceUnpublishedVersion(owner, matched);
+                governance.deleteReplaceableVersionArtifacts(owner, matched);
             }
         }
         return createVersion(pkg, command, namespace, owner == null ? null : owner.getId(),
