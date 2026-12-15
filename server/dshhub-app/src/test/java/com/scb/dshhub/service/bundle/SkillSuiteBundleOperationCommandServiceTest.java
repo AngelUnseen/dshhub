@@ -245,7 +245,7 @@ class SkillSuiteBundleOperationCommandServiceTest {
     private SkillSuiteBundleExecutionOperation operation() {
         return new SkillSuiteBundleExecutionOperation(
                 "operation-1", "preview-1", "request-1", "actor", SkillSuiteBundleMode.CREATE,
-                1L, "suite", null, null, "1.0.0", "entries.zip", "a".repeat(64),
+                1L, "suite", null, null, "1.0.0", "archive.zip", "a".repeat(64),
                 Map.of("plan", "value"), "warning-digest", NOW.minusSeconds(60));
     }
 

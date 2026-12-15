@@ -92,7 +92,7 @@ class SkillLifecycleControllerTest {
         given(skillGovernanceService.archiveSkill(eq(1L), eq("usr_1"), anyMap(), nullable(String.class), nullable(String.class), eq("cleanup"), org.mockito.ArgumentMatchers.anySet()))
                 .willReturn(skillWithStatus(skill, com.scb.dshhub.domain.skill.SkillStatus.ARCHIVED));
 
-        mockMvc.perform(post("/api/web/skills/global/demo-skill/entries")
+        mockMvc.perform(post("/api/web/skills/global/demo-skill/archive")
                         .requestAttr("userId", "usr_1")
                         .requestAttr("userNsRoles", java.util.Map.of(1L, NamespaceRole.ADMIN))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -316,7 +316,7 @@ class SkillLifecycleControllerTest {
         given(skillGovernanceService.archiveSkill(eq(1L), eq("usr_1"), anyMap(), nullable(String.class), nullable(String.class), eq("cleanup"), org.mockito.ArgumentMatchers.anySet()))
                 .willReturn(skillWithStatus(skill, com.scb.dshhub.domain.skill.SkillStatus.ARCHIVED));
 
-        mockMvc.perform(post("/api/web/skills/@global/demo-skill/entries")
+        mockMvc.perform(post("/api/web/skills/@global/demo-skill/archive")
                         .requestAttr("userId", "usr_1")
                         .requestAttr("userNsRoles", java.util.Map.of(1L, NamespaceRole.ADMIN))
                         .contentType(MediaType.APPLICATION_JSON)

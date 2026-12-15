@@ -27,7 +27,7 @@ import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/** Stages and analyzes one uploaded Bundle without retaining the expanded entries in heap memory. */
+/** Stages and analyzes one uploaded Bundle without retaining the expanded archive in heap memory. */
 @Service
 public class SkillSuiteBundleArchiveService {
 

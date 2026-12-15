@@ -3,7 +3,7 @@ package com.scb.dshhub.service.bundle;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** One normalized entries file already staged outside application memory. */
+/** One normalized archive file already staged outside application memory. */
 public record SkillSuiteBundleStagedEntry(
         String path,
         long size,

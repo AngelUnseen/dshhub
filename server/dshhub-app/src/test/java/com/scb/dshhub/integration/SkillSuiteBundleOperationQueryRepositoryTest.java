@@ -141,12 +141,12 @@ class SkillSuiteBundleOperationQueryRepositoryTest {
                 new SkillSuiteBundlePreviewSession(
                         "preview-1", "actor", SkillSuiteBundleMode.UPDATE, namespace.getId(),
                         suite.getSlug(), suite.getId(), baseVersion.getId(), "1.1.0",
-                        "staging/entries.zip", "a".repeat(64), Map.of(), Map.of(),
+                        "staging/archive.zip", "a".repeat(64), Map.of(), Map.of(),
                         "warning-digest", NOW.plusSeconds(600), NOW));
         SkillSuiteBundleExecutionOperation operation = new SkillSuiteBundleExecutionOperation(
                 "operation-1", preview.getToken(), "request-1", "actor", SkillSuiteBundleMode.UPDATE,
                 namespace.getId(), suite.getSlug(), suite.getId(), baseVersion.getId(), "1.1.0",
-                "staging/entries.zip", "a".repeat(64), Map.of(), "warning-digest", NOW);
+                "staging/archive.zip", "a".repeat(64), Map.of(), "warning-digest", NOW);
         operation.markWaitingForMembers(NOW.plusSeconds(1));
         entityManager.persist(operation);
         entityManager.persist(member(0, "first", false));

@@ -3,7 +3,6 @@ package com.scb.dshhub.infra.jpa;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import jakarta.persistence.LockModeType;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -62,7 +61,6 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
      */
     @Override
     @Modifying
-    @Transactional
     @Query("UPDATE Plugin p SET p.promptCopyCount = p.promptCopyCount + 1 WHERE p.id = :pluginId")
     void incrementPromptCopyCount(@Param("pluginId") Long pluginId);
 }

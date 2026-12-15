@@ -73,7 +73,7 @@ class SkillSuiteBundlePreviewAppServiceTest {
         assertThat(stored.getActorId()).isEqualTo("actor");
         assertThat(stored.getNamespaceId()).isEqualTo(1L);
         assertThat(stored.getTargetSuiteSlug()).isEqualTo("preview-suite");
-        assertThat(stored.getArchiveObjectKey()).isEqualTo("temporary/entries.zip");
+        assertThat(stored.getArchiveObjectKey()).isEqualTo("temporary/archive.zip");
         assertThat(stored.getArchiveSha256()).isEqualTo("a".repeat(64));
         assertThat(stored.getWarningDigest()).isEqualTo("b".repeat(64));
         assertThat(stored.getPlan()).containsEntry("targetVersion", "1.0.0");
@@ -140,8 +140,8 @@ class SkillSuiteBundlePreviewAppServiceTest {
             SkillSuiteBundlePackageAnalyzer.BundleAnalysis packageAnalysis
     ) {
         return new SkillSuiteBundleArchiveService.StagedBundleAnalysis(
-                "temporary/entries.zip", "a".repeat(64), packageAnalysis,
-                List.of("temporary/entries.zip", "temporary/member-file"));
+                "temporary/archive.zip", "a".repeat(64), packageAnalysis,
+                List.of("temporary/archive.zip", "temporary/member-file"));
     }
 
     private SkillSuiteBundlePreviewPlanner.PreviewPlan validPlan() {

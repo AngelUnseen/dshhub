@@ -166,7 +166,7 @@ public class SkillPackageArchiveExtractor {
 
     /**
      * {@link ZipEntry#isDirectory()} only recognizes the ZIP-standard forward slash. Some Windows
-     * entries tools emit directory entries whose names end in a backslash instead.
+     * archive tools emit directory entries whose names end in a backslash instead.
      */
     static boolean isDirectoryEntry(ZipEntry entry) {
         return entry.isDirectory() || entry.getName().endsWith("\\");

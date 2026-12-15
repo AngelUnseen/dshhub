@@ -136,7 +136,7 @@ class SkillSearchAppServiceTest {
         when(searchQueryService.search(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new SearchResult(List.of(), 0, 0, 20));
 
-        SkillSearchAppService.SearchResponse response = service.search("entries", null, "newest", 0, 20, null, null);
+        SkillSearchAppService.SearchResponse response = service.search("archive", null, "newest", 0, 20, null, null);
 
         assertEquals(0, response.items().size());
         assertEquals(0, response.total());

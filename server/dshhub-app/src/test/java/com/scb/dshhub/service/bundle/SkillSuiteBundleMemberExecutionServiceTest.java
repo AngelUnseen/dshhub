@@ -70,7 +70,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
         ObjectMapper objectMapper = mock(ObjectMapper.class);
         SkillSuiteBundleExecutionOperation operation = new SkillSuiteBundleExecutionOperation(
                 "operation", "preview", "request", "actor", SkillSuiteBundleMode.CREATE,
-                1L, "suite", null, null, "1.0.0", "entries", "a".repeat(64),
+                1L, "suite", null, null, "1.0.0", "archive", "a".repeat(64),
                 Map.of("plan", "value"), "digest", now.minusSeconds(1));
         if (authorized) operation.captureAuthorization(false, null);
         SkillSuiteBundleMemberResult member = new SkillSuiteBundleMemberResult(
@@ -157,7 +157,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
         ObjectMapper objectMapper = mock(ObjectMapper.class);
         SkillSuiteBundleExecutionOperation operation = new SkillSuiteBundleExecutionOperation(
                 "operation", "preview", "request", "actor", SkillSuiteBundleMode.CREATE,
-                1L, "suite", null, null, "1.0.0", "entries", "a".repeat(64),
+                1L, "suite", null, null, "1.0.0", "archive", "a".repeat(64),
                 Map.of("plan", "value"), "digest", now.minusSeconds(1));
         operation.captureAuthorization(false, null);
         SkillSuiteBundleCoordinate coordinate = new SkillSuiteBundleCoordinate("global", "member");

@@ -81,7 +81,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
     private static final Long NAMESPACE_ID = 13L;
     private static final String VERSION_KEY = "plugin/staging/12/package.tgz";
     private static final String PATH = "README.md";
-    private static final byte[] ARCHIVE = "staged entries".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] ARCHIVE = "staged archive".getBytes(StandardCharsets.UTF_8);
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
     private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
@@ -198,7 +198,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
     }
 
     @Test
-    @DisplayName("S7: entries limit violations reject the whole browse with 400 and no partial listing")
+    @DisplayName("S7: archive limit violations reject the whole browse with 400 and no partial listing")
     void archiveLimitViolationsRejectTheWholeBrowse() {
         when(archive.readIndex(any(), eq(LIMITS))).thenThrow(new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of()));
 

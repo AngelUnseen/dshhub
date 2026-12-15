@@ -78,7 +78,7 @@ public class SkillSuiteBundleController extends BaseApiController {
     @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
             operationId = "previewSkillSuiteBundle",
-            summary = "Validate and preview one Suite Bundle entries",
+            summary = "Validate and preview one Suite Bundle archive",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true)
     )
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)

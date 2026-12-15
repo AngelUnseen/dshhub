@@ -51,7 +51,7 @@ class SkillSuiteBundlePreviewRevalidationServiceTest {
     void replansFromPersistedMemberFactsWithoutExtractingTheArchiveAgain() {
         SkillSuiteBundleManifest manifest = manifest();
         SkillSuiteBundlePreviewPlanner.PreviewPlan plan = plan();
-        when(objectStorageService.exists("entries.zip")).thenReturn(true);
+        when(objectStorageService.exists("archive.zip")).thenReturn(true);
         when(planner.plan(any(), any(), any(), any())).thenReturn(plan);
 
         var result = service.requireUnchanged(preview(manifest, plan), "actor", Map.of(), Set.of());
@@ -60,7 +60,7 @@ class SkillSuiteBundlePreviewRevalidationServiceTest {
         ArgumentCaptor<SkillSuiteBundlePackageAnalyzer.BundleAnalysis> analysis =
                 ArgumentCaptor.forClass(SkillSuiteBundlePackageAnalyzer.BundleAnalysis.class);
         verify(planner).plan(analysis.capture(), any(), any(), any());
-        verify(objectStorageService).exists("entries.zip");
+        verify(objectStorageService).exists("archive.zip");
         assertThat(analysis.getValue().packageMembers()).singleElement().satisfies(member -> {
             assertThat(member.directory()).isEqualTo("skills/member");
             assertThat(member.metadata().version()).isEqualTo("1.0.0");
@@ -70,7 +70,7 @@ class SkillSuiteBundlePreviewRevalidationServiceTest {
 
     @Test
     void missingArchiveRequiresANewPreviewBeforePlanning() {
-        when(objectStorageService.exists("entries.zip")).thenReturn(false);
+        when(objectStorageService.exists("archive.zip")).thenReturn(false);
 
         assertStateChanged(preview(manifest(), plan()));
 
@@ -85,7 +85,7 @@ class SkillSuiteBundlePreviewRevalidationServiceTest {
                 original.baseSuiteVersionId(), original.targetVersion(), original.displayName(),
                 original.summary(), original.overview(), original.visibility(), original.members(),
                 original.removedMembers(), List.of("state changed"), original.warnings(), original.warningDigest());
-        when(objectStorageService.exists("entries.zip")).thenReturn(true);
+        when(objectStorageService.exists("archive.zip")).thenReturn(true);
         when(planner.plan(any(), any(), any(), any())).thenReturn(changed);
 
         assertStateChanged(preview(manifest(), original));
@@ -104,7 +104,7 @@ class SkillSuiteBundlePreviewRevalidationServiceTest {
     ) {
         return new SkillSuiteBundlePreviewSession(
                 "preview-1", "actor", SkillSuiteBundleMode.CREATE, 1L, "suite", null, null,
-                "1.0.0", "entries.zip", "a".repeat(64),
+                "1.0.0", "archive.zip", "a".repeat(64),
                 objectMapper.convertValue(manifest, JSON_OBJECT), objectMapper.convertValue(plan, JSON_OBJECT),
                 "warning-digest", NOW.plusSeconds(300), NOW.minusSeconds(60));
     }

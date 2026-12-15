@@ -177,7 +177,7 @@ public class NamespaceController extends BaseApiController {
     /**
      * 归档命名空间。
      */
-    @PostMapping("/namespaces/{slug}/entries")
+    @PostMapping("/namespaces/{slug}/archive")
     public ApiResponse<NamespaceResponse> archiveNamespace(@PathVariable String slug,
                                                            @RequestBody(required = false) NamespaceLifecycleRequest request,
                                                            @RequestAttribute("userId") String userId,

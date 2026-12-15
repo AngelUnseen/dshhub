@@ -136,10 +136,10 @@ class PluginPublishControllerTest {
     void previewReturnsPackageDefaultsForBothSources() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "p.zip", "application/zip",
                 new byte[] {1, 2, 3});
-        List<PackageEntry> archive = List.of();
+        List<PackageEntry> entries = List.of();
         when(extractor.extract(nullable(MultipartFile.class), nullable(String.class))).thenReturn(
-                new PluginPackageArchiveExtractor.ExtractionResult(archive, null, null));
-        when(packagePreview.preview(archive)).thenReturn(
+                new PluginPackageArchiveExtractor.ExtractionResult(entries, null, null));
+        when(packagePreview.preview(entries)).thenReturn(
                 new PluginPackagePreviewResponse("@team/demo", "演示插件", "一句话简介", "一句话简介",
                         "包内概览", "1.0.0", false));
 
@@ -149,7 +149,7 @@ class PluginPublishControllerTest {
         assertThat(response.data().name()).isEqualTo("@team/demo");
         assertThat(response.data().displayName()).isEqualTo("演示插件");
         assertThat(response.data().version()).isEqualTo("1.0.0");
-        verify(packagePreview, org.mockito.Mockito.times(2)).preview(archive);
+        verify(packagePreview, org.mockito.Mockito.times(2)).preview(entries);
     }
 
     @Test

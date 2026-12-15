@@ -303,7 +303,7 @@ class BuiltinSkillUpgradeConflictIntegrationTest {
     }
 
     private static byte[] archiveBytes(ManifestItem item) {
-        return ("entries:" + item.slug() + ":" + item.version()).getBytes(StandardCharsets.UTF_8);
+        return ("archive:" + item.slug() + ":" + item.version()).getBytes(StandardCharsets.UTF_8);
     }
 
     private static List<PackageEntry> packageEntries(String name, String version, String readme) {

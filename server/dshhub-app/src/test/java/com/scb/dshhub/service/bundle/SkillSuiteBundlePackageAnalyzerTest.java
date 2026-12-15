@@ -97,7 +97,7 @@ class SkillSuiteBundlePackageAnalyzerTest {
                 entry("skills/duplicate/skill.md", skillMd("duplicate", "1.0.0"))
         ));
 
-        assertThat(result.errors()).anyMatch(error -> error.contains("Duplicate entries path"));
+        assertThat(result.errors()).anyMatch(error -> error.contains("Duplicate archive path"));
     }
 
     @Test
@@ -110,8 +110,8 @@ class SkillSuiteBundlePackageAnalyzerTest {
         ));
 
         assertThat(result.errors())
-                .anyMatch(error -> error.contains("Unclaimed entries entry: skills/other/SKILL.md"))
-                .anyMatch(error -> error.contains("Unclaimed entries entry: README.md"));
+                .anyMatch(error -> error.contains("Unclaimed archive entry: skills/other/SKILL.md"))
+                .anyMatch(error -> error.contains("Unclaimed archive entry: README.md"));
     }
 
     @Test

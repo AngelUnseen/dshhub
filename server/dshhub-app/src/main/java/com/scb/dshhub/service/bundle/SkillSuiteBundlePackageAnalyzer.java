@@ -93,7 +93,7 @@ public class SkillSuiteBundlePackageAnalyzer {
             }
             String owner = owningDirectory(entry.rootPath(), filesByDirectory.keySet());
             if (owner == null) {
-                errors.add("Unclaimed entries entry: " + entry.rootPath());
+                errors.add("Unclaimed archive entry: " + entry.rootPath());
             } else {
                 filesByDirectory.get(owner).add(entry);
             }
@@ -132,7 +132,7 @@ public class SkillSuiteBundlePackageAnalyzer {
                 continue;
             }
             if (!paths.add(normalized)) {
-                errors.add("Duplicate entries path: " + normalized);
+                errors.add("Duplicate archive path: " + normalized);
                 continue;
             }
             indexed.add(new IndexedEntry(staged, normalized, normalized));

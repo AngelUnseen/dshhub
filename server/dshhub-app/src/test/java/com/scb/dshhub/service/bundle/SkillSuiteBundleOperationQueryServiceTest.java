@@ -102,7 +102,7 @@ class SkillSuiteBundleOperationQueryServiceTest {
         assertThat(response.toString())
                 .doesNotContain("actor")
                 .doesNotContain("request-1")
-                .doesNotContain("temporary/entries.zip")
+                .doesNotContain("temporary/archive.zip")
                 .doesNotContain("internal-plan-value");
     }
 
@@ -204,7 +204,7 @@ class SkillSuiteBundleOperationQueryServiceTest {
     void updateOperationIncludesItsBaseSuiteVersion() {
         SkillSuiteBundleExecutionOperation operation = new SkillSuiteBundleExecutionOperation(
                 "operation-update", "preview-update", "request-update", "actor", SkillSuiteBundleMode.UPDATE,
-                1L, "suite", 40L, 50L, "1.1.0", "temporary/entries.zip", "a".repeat(64),
+                1L, "suite", 40L, 50L, "1.1.0", "temporary/archive.zip", "a".repeat(64),
                 Map.of(), "warning-digest", NOW);
         Namespace namespace = mock(Namespace.class);
         when(namespace.getSlug()).thenReturn("global");
@@ -224,7 +224,7 @@ class SkillSuiteBundleOperationQueryServiceTest {
     void updateOperationRemainsReadableWhenItsBaseSuiteVersionWasDeleted() {
         SkillSuiteBundleExecutionOperation operation = new SkillSuiteBundleExecutionOperation(
                 "operation-update", "preview-update", "request-update", "actor", SkillSuiteBundleMode.UPDATE,
-                1L, "suite", 40L, null, "1.1.0", "temporary/entries.zip", "a".repeat(64),
+                1L, "suite", 40L, null, "1.1.0", "temporary/archive.zip", "a".repeat(64),
                 Map.of(), "warning-digest", NOW);
         Namespace namespace = mock(Namespace.class);
         when(namespace.getSlug()).thenReturn("global");
@@ -253,7 +253,7 @@ class SkillSuiteBundleOperationQueryServiceTest {
     private SkillSuiteBundleExecutionOperation operation() {
         return new SkillSuiteBundleExecutionOperation(
                 "operation-1", "preview-1", "request-1", "actor", SkillSuiteBundleMode.CREATE,
-                1L, "suite", null, null, "1.0.0", "temporary/entries.zip", "a".repeat(64),
+                1L, "suite", null, null, "1.0.0", "temporary/archive.zip", "a".repeat(64),
                 Map.of("secret", "internal-plan-value"), "warning-digest", NOW);
     }
 

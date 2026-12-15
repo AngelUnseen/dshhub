@@ -154,7 +154,7 @@ class BusinessLogsProducerPostgresTest {
 
     static Stream<Arguments> paths() {
         return Stream.of("auto", "private", "review-approved", "review-rejected", "promotion-initial",
-                "promotion-update", "promotion-rejected", "entries", "unarchive", "visibility-narrow",
+                "promotion-update", "promotion-rejected", "archive", "unarchive", "visibility-narrow",
                 "visibility-expanded", "yank", "download").flatMap(path -> Stream.of(Arguments.of(path, false), Arguments.of(path, true)));
     }
 
@@ -173,7 +173,7 @@ class BusinessLogsProducerPostgresTest {
                 case "review-rejected" -> reviewing.rejectReview(fixture.reviewId(), fixture.reviewer(), "private reason", Map.of(), Set.of("SUPER_ADMIN"));
                 case "promotion-initial", "promotion-update" -> promoting.approvePromotion(fixture.promotionId(), fixture.reviewer(), "checked", Set.of("SUPER_ADMIN"), Set.of());
                 case "promotion-rejected" -> promoting.rejectPromotion(fixture.promotionId(), fixture.reviewer(), "private reason", Set.of("SUPER_ADMIN"));
-                case "entries" -> governance.archiveSkill(fixture.skillId(), fixture.owner(), Map.of(), "not-exported-ip", "not-exported-ua", "private reason");
+                case "archive" -> governance.archiveSkill(fixture.skillId(), fixture.owner(), Map.of(), "not-exported-ip", "not-exported-ua", "private reason");
                 case "unarchive" -> governance.unarchiveSkill(fixture.skillId(), fixture.owner(), Map.of(), "not-exported-ip", "not-exported-ua");
                 case "visibility-narrow" -> visibility.change(fixture.skillId(), SkillVisibility.PRIVATE, fixture.owner(), Map.of(), Set.of());
                 case "visibility-expanded" -> reviewing.approveReview(fixture.reviewId(), fixture.reviewer(), "checked", Map.of(), Set.of("SUPER_ADMIN"));
@@ -245,7 +245,7 @@ class BusinessLogsProducerPostgresTest {
             case "private" -> "private_confirm";
             case "review-approved", "review-rejected" -> "review";
             case "promotion-initial", "promotion-update", "promotion-rejected" -> "promotion";
-            case "entries", "unarchive", "yank" -> "governance";
+            case "archive", "unarchive", "yank" -> "governance";
             case "visibility-narrow", "visibility-expanded" -> "visibility";
             case "download" -> "download";
             default -> throw new AssertionError(path);
@@ -254,9 +254,9 @@ class BusinessLogsProducerPostgresTest {
         assertThat(attributes.get(AttributeKey.stringKey("dshhub.visibility")))
                 .isEqualTo(path.equals("private") || path.equals("visibility-narrow") ? "PRIVATE" : "PUBLIC");
         assertThat(attributes.get(AttributeKey.stringKey("dshhub.status.old")))
-                .isEqualTo(path.equals("entries") ? "ACTIVE" : path.equals("unarchive") ? "ARCHIVED" : null);
+                .isEqualTo(path.equals("archive") ? "ACTIVE" : path.equals("unarchive") ? "ARCHIVED" : null);
         assertThat(attributes.get(AttributeKey.stringKey("dshhub.status.new")))
-                .isEqualTo(path.equals("entries") ? "ARCHIVED" : path.equals("unarchive") ? "ACTIVE" : null);
+                .isEqualTo(path.equals("archive") ? "ARCHIVED" : path.equals("unarchive") ? "ACTIVE" : null);
         assertThat(attributes.get(AttributeKey.stringKey("dshhub.visibility.old")))
                 .isEqualTo(path.equals("visibility-narrow") ? "PUBLIC" : path.equals("visibility-expanded") ? "PRIVATE" : null);
         assertThat(attributes.get(AttributeKey.stringKey("dshhub.visibility.new")))
@@ -301,7 +301,7 @@ class BusinessLogsProducerPostgresTest {
             case "review-rejected" -> List.of("skill.review.rejected");
             case "promotion-initial", "promotion-update" -> List.of("skill.publication.effective", "skill.promotion.approved");
             case "promotion-rejected" -> List.of("skill.promotion.rejected");
-            case "entries", "unarchive" -> List.of("skill.status.changed");
+            case "archive", "unarchive" -> List.of("skill.status.changed");
             case "visibility-narrow", "visibility-expanded" -> List.of("skill.visibility.changed");
             case "yank" -> List.of("skill.version.yanked");
             case "download" -> List.of("skill.download.prepared");
@@ -311,7 +311,7 @@ class BusinessLogsProducerPostgresTest {
 
     static Stream<String> unauthorizedPaths() {
         return Stream.of("auto", "private", "review-approved", "review-rejected", "promotion-initial",
-                "promotion-update", "promotion-rejected", "entries", "unarchive", "visibility-narrow",
+                "promotion-update", "promotion-rejected", "archive", "unarchive", "visibility-narrow",
                 "visibility-expanded", "yank", "download");
     }
 
@@ -337,7 +337,7 @@ class BusinessLogsProducerPostgresTest {
                 case "review-rejected" -> reviewing.rejectReview(fixture.reviewId(), fixture.reviewer(), "reason", Map.of(), Set.of());
                 case "promotion-initial", "promotion-update" -> promoting.approvePromotion(fixture.promotionId(), fixture.reviewer(), "checked", Set.of(), Set.of());
                 case "promotion-rejected" -> promoting.rejectPromotion(fixture.promotionId(), fixture.reviewer(), "reason", Set.of());
-                case "entries" -> governance.archiveSkill(fixture.skillId(), fixture.reviewer(), Map.of(), null, null, "reason");
+                case "archive" -> governance.archiveSkill(fixture.skillId(), fixture.reviewer(), Map.of(), null, null, "reason");
                 case "unarchive" -> governance.unarchiveSkill(fixture.skillId(), fixture.reviewer(), Map.of(), null, null);
                 case "visibility-narrow" -> visibility.change(fixture.skillId(), SkillVisibility.PRIVATE, fixture.reviewer(), Map.of(), Set.of());
                 case "yank" -> governance.yankVersion(before, ((SkillVersionRepository) versions).findById(fixture.publishedId()).orElseThrow(),

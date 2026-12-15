@@ -468,7 +468,7 @@ public class SkillController extends BaseApiController {
     @GetMapping("/{namespace}/{slug}/versions/{version}/download")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
-                    description = "Complete skill entries",
+                    description = "Complete skill archive",
                     content = @Content(mediaType = "application/zip",
                             schema = @Schema(type = "string", format = "binary"))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "302",
