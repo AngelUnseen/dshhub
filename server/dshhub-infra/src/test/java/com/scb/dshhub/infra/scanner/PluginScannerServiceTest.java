@@ -144,6 +144,7 @@ class PluginScannerServiceTest {
     void parseKeepsVerdictUnsetSoTheGateCanRecount() {
         PluginScannerApiResponse report = client.parse(json("""
                 {"schemaVersion":2,"toolVersion":"dsh-trust-check@0.2.1",
+                 "scanId":"plugin-scan-from-scanner",
                  "dir":"plugin-scan-abc","generatedAt":"2026-11-25T10:00:00Z",
                  "plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0",
                              "capabilities":["shell","network"],"redLines":["install-script"],
@@ -159,6 +160,7 @@ class PluginScannerServiceTest {
         assertThat(report.mandatoryFieldsPresent()).isTrue();
         assertThat(report.errors()).isEmpty();
         assertThat(report.fingerprint()).isNotBlank();
+        assertThat(report.scanId()).isEqualTo("plugin-scan-from-scanner");
         // 裁决不再在解析器里做：报告只交回观测值，映射由扫描适配器完成（红线 → BLOCKED）。
 
     }

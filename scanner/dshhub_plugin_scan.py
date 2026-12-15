@@ -31,6 +31,7 @@ import subprocess
 import tarfile
 import tempfile
 import urllib.parse
+import uuid
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
@@ -673,12 +674,16 @@ class PluginScanGate:
         self._active += 1
         self._peak = max(self._peak, self._active)
         try:
-            return await asyncio.wait_for(
+            report = await asyncio.wait_for(
                 _scan_in_temp_directory(
                     package_bytes, name, version, spec, self._config, redact
                 ),
                 timeout=self._config.hard_timeout_seconds,
             )
+            # 本次扫描调用的标识由扫描器侧生成（与技能扫描器返回 scan_id 对齐），
+            # 后端只负责读取并落库，不在本地伪造。
+            report["scanId"] = f"plugin-scan-{uuid.uuid4().hex}"
+            return report
         except asyncio.TimeoutError as exc:
             raise PluginScanError(
                 ERROR_SCAN_TIMEOUT,

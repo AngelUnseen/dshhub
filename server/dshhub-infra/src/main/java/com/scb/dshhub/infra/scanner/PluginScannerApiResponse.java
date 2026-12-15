@@ -36,7 +36,8 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
                                        List<String> errors,
                                        boolean mandatoryFieldsPresent,
                                        boolean packageErrorsReported,
-                                       List<PluginEvidence> evidence) {
+                                       List<PluginEvidence> evidence,
+                                       String scanId) {
 
     /**
      * 一条扫描证据：能力命中所在的文件、行号与原文片段。
@@ -52,7 +53,7 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
                                     int schemaVersion, long durationMs, List<String> errors,
                                     boolean mandatoryFieldsPresent) {
         this(verdict, capabilities, redLineCodes, summary, fingerprint, toolVersion, schemaVersion,
-                durationMs, errors, mandatoryFieldsPresent, false, List.of());
+                durationMs, errors, mandatoryFieldsPresent, false, List.of(), null);
     }
 
     public PluginScannerApiResponse {
@@ -73,7 +74,7 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
                                               int schemaVersion,
                                               long durationMs) {
         return new PluginScannerApiResponse(verdict, capabilities, redLineCodes, summary, fingerprint,
-                toolVersion, schemaVersion, durationMs, List.of(), true, false, List.of());
+                toolVersion, schemaVersion, durationMs, List.of(), true, false, List.of(), null);
     }
 
     /** Same as {@link #ok} but carries parsed evidence rows for the adapter to project onto findings. */
@@ -86,8 +87,23 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
                                               int schemaVersion,
                                               long durationMs,
                                               List<PluginEvidence> evidence) {
+        return ok(verdict, capabilities, redLineCodes, summary, fingerprint, toolVersion, schemaVersion,
+                durationMs, evidence, null);
+    }
+
+    /** Same as {@link #ok} with the scan-call identifier recorded on the audit row. */
+    public static PluginScannerApiResponse ok(PluginScanVerdict verdict,
+                                              List<String> capabilities,
+                                              List<String> redLineCodes,
+                                              Map<String, Object> summary,
+                                              String fingerprint,
+                                              String toolVersion,
+                                              int schemaVersion,
+                                              long durationMs,
+                                              List<PluginEvidence> evidence,
+                                              String scanId) {
         return new PluginScannerApiResponse(verdict, capabilities, redLineCodes, summary, fingerprint,
-                toolVersion, schemaVersion, durationMs, List.of(), true, false, evidence);
+                toolVersion, schemaVersion, durationMs, List.of(), true, false, evidence, scanId);
     }
 
     /**
@@ -114,7 +130,7 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
                                                       List<String> errors,
                                                       boolean packageErrorsReported) {
         return new PluginScannerApiResponse(null, null, null, Map.of(), null, toolVersion, schemaVersion, 0L,
-                errors, false, packageErrorsReported, List.of());
+                errors, false, packageErrorsReported, List.of(), null);
     }
 
     /** Whether this report carries a verdict worth storing ({@code ERROR} has no such value). */

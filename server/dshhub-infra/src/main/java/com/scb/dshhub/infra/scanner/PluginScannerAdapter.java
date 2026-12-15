@@ -145,8 +145,10 @@ public class PluginScannerAdapter implements SecurityScanner {
             maxSeverity = null;
         }
 
+        String scanId = report.scanId() == null || report.scanId().isBlank()
+                ? request.scanId() : report.scanId();
         return new SecurityScanResponse(
-                request.scanId(),
+                scanId,
                 verdict,
                 findings.size(),
                 maxSeverity,

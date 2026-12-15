@@ -258,6 +258,13 @@ class PluginScanGateTest(PluginScanTestBase):
         self.assertEqual("demo", report["plugins"][0]["name"])
         self.assertEqual("1.0.0", report["plugins"][0]["version"])
         self.assertEqual("npm:demo@1.0.0", report["plugins"][0]["spec"])
+        self.assertTrue(report["scanId"].startswith("plugin-scan-"))
+
+    async def test_each_scan_call_carries_its_own_scan_id(self):
+        first = await self.gate.run(_package(), "demo", "1.0.0", "npm:demo@1.0.0", _redact)
+        second = await self.gate.run(_package(), "demo", "1.0.0", "npm:demo@1.0.0", _redact)
+
+        self.assertNotEqual(first["scanId"], second["scanId"])
 
     async def test_temp_directory_is_removed_after_scan(self):
         await self.gate.run(_package(), "demo", "1.0.0", "npm:demo@1.0.0", _redact)

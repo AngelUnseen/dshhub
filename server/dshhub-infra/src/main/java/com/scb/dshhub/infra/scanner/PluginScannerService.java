@@ -188,9 +188,14 @@ public class PluginScannerService {
         long durationMs = payload.path("durationMs").isNumber() ? payload.path("durationMs").asLong() : 0L;
         // The scanner sanitizes evidence snippets and destinations before returning them.
         List<PluginScannerApiResponse.PluginEvidence> evidence = evidenceOf(first.path("evidence"));
+        // scan_id 由扫描器侧生成并随报告返回（与技能扫描器一致），不在这里本地伪造。
+        String scanId = blankToNull(textOrEmpty(payload, "scanId"));
+        if (scanId == null) {
+            scanId = blankToNull(textOrEmpty(payload, "scan_id"));
+        }
         return new PluginScannerApiResponse(null, capabilities, redLines, summary, resolvedFingerprint,
                 toolVersion, schemaVersion, durationMs, errorTexts, true, packageErrorsReported,
-                evidence);
+                evidence, scanId);
     }
 
     /**

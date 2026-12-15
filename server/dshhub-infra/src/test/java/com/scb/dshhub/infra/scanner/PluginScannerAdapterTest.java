@@ -41,6 +41,7 @@ class PluginScannerAdapterTest {
 
         assertThat(response.verdict()).isEqualTo(SecurityVerdict.SAFE);
         assertThat(response.findingsCount()).isZero();
+        assertThat(response.scanId()).isEqualTo("scan-1");
         assertThat(response.fingerprint()).isEqualTo("fp-1");
         assertThat(response.scanDurationSeconds()).isEqualTo(1.5);
         verify(scanner).scan(eq(PACKAGE), eq("pkg"), eq("1.0.0"), eq("pkg@1.0.0"));
@@ -109,6 +110,17 @@ class PluginScannerAdapterTest {
             assertThat(finding.remediation()).isNull();
             assertThat(finding.analyzer()).isEqualTo("plugin-scanner");
         });
+    }
+
+    @Test
+    void reportScanIdIsRecordedSeparatelyFromTaskId() {
+        when(scanner.scan(any(), anyString(), anyString(), anyString()))
+                .thenReturn(PluginScannerApiResponse.ok(null, List.of("network"), List.of(),
+                        Map.of(), "fp-7", "tool", 2, 10L, List.of(), "plugin-scan-abc"));
+
+        SecurityScanResponse response = new PluginScannerAdapter(scanner).scan(request());
+
+        assertThat(response.scanId()).isEqualTo("plugin-scan-abc");
     }
 
     @Test
