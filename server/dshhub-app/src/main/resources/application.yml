@@ -144,7 +144,7 @@ dshhub:
   # this block yet.
   plugin:
     npm:
-      # 读入口（Nexus npm-group）：安装命令、元数据读取、tarball 下载都走这里，强制匿名只读。
+      # 读入口（Nexus npm-group）：当前仅用于生成发布文档里的 dist.tarball 及非空校验；
       registry-url: ${DSHHUB_PLUGIN_NPM_REGISTRY_URL:http://localhost:8081/repository/npm-group/}
       # 写入口（Nexus npm-hosted）：平台代发只 PUT 到这里；留空回退 registry-url（单仓库部署兼容）。
       publish-url: ${DSHHUB_PLUGIN_NPM_PUBLISH_URL:http://localhost:8081/repository/npm-hosted/}
@@ -153,9 +153,6 @@ dshhub:
       # 可选：CI/托管环境直接下发令牌时用它（Bearer），留空则用账号密码 Basic，
       # 私服只认令牌时再走一次 `npm login` 等价交换换令牌（见 NpmRegistryHttpClient）。
       registry-token: ${DSHHUB_PLUGIN_NPM_REGISTRY_TOKEN:}
-      # npm 私服 HTTP 超时（受理链路与代发链路共用）
-      connect-timeout-ms: ${DSHHUB_PLUGIN_NPM_CONNECT_TIMEOUT_MS:3000}
-      read-timeout-ms: ${DSHHUB_PLUGIN_NPM_READ_TIMEOUT_MS:15000}
       # 插件上架代发 worker（审核通过、免审扫描通过、手动重试共用同一条执行链）：
       # 无开关，一定代发。
       publish:

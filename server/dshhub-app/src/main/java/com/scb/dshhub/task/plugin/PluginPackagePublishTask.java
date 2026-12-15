@@ -1,6 +1,7 @@
 package com.scb.dshhub.task.plugin;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpClient;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
@@ -24,9 +25,10 @@ import org.springframework.stereotype.Component;
  * 短事务里完成，外部发布调用留在事务外。审核通过、免审扫描通过与手动重试都会登记任务，
  * 因此版本状态从 {@code PUBLISHING} 出发的所有路径共用这一条执行链。
  *
- * <p>幂等性由私服兜底：两个副本同时代发同一版本时，后到的会撞 {@code 409}，再按
- * "先 view 再决定" 收敛为已上架（design §4.4）。外部发布成功后若数据库更新失败，
- * 任务保持已认领，租约过期后重试并按固定包名/版本与完整性值对账，不会误报失败。
+ * <p>幂等性由写私服兜底：读写分离后写入口是平台独占的 hosted 仓库，同
+ * {@code name@version} 的 409 只可能是本版本此前已写入。重试撞 409 时直接收敛为已上架，
+ * 不再回读元数据比对摘要。外部发布成功后若数据库更新失败，任务保持已认领，租约过期后
+ * 重试并直接收敛，不会误报失败。
  */
 @Component
 public class PluginPackagePublishTask {
@@ -55,14 +57,14 @@ public class PluginPackagePublishTask {
     @Scheduled(fixedDelayString = "${dshhub.plugin.npm.publish.interval-ms:5000}",
             scheduler = com.scb.dshhub.config.PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME)
     public void dispatchPublicationTasks() {
-        List<com.scb.dshhub.domain.plugin.PluginPublicationTask> claimed;
+        List<PluginPublicationTask> claimed;
         try {
             claimed = state.claimPublicationTasks(owner, batchSize);
         } catch (RuntimeException e) {
             log.warn("Failed to claim plugin publication tasks: {}", e.getClass().getSimpleName());
             return;
         }
-        for (com.scb.dshhub.domain.plugin.PluginPublicationTask task : claimed) {
+        for (PluginPublicationTask task : claimed) {
             try {
                 publish(task, state.loadPublicationVersion(task.getPluginVersionId()));
             } catch (RuntimeException e) {
@@ -74,7 +76,7 @@ public class PluginPackagePublishTask {
         }
     }
 
-    void publish(com.scb.dshhub.domain.plugin.PluginPublicationTask task, PluginVersion version) {
+    void publish(PluginPublicationTask task, PluginVersion version) {
         if (!version.getSubmissionSource().requiresPublication()) {
             log.warn("Skipping a publication task for an external source: versionId={}", version.getId());
             state.failPublicationTask(version.getId(), owner, "PLUGIN_PUBLICATION_SOURCE_INVALID");
@@ -106,7 +108,7 @@ public class PluginPackagePublishTask {
             npmRegistry.publish(staged.tarballPath(), staged.packageName(), staged.version());
             published = true;
         } catch (LocalizedDomainException e) {
-            handlePublishError(task, version, packageName, e);
+            handlePublishError(task, version, e);
         } catch (RuntimeException e) {
             retryOrFail(task, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
         } finally {
@@ -120,29 +122,11 @@ public class PluginPackagePublishTask {
         }
     }
 
-    private void handlePublishError(com.scb.dshhub.domain.plugin.PluginPublicationTask task, PluginVersion version,
-                                    String packageName, LocalizedDomainException e) {
+    private void handlePublishError(PluginPublicationTask task, PluginVersion version, LocalizedDomainException e) {
         if ("PLUGIN_CONFLICT_VERSION_EXISTS".equals(e.errorCode())) {
-            // Q1 幂等收敛（design §4.4）：私服对同 name@version 重复发布返回 409 时，
-            // 只有 registry 的完整性值与审批记录绑定的摘要一致，才收敛为已上架。
-            com.scb.dshhub.domain.plugin.source.NpmPackageMetadata metadata;
-            try {
-                metadata = npmRegistry.resolveMetadata(packageName, version.getVersion());
-            } catch (RuntimeException viewFailure) {
-                retryOrFail(task, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
-                return;
-            }
-            String digest = version.getSha512();
-            if (digest == null || !digest.matches("[0-9a-fA-F]{128}")) {
-                state.failPublicationTask(version.getId(), owner, e.errorCode());
-                return;
-            }
-            String integrity = "sha512-" + java.util.Base64.getEncoder()
-                    .encodeToString(java.util.HexFormat.of().parseHex(digest));
-            if (!integrity.equals(metadata.shasum())) {
-                state.failPublicationTask(version.getId(), owner, e.errorCode());
-                return;
-            }
+            // 写入口是平台独占的 hosted 仓库（读走 group，读写分离）：同 name@version
+            // 返回 409 说明本版本此前已经写入（例如上次 PUT 成功但响应丢失/数据库更新失败），
+            // 直接幂等收敛为已上架，不再回读读仓库元数据比对。
             state.completePublicationTask(version.getId(), owner, null);
             return;
         }
@@ -157,7 +141,7 @@ public class PluginPackagePublishTask {
      * 可重试失败的统一落点：还没到 {@code maxAttempts} 就排下一次（2^n 退避、cap 5m）；
      * 已到就停机 + 告警。审核结论在任何分支都不回滚。
      */
-    private void retryOrFail(com.scb.dshhub.domain.plugin.PluginPublicationTask task, String sanitizedErrorCode) {
+    private void retryOrFail(PluginPublicationTask task, String sanitizedErrorCode) {
         int attemptCount = task.getAttemptCount();
         if (retryPolicy.exhausted(attemptCount)) {
             state.failPublicationTask(task.getPluginVersionId(), owner, sanitizedErrorCode);

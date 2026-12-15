@@ -4,8 +4,6 @@ import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 
 import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
 
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-
 import com.scb.dshhub.domain.shared.exception.DomainBadGatewayException;
 
 
@@ -26,7 +24,6 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
-import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
 import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpClient;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
@@ -35,7 +32,6 @@ import com.scb.dshhub.service.plugin.PluginVersionStateService;
 import com.scb.dshhub.service.plugin.StagedPackage;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +48,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * <p>队列只认 {@code plugin_publication_task}（版本 ID 唯一），因此这里断言的是：
  * <ul>
  *   <li>认领到的任务按版本 ID 读出冻结的暂存包，发出去的字节就是被扫过的那一份；</li>
- *   <li>409 只有在 registry 完整性值与审批摘要一致时才收敛为上架，否则停机；</li>
+ *   <li>写仓库返回 409（本版本此前已写入）时直接幂等收敛为上架，不回读元数据；</li>
  *   <li>外部发布成功而数据库更新失败时，任务保持已认领，不误报失败也不虚报上架。</li>
  * </ul>
  */
@@ -185,58 +181,20 @@ class PluginPackagePublishTaskTest {
     }
 
     @Test
-    @DisplayName("a 409 whose registry integrity matches the approved digest converges as listed")
-    void conflictWithMatchingDigestConverges() {
+    @DisplayName("a 409 from the dedicated write repo converges as listed without re-reading metadata")
+    void conflictConvergesWithoutMetadataReadback() {
         PluginVersion version = queuedVersion(0);
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
         doThrow(new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", Map.of()))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
-        when(npmRegistry.resolveMetadata("demo", "1.0.0")).thenReturn(metadata(
-                "sha512-" + Base64.getEncoder().encodeToString(new byte[64])));
 
         worker.publish(task(0), version);
 
         verify(state).completePublicationTask(eq(VERSION_ID), anyString(), isNull());
         verify(state, never()).failPublicationTask(anyLong(), anyString(), anyString());
         verify(state, never()).retryPublicationTask(anyLong(), anyString(), anyString(), any());
-    }
-
-    @Test
-    @DisplayName("a 409 with different bytes stays unlisted: this is not the package we approved")
-    void conflictWithDifferentBytesStops() {
-        PluginVersion version = queuedVersion(0);
-        StagedPackage staged = staged(PluginSubmitSource.ZIP);
-        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
-        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        doThrow(new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", Map.of()))
-                .when(npmRegistry).publish(any(), anyString(), anyString());
-        when(npmRegistry.resolveMetadata("demo", "1.0.0")).thenReturn(metadata("sha512-different"));
-
-        worker.publish(task(0), version);
-
-        verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_CONFLICT_VERSION_EXISTS"));
-        verify(state, never()).completePublicationTask(anyLong(), anyString(), any());
-    }
-
-    @Test
-    @DisplayName("a 409 without a readable artifact on the registry retries instead of guessing")
-    void conflictWithoutArtifactRetries() {
-        PluginVersion version = queuedVersion(0);
-        StagedPackage staged = staged(PluginSubmitSource.ZIP);
-        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
-        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        doThrow(new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", Map.of()))
-                .when(npmRegistry).publish(any(), anyString(), anyString());
-        when(npmRegistry.resolveMetadata("demo", "1.0.0"))
-                .thenThrow(new DomainBadRequestException("plugin.error.npmPackageNotFound", "PLUGIN_NPM_PACKAGE_NOT_FOUND", Map.of()));
-
-        worker.publish(task(0), version);
-
-        verify(state).retryPublicationTask(eq(VERSION_ID), anyString(),
-                eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"), any(Instant.class));
-        verify(state, never()).completePublicationTask(anyLong(), anyString(), any());
     }
 
     @Test
@@ -335,10 +293,5 @@ class PluginPackagePublishTaskTest {
         return new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM, source,
                 workRoot.resolve("version-77-abc").resolve("package.tgz"), "plugin/staging/77/package.tgz",
                 1024L, "sha512-value", null, "{\"name\":\"demo\"}", null, null, null);
-    }
-
-    private NpmPackageMetadata metadata(String shasum) {
-        return new NpmPackageMetadata("demo", "1.0.0", Map.of(),
-                "https://registry.example/demo/-/demo-1.0.0.tgz", shasum, Map.of(), List.of());
     }
 }

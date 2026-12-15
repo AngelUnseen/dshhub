@@ -6,7 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
-import com.scb.dshhub.infra.http.HttpClient;
+import com.scb.dshhub.infra.http.WebClientHttpClient;
+import org.springframework.web.reactive.function.client.WebClient;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -26,14 +27,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.http.HttpHeaders;
-import org.springframework.util.MultiValueMap;
 
 /**
  * 代发（{@code npm publish}）协议契约：发布文档形状、写鉴权、以及"私服差异"三点收敛。
  *
- * <p>用进程内 HTTP Server 而不是 mock：发布走的是适配器内部的 JDK HttpClient（与 tarball
- * 下载同一套理由），只有抓到真实请求才能证明 PUT 方法、路径、Authorization 头与文档内容；
+ * <p>用进程内 HTTP Server 而不是 mock：发布走的是适配器内部的 JDK HttpClient，
+ * 只有抓到真实请求才能证明 PUT 方法、路径、Authorization 头与文档内容；
  * mock 一层的测试会把"请求根本没发出去"这类故障重新漏回去。
  *
  * <p>三类私服差异在这里都有对应用例：地址前缀（构造 adapter 时传入即可）、鉴权方式
@@ -181,8 +180,8 @@ class NpmRegistryPublishTest {
     @DisplayName("publish PUTs to publish-url while dist.tarball advertises the public read (group) URL")
     void publishTargetsPublishUrlAndAdvertisesReadUrlInTarball() throws Exception {
         String readUrl = "http://group.read.test/repository/npm-group/";
-        NpmRegistryHttpClient client = new NpmRegistryHttpClient(new NoNetworkHttpClient(),
-                readUrl, baseUrl(), "svc-user", "svc-password");
+        NpmRegistryHttpClient client = publishClient(
+                readUrl, baseUrl(), "svc-user", "svc-password", "");
 
         client.publish(tarball(), PACKAGE_NAME, VERSION);
 
@@ -196,8 +195,8 @@ class NpmRegistryPublishTest {
     @Test
     @DisplayName("a blank publish-url falls back to registry-url so single-repository registries still publish")
     void publishBlankPublishUrlFallsBackToRegistryUrl() throws Exception {
-        NpmRegistryHttpClient client = new NpmRegistryHttpClient(new NoNetworkHttpClient(),
-                baseUrl(), "  ", "svc-user", "svc-password");
+        NpmRegistryHttpClient client = publishClient(
+                baseUrl(), "  ", "svc-user", "svc-password", "");
 
         client.publish(tarball(), PACKAGE_NAME, VERSION);
 
@@ -228,8 +227,8 @@ class NpmRegistryPublishTest {
     void publishWithoutCredentialsIsUnauthorized() throws Exception {
         requireBearer = true;
 
-        assertThatThrownBy(() -> new NpmRegistryHttpClient(new NoNetworkHttpClient(),
-                baseUrl(), "", "").publish(tarball(), PACKAGE_NAME, VERSION))
+        assertThatThrownBy(() -> publishClient(
+                baseUrl(), "", "", "", "").publish(tarball(), PACKAGE_NAME, VERSION))
                 .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(error.errorCode()).isEqualTo("PLUGIN_NPM_UNAUTHORIZED"));
     }
@@ -260,7 +259,17 @@ class NpmRegistryPublishTest {
     }
 
     private NpmRegistryHttpClient adapter(String username, String password) {
-        return new NpmRegistryHttpClient(new NoNetworkHttpClient(), baseUrl(), username, password);
+        return publishClient(baseUrl(), "", username, password, "");
+    }
+
+    private static NpmRegistryHttpClient publishClient(String registryUrl, String publishUrl,
+                                                       String username, String password, String token) {
+        WebClient webClient = WebClient.builder()
+                .clientConnector(new org.springframework.http.client.reactive.ReactorClientHttpConnector(
+                        reactor.netty.http.client.HttpClient.create().followRedirect(false)))
+                .build();
+        return new NpmRegistryHttpClient(new WebClientHttpClient(webClient),
+                registryUrl, publishUrl, username, password, token);
     }
 
     private String baseUrl() {
@@ -314,33 +323,4 @@ class NpmRegistryPublishTest {
     private record Request(String method, String rawPath, String authorization, String body) {
     }
 
-    /** 发布链路不走注入的读客户端；这里只用于证明"发布不借道元数据 GET 通道"。 */
-    private static final class NoNetworkHttpClient implements HttpClient {
-
-        @Override
-        public <T> T get(String uri, Class<T> responseType) {
-            throw new UnsupportedOperationException("publish never reads metadata");
-        }
-
-        @Override
-        public <T> T post(String uri, Object body, HttpHeaders headers, Class<T> responseType) {
-            throw new UnsupportedOperationException("publish never POSTs");
-        }
-
-        @Override
-        public <T> T postMultipart(String uri, MultiValueMap<String, Object> parts, Class<T> responseType) {
-            throw new UnsupportedOperationException("publish never posts multipart");
-        }
-
-        @Override
-        public <T> T postMultipart(String uri, MultiValueMap<String, Object> parts, HttpHeaders headers,
-                                   Class<T> responseType) {
-            throw new UnsupportedOperationException("publish never posts multipart");
-        }
-
-        @Override
-        public boolean isHealthy(String healthUri) {
-            return true;
-        }
-    }
 }

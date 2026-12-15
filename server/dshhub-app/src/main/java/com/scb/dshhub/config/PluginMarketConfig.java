@@ -11,13 +11,11 @@ import com.scb.dshhub.infra.plugin.git.GitTransportSelector;
 import com.scb.dshhub.infra.plugin.git.HttpsTokenGitResolver;
 import com.scb.dshhub.infra.plugin.git.SshHostKeyPinner;
 import com.scb.dshhub.infra.plugin.git.SshKeyGitResolver;
-import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpClient;
 import io.netty.channel.ChannelOption;
 
 import java.time.Clock;
 import java.time.Duration;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,8 +24,8 @@ import org.springframework.web.reactive.function.client.ExchangeStrategies;
 import org.springframework.web.reactive.function.client.WebClient;
 
 /**
- * 插件市场里无法用组件注解表达的装配点：三个超时预算不同的 HTTP 客户端、双实例的
- * npm 适配器工厂，以及需要条件选择的 Git 解析器。其余配置与适配器均由组件扫描注册。
+ * 插件市场里无法用组件注解表达的装配点：扫描与 npm 代发两个 HTTP 客户端、以及需要
+ * 条件选择的 Git 解析器。其余配置与适配器均由组件扫描注册。
  */
 @Configuration
 public class PluginMarketConfig {
@@ -50,59 +48,22 @@ public class PluginMarketConfig {
         return new WebClientHttpClient(webClient);
     }
 
-    @Bean
-    public HttpClient pluginNpmHttpClient(WebClient.Builder webClientBuilder,
-                                          @Value("${dshhub.plugin.npm.connect-timeout-ms:3000}") int connectTimeoutMs,
-                                          @Value("${dshhub.plugin.npm.read-timeout-ms:15000}") int readTimeoutMs) {
-        reactor.netty.http.client.HttpClient reactorClient = reactor.netty.http.client.HttpClient.create()
-                .followRedirect(false)
-                .responseTimeout(Duration.ofMillis(readTimeoutMs))
-                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, connectTimeoutMs);
-        WebClient webClient = webClientBuilder.clone()
-                .clientConnector(new ReactorClientHttpConnector(reactorClient))
-                .build();
-        return new WebClientHttpClient(webClient);
-    }
-
     /**
-     * 分发来源**探测专用**客户端（裁决 D4）。
-     *
-     * <p>为什么不能复用 {@code pluginNpmHttpClient}：它的读超时是 15s（同步受理要等一次元数据 GET），
-     * 而索引构建的整体预算只有 {@code PT20S} 覆盖全量条目——一个 15s 的卡顿就能吃掉 3/4 预算。
-     * 这里固定连接 1s / 读 2s（design §8.1.1「单次 PT2S（连接 PT1S）」）。
-     *
-     * <p>超时值的配置键刻意不暴露给部署：它和整体预算是同一份契约，能被调大就等于能被调坏。
+     * npm 代发专用 HTTP 客户端：必须禁用重定向（PUT 被 302 会静默变成 GET），
+     * 单次请求预算由 {@code NpmRegistryHttpClient} 按 publish / login 分别控制。
      */
     @Bean
-    public HttpClient pluginIndexProbeHttpClient(WebClient.Builder webClientBuilder) {
+    public HttpClient pluginNpmHttpClient(WebClient.Builder webClientBuilder) {
         reactor.netty.http.client.HttpClient reactorClient = reactor.netty.http.client.HttpClient.create()
                 .followRedirect(false)
-                .responseTimeout(Duration.ofSeconds(2))
-                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 1000);
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000);
         WebClient webClient = webClientBuilder.clone()
                 .clientConnector(new ReactorClientHttpConnector(reactorClient))
+                .exchangeStrategies(ExchangeStrategies.builder()
+                        .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(1024 * 1024))
+                        .build())
                 .build();
         return new WebClientHttpClient(webClient);
-    }
-
-    /**
-     * 探测专用的 registry 客户端：与受理链路的 {@code NpmRegistryHttpClient} 分开，
-     * 因为适配器绑定客户端、两者超时预算不同（2s vs 15s）。
-     *
-     * <p><b>当前无消费者</b>：分发来源判定已改为以本地库状态为准
-     * （{@code DefaultPluginDistributionSourceResolver} 不再读 registry），这里保留工厂方法
-     * 是为了让"落地巡检"这类旁路任务复用同一份短超时客户端，而不是回头把判据搬进读路径。
-     */
-    @Bean
-    @Qualifier("probeRegistryPort")
-    public NpmRegistryHttpClient probeRegistryPort(
-            @Qualifier("pluginIndexProbeHttpClient") HttpClient pluginIndexProbeHttpClient,
-            @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
-            @Value("${dshhub.plugin.npm.publish-url:}") String publishUrl,
-            @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
-            @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword) {
-        return new NpmRegistryHttpClient(pluginIndexProbeHttpClient,
-                registryUrl, publishUrl, registryUsername, registryPassword);
     }
 
     @Bean

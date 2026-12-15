@@ -1,6 +1,6 @@
 services:
   scanner:
-    image: ${DSHHUB_SCANNER_IMAGE:-ghcr.io/iflytek/dshhub-scanner}:${DSHHUB_VERSION:-latest}
+    image: ${DSHHUB_SCANNER_IMAGE}:${DSHHUB_VERSION:-latest}
     restart: unless-stopped
     environment:
       SKILL_SCANNER_LLM_API_KEY: ${SKILL_SCANNER_LLM_API_KEY:-}
@@ -56,7 +56,7 @@ services:
 
   # A named volume masks the app-owned directory created in server/Dockerfile.
   storage-permissions:
-    image: ${DSHHUB_SERVER_IMAGE:-ghcr.io/iflytek/dshhub-server}:${DSHHUB_VERSION:-latest}
+    image: ${DSHHUB_SERVER_IMAGE}:${DSHHUB_VERSION:-latest}
     user: "0:0"
     entrypoint: ["chown", "100:101", "/var/lib/dshhub/storage"]
     restart: "no"
@@ -68,7 +68,7 @@ services:
       - dshhub_storage:/var/lib/dshhub/storage
 
   server:
-    image: ${DSHHUB_SERVER_IMAGE:-ghcr.io/iflytek/dshhub-server}:${DSHHUB_VERSION:-latest}
+    image: ${DSHHUB_SERVER_IMAGE}:${DSHHUB_VERSION:-latest}
     restart: unless-stopped
     ports:
       - "${API_PORT:-8080}:8080"
@@ -216,7 +216,7 @@ services:
       start_period: 60s
 
   web:
-    image: ${DSHHUB_WEB_IMAGE:-ghcr.io/iflytek/dshhub-web}:${DSHHUB_VERSION:-latest}
+    image: ${DSHHUB_WEB_IMAGE}:${DSHHUB_VERSION:-latest}
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-80}:80"

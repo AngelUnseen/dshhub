@@ -3,11 +3,13 @@ package com.scb.dshhub.infra.http;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
+import reactor.core.publisher.Mono;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
@@ -99,6 +101,33 @@ public class WebClientHttpClient implements HttpClient {
             throw new HttpClientException(e.getStatusCode().value(), e.getResponseBodyAsString());
         } catch (Exception e) {
             throw new HttpClientException("POST multipart " + uri + " failed", e);
+        }
+    }
+
+    @Override
+    public <T> T put(String uri, Object body, HttpHeaders headers, Duration timeout, Class<T> responseType) {
+        log.debug("PUT {}", uri);
+        try {
+            return webClient.put()
+                    .uri(toUri(uri))
+                    .headers(httpHeaders -> httpHeaders.addAll(headers))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(body)
+                    .exchangeToMono(response -> {
+                        HttpStatusCode status = response.statusCode();
+                        if (status.is2xxSuccessful()) {
+                            return response.bodyToMono(responseType);
+                        }
+                        return response.bodyToMono(String.class)
+                                .defaultIfEmpty("")
+                                .flatMap(errorBody -> Mono.error(
+                                        new HttpClientException(status.value(), errorBody)));
+                    })
+                    .block(timeout);
+        } catch (HttpClientException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new HttpClientException("PUT " + uri + " failed", e);
         }
     }
 
