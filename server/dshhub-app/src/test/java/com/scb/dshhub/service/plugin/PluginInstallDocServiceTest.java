@@ -210,7 +210,7 @@ class PluginInstallDocServiceTest {
         String markdown = service.renderIndexDoc();
 
         assertThat(markdown).contains(PluginInstallDocTemplate.SECTION_TITLE);
-        assertThat(markdown).contains("清单为空表示当前没有已上架的插件");
+        assertThat(markdown).contains("清单为空表示当前没有已发布的插件");
     }
 
     // ---------------------------------------------------------------- fixtures

@@ -29,7 +29,7 @@ PluginBuildDecision decide(origin, entries, metadata)
 四条判据各自的理由：
 
 - **来源优先，且由调用方声明而非嗅探**：判定入口带一个 `PackageOrigin`（`UPLOAD` / `GIT` / `RERELEASE` / `REGISTRY`）。`REGISTRY`（从 registry 下载）与 `RERELEASE`（`PluginRereleaseAppService` 从本站已有版本读回）拿到的字节已经是产物，再构建一次既无源码也无意义，直接 `NO_BUILD`。之所以不靠内容推断：重发时 `source` 恒为 `ZIP`、`submissionSource` 继承源版本，与首次上传在字段上无法区分，靠 lockfile 猜会让「重发一个带 lockfile 的历史版本」意外走进构建。
-- **lockfile 是「源码树」的信号**：`bun.lock` / `bun.lockb` / `package-lock.json` / `pnpm-lock.yaml` / `yarn.lock` 命中即视为源码树，**即使包内已有声明的入口也构建**——这正是「总是构建」的落点，用来覆盖仓库里提交的陈旧 `dist/`。判据成立的前提是 `npm pack` / `bun pm pack` 不把 lockfile 打进产物，这一点必须在 builder 侧的测试里固定住（T9），否则判据会漂。
+- **lockfile 是「源码树」的信号**：`bun.lock` / `bun.lockb` / `package-lock.json` / `pnpm-lock.yaml` / `yarn.lock` 命中即视为源码树，**即使包内已有声明的入口也构建**——这正是「总是构建」的落点，用来覆盖仓库里提交的陈旧 `../../../.workbuddy/dist`。判据成立的前提是 `npm pack` / `bun pm pack` 不把 lockfile 打进产物，这一点必须在 builder 侧的测试里固定住（T9），否则判据会漂。
 - **无 lockfile 的兜底构建**：入口缺失 + 有 `scripts.build` 时仍然构建一次（非 frozen 安装），否则这类包今天无解。
 - **pnpm / yarn 仍是 `BUILD`**：它确实是源码树，隐藏这个事实只会给出更差的提示。builder 会以 `unsupported_package_manager` 终态拒绝，文案是「检测到 pnpm 工程，请上传构建产物」，比「缺入口」准确。
 - **入口声明来源**与 `validateEntry` 完全一致（`exports` 字符串、`exports["."]`、`exports["."].default`、`main`、`dsh.main`），复用同一份解析，不另写一套。
@@ -364,7 +364,7 @@ POST /build                       Content-Type: multipart/form-data
 
 ## 10. 不做的与已知取舍
 
-- **「总是构建」只对源码树成立**：带 lockfile 的 ZIP / Git 来源一律构建（含已提交 `dist/` 的仓库），npm 上游包与本站重发不构建。字面上的「所有包都构建」不可行——`npm pack` 产物里没有 `src/`，构建必然失败，等于把今天能发的路径全堵死。
+- **「总是构建」只对源码树成立**：带 lockfile 的 ZIP / Git 来源一律构建（含已提交 `../../../.workbuddy/dist` 的仓库），npm 上游包与本站重发不构建。字面上的「所有包都构建」不可行——`npm pack` 产物里没有 `src/`，构建必然失败，等于把今天能发的路径全堵死。
 - **构建失败不回退作者产物**：包内有入口但构建失败时，版本仍落 `BUILD_FAILED`，不会「那就发你上传的那份吧」。回退会让「总是构建」失去意义，也会让审计里「这份字节是谁产的」变成未记录变量。作者要发就修构建，或上传 `npm pack` 出来的产物包（天然不含 lockfile，走 `NO_BUILD`）。
 - **lockfile 判据依赖打包器的排除规则**：如果某个包把 `bun.lock` 显式写进 `files` 白名单，它会被误判为源码树而被重新构建。首版接受这个误判——失败是显性的 `BUILD_FAILED`，且改判定只需换一个信号，不动状态机。
 - **不支持 pnpm / yarn**：环境矩阵无边界（版本、`node-gyp`、workspace、私有依赖鉴权），首版明确拒绝并提示，比「努力构建但结果不确定」更诚实。
@@ -379,7 +379,7 @@ POST /build                       Content-Type: multipart/form-data
 ## 11. 验收要点
 
 1. 传源码 ZIP（带 `bun.lock`，`exports` 指向 `./lib/index.js`，`files` 含 `lib`，有 `scripts.build`）→ 受理返回 `BUILDING` → 约 1–3 分钟后版本进入 `PENDING_REVIEW`/`SCANNING`；`plugin_file` 是**源码**（条目数与上传的源码树一致），`tarballKey` 指向构建产物，`sha512` 与重新归一化的产物字节一致。
-2. 传**带 lockfile 且已提交 `lib/index.js`** 的源码包 → 仍然构建，产物覆盖包内旧产物。这是「总是构建」与「按需」的分界测试，必须能看出差别（旧 `dist/` 的内容不再出现在产物里）。
+2. 传**带 lockfile 且已提交 `lib/index.js`** 的源码包 → 仍然构建，产物覆盖包内旧产物。这是「总是构建」与「按需」的分界测试，必须能看出差别（旧 `../../../.workbuddy/dist` 的内容不再出现在产物里）。
 3. 传 `npm pack` 产物（无 lockfile）→ **不产生** `plugin_build_task`，链路时序与今天完全一致。
 4. 传 npm 官方 tgz 或从 registry 建版本 / 本站重发 → 不构建。
 5. 传无 lockfile、无 build 脚本、缺入口的包 → 受理即 400，提示缺哪个入口。

@@ -68,7 +68,7 @@ public final class PluginInstallDocRenderer {
         out.append("# ").append(PluginInstallDocTemplate.SECTION_TITLE).append(' ')
                 .append(doc.packageName()).append('\n').append('\n');
         out.append(site).append(" 插件市场中的 `").append(doc.packageName())
-                .append("` 已上架，本页给出安装版本 `").append(doc.version()).append("` 的完整步骤。\n\n");
+                .append("` 已发布，本页给出安装版本 `").append(doc.version()).append("` 的完整步骤。\n\n");
 
         // ② 需要安装的内容
         out.append("## ").append(PluginInstallDocTemplate.SECTION_REQUIREMENTS).append('\n').append('\n');
@@ -148,7 +148,7 @@ public final class PluginInstallDocRenderer {
         }
         out.append('\n');
         out.append("## ").append(PluginInstallDocTemplate.SECTION_TROUBLESHOOTING).append('\n').append('\n');
-        out.append("- 清单为空表示当前没有已上架的插件，或索引尚未生成。\n");
+        out.append("- 清单为空表示当前没有已发布的插件，或索引尚未生成。\n");
         if (hasText(marketUrl)) {
             out.append("- 站点入口：").append(marketUrl).append('\n');
         }

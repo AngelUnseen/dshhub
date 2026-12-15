@@ -41,42 +41,43 @@ export function hasPluginPendingPreview(plugin: PluginLifecycleCarrier): boolean
 /**
  * 列表徽标文案 ← 版本状态。
  *
- * <p>与技能侧同一张判定表（`my-plugins` 与 `my-skills` 的徽标因此逐档对齐），
- * 只补插件独有的三档：{@code PUBLISHING} / {@code PUBLISH_FAILED}（上传型来源代发）
- * 与 {@code YANKED}。技能侧同步发布，不存在这三档。
+ * <p>与技能侧 `my-skills#resolveStatusLabel` 同一张判定表，但使用插件自己的一套
+ * `plugin.status*` 文案键，不复用 `mySkills.*`；在此之上补插件独有的三档：
+ * {@code PUBLISHING} / {@code PUBLISH_FAILED}（上传型来源代发）与 {@code YANKED}。
  *
- * @param status 头条版本状态；{@code null} 表示这份插件还没有任何版本
+ * @param status 头条版本状态；缺省时回落插件自身 `status` 原值，不做映射
  * @param hasPublished 是否已有已上架版本——决定待审文案说「审核中」还是「更新待审核」
  */
 export function pluginStatusLabelKey(status: string | null | undefined, hasPublished: boolean): string {
   switch (status) {
     case 'DRAFT':
-      return 'plugin.pages.draftStatus'
+      return 'plugin.statusDraft'
     case 'SCANNING':
-      return 'mySkills.statusScanning'
+      return 'plugin.statusScanning'
     case 'SCAN_FAILED':
-      return 'mySkills.statusScanFailed'
+      return 'plugin.statusScanFailed'
     case 'UPLOADED':
-      return 'detail.versionStatus.UPLOADED'
+      return 'plugin.statusUploaded'
     case 'PENDING_REVIEW':
-      return hasPublished ? 'mySkills.statusUpdatePendingReview' : 'plugin.visibility.namespaceList.status.PENDING'
+      // 与技能页同名同句：只在首次提交（没有已发布版本）时用「审核中」。
+      return hasPublished ? 'plugin.statusUpdatePendingReview' : 'plugin.statusPendingReview'
     case 'PUBLISHING':
-      return 'plugin.review.publishState.PUBLISHING'
+      return 'plugin.statusPublishing'
     case 'PUBLISH_FAILED':
-      return 'plugin.review.publishState.FAILED'
+      return 'plugin.statusPublishFailed'
     case 'PUBLISHED':
-      return 'plugin.visibility.namespaceList.status.PUBLISHED'
+      return 'plugin.statusPublished'
     case 'REJECTED':
-      return 'mySkills.statusRejected'
+      return 'plugin.statusRejected'
     case 'YANKED':
-      return 'plugin.owned.statusYanked'
+      return 'plugin.statusYanked'
     case 'HIDDEN':
-      return 'plugin.visibility.namespaceList.status.HIDDEN'
+      return 'plugin.statusHidden'
     case 'ARCHIVED':
-      return 'plugin.visibility.namespaceList.status.ARCHIVED'
+      return 'plugin.statusArchived'
     default:
-      // 没有任何版本：与技能侧「无可展示版本」同档，显示未上架而不是猜一个审核态。
-      return 'plugin.pages.draftStatus'
+      // 无版本时与技能页一致回落插件自身 status（不做映射）；实际上不存在无版本的情况。
+      return status ?? ''
   }
 }
 

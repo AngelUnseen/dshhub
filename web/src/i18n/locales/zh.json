@@ -777,6 +777,8 @@
     "statusScanning": "安全扫描中",
     "statusScanFailed": "扫描失败",
     "statusUploaded": "已上传",
+    "statusDraft": "草稿",
+    "statusYanked": "已撤回",
     "archiveConfirmTitle": "确认归档技能",
     "archiveConfirmDescription": "归档后普通用户将无法看到或下载“{{skill}}”，确定继续吗？",
     "unarchiveConfirmTitle": "确认恢复技能",
@@ -830,7 +832,7 @@
     "emptyFilteredTitle": "当前筛选下没有插件",
     "emptyFilteredDescription": {
       "PENDING_REVIEW": "当前没有处于待审核状态的插件。",
-      "PUBLISHED": "当前没有已上架的插件。",
+      "PUBLISHED": "当前没有已发布的插件。",
       "REJECTED": "当前没有已拒绝的插件。",
       "ARCHIVED": "当前没有已归档的插件。",
       "HIDDEN": "当前没有已隐藏的插件。"
@@ -1275,8 +1277,8 @@
     "deletePluginVersion": "删除插件版本",
     "deletePlugin": "彻底删除插件",
     "pluginVersionReplaced": "插件版本被同号替换",
-    "pluginVersionListed": "插件版本上架",
-    "pluginListed": "插件上架（旧码）",
+    "pluginVersionListed": "插件版本发布",
+    "pluginListed": "插件发布（旧码）",
     "pluginScanFailed": "插件扫描失败",
     "pluginVersionPublishRetry": "插件版本发布失败重试",
     "pluginVersionPublishFailed": "插件版本发布失败",
@@ -4241,6 +4243,19 @@
     "reselect": "重新选择"
   },
   "plugin": {
+    "statusDraft": "草稿",
+    "statusScanning": "安全扫描中",
+    "statusScanFailed": "扫描失败",
+    "statusUploaded": "已上传",
+    "statusPendingReview": "审核中",
+    "statusUpdatePendingReview": "更新待审核",
+    "statusPublishing": "发布中",
+    "statusPublishFailed": "发布失败",
+    "statusPublished": "已发布",
+    "statusRejected": "已拒绝",
+    "statusYanked": "已撤版",
+    "statusHidden": "已隐藏",
+    "statusArchived": "已归档",
     "rerelease": {
       "dialogDescription": "基于 v{{version}} 创建一个新版本：内容与来源版本一致，只改版本号。"
     },
@@ -4248,7 +4263,7 @@
       "filters": {
         "ALL": "全部",
         "PENDING_REVIEW": "待审核",
-        "PUBLISHED": "已上架",
+        "PUBLISHED": "已发布",
         "REJECTED": "已拒绝",
         "ARCHIVED": "已归档",
         "HIDDEN": "已隐藏"
@@ -4331,7 +4346,7 @@
       "notFound": "插件不存在",
       "notFoundDesc": "该插件可能已被删除或从未存在",
       "accessDeniedDesc": "您没有权限查看该插件",
-      "copies": "提示词复制",
+      "copies": "复制量",
       "copyForDsh": {
         "button": "复制给 DSH 安装"
       },
@@ -4344,27 +4359,27 @@
       }
     },
     "draft": {
-      "title": "尚未上架",
+      "title": "尚未发布",
       "retrying": "正在重试…",
-      "visibilityLocked": "可见范围在未上架前不可修改，上架后可调整",
+      "visibilityLocked": "可见范围在未发布前不可修改，发布后可调整",
       "pendingTitle": "在途版本",
-      "pendingHint": "该版本尚未上架，通过后才会替换当前展示的版本",
+      "pendingHint": "该版本尚未发布，通过后才会替换当前展示的版本",
       "stage": {
         "DRAFT": "草稿",
         "SCANNING": "扫描中",
         "SCAN_FAILED": "扫描未通过",
-        "SCAN_PASSED": "扫描通过，待上架",
+        "SCAN_PASSED": "扫描通过，待发布",
         "UPLOADED": "扫描通过，待确认发布",
         "PENDING_REVIEW": "等待审核",
-        "APPROVED": "已通过，待上架",
-        "PUBLISHING": "上架中",
-        "PUBLISH_FAILED": "上架失败",
+        "APPROVED": "已通过，待发布",
+        "PUBLISHING": "发布中",
+        "PUBLISH_FAILED": "发布失败",
         "REJECTED": "已打回"
       }
     },
     "review": {
       "reportTruncated": "扫描报告已截断",
-      "notListed": "该版本尚未上架，通过后才会进入插件市场与索引",
+      "notListed": "该版本尚未发布，通过后才会进入插件市场与索引",
       "boundContent": "以下内容固定对应本任务绑定的插件版本 {{version}}，与包内原文件分别核查。",
       "downloadPackage": "下载插件包",
       "documentationTitle": "插件说明",
@@ -4376,7 +4391,7 @@
         "PENDING": "待发布",
         "PUBLISHING": "发布中",
         "FAILED": "发布失败",
-        "PUBLISHED": "已上架"
+        "PUBLISHED": "已发布"
       },
       "resourceType": "插件",
       "kind": "插件版本审核",
@@ -4415,7 +4430,7 @@
       "PENDING_REVIEW": "等待审核",
       "APPROVED": "待发布",
       "PUBLISHING": "发布中",
-      "PUBLISHED": "已上架",
+      "PUBLISHED": "已发布",
       "REJECTED": "未通过",
       "YANKED": "已撤下"
     },
@@ -4423,7 +4438,7 @@
       "market": "插件市场",
       "mine": "我的插件",
       "mineDescription": "管理你发布的插件",
-      "draftStatus": "未上架",
+      "draftStatus": "未发布",
       "publishNew": "发布新插件",
       "filterLabel": "插件筛选",
       "labelHelp": "选择一个标签，应用后更新插件列表。",
@@ -4456,7 +4471,7 @@
       "loadingMore": "正在加载更多插件…",
       "allLoaded": "已展示全部 {{count}} 个插件",
       "appendFailed": "加载失败，已显示的插件会保留。",
-      "copies": "提示词复制 {{count}} 次",
+      "copies": "复制量 {{count}} 次",
       "copy": "复制",
       "copied": "已复制",
       "copyPrompt": "复制安装提示词",
@@ -4620,35 +4635,35 @@
         "accepted": {
           "DRAFT": {
             "title": "本次版本为草稿",
-            "description": "本次版本尚未上架。"
+            "description": "本次版本尚未发布。"
           },
           "SCANNING": {
             "title": "已提交，等待安全扫描",
-            "description": "本次版本尚未上架，扫描后将按平台配置处理。"
+            "description": "本次版本尚未发布，扫描后将按平台配置处理。"
           },
           "UPLOADED": {
-            "title": "已上传，尚未上架",
-            "description": "按现有可见范围流程确认上架或提交审核。"
+            "title": "已上传，尚未发布",
+            "description": "按现有可见范围流程确认发布或提交审核。"
           },
           "PENDING_REVIEW": {
             "title": "已提交，等待审核",
-            "description": "本次版本尚未上架，请在我的插件跟踪审核进度。"
+            "description": "本次版本尚未发布，请在我的插件跟踪审核进度。"
           },
           "PUBLISHING": {
-            "title": "正在上架",
-            "description": "上架完成后即可在插件市场查看。"
+            "title": "本次版本正在发布到npm仓库",
+            "description": "发布完成后即可在插件市场查看。"
           },
           "PUBLISHED": {
-            "title": "本次版本已上架",
-            "description": "可查看本次上架版本。"
+            "title": "本次版本已发布",
+            "description": "可查看本次发布版本。"
           },
           "SCAN_FAILED": {
             "title": "扫描执行失败",
             "description": "这不表示已判定有害，请查看版本状态并按页面提示处理。"
           },
           "PUBLISH_FAILED": {
-            "title": "本次版本上架失败",
-            "description": "本次版本未上架，请在我的插件查看原因并重试上架。"
+            "title": "本次版本发布失败",
+            "description": "本次版本未发布，请在我的插件查看原因并重试发布。"
           },
           "REJECTED": {
             "title": "本次版本已被拒绝",
@@ -4663,7 +4678,7 @@
             "description": "请查看我的插件核对本次版本的实际状态。"
           }
         },
-        "previousPublished": "已有已上架版本继续按原权限展示旧内容。",
+        "previousPublished": "已有已发布版本继续按原权限展示旧内容。",
         "viewVersion": "查看本次版本",
         "myPlugins": "返回我的插件",
         "replacePackage": "返回更换版本包",
@@ -4745,7 +4760,7 @@
       "submitRateLimited": "提交过于频繁，请稍后重试",
       "reportRateLimited": "举报过于频繁，请稍后重试",
       "scanRateLimited": "重扫过于频繁，请稍后重试",
-      "scanRedLine": "命中红线，未予上架",
+      "scanRedLine": "命中红线，未予发布",
       "scanFailed": "扫描失败，请稍后重试",
       "scanInvalidReport": "扫描报告无法解析",
       "unknown": "操作未完成，请稍后重试或联系管理员",
@@ -4756,7 +4771,7 @@
     "visibility": {
       "registry": "npm 仓库地址 {{registry}}",
       "status": {
-        "published": "已上架",
+        "published": "已发布",
         "namespaceOnly": "仅命名空间",
         "private": "私有",
         "spacePrivate": "已通过（仅空间内可见）"
@@ -4790,7 +4805,7 @@
         "clearFilters": "清除筛选",
         "status": {
           "PENDING": "待审核",
-          "PUBLISHED": "已上架",
+          "PUBLISHED": "已发布",
           "HIDDEN": "已隐藏",
           "ARCHIVED": "已归档"
         }

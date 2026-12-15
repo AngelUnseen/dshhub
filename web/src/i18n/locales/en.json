@@ -778,6 +778,8 @@
     "statusScanning": "Scanning",
     "statusScanFailed": "Scan Failed",
     "statusUploaded": "Uploaded",
+    "statusDraft": "Draft",
+    "statusYanked": "Yanked",
     "archiveConfirmTitle": "Archive skill",
     "archiveConfirmDescription": "After archiving, regular users will no longer be able to view or download \"{{skill}}\". Continue?",
     "unarchiveConfirmTitle": "Restore skill",
@@ -1276,8 +1278,8 @@
     "deletePluginVersion": "Delete plugin version",
     "deletePlugin": "Permanently delete plugin",
     "pluginVersionReplaced": "Plugin version replaced",
-    "pluginVersionListed": "Plugin version listed",
-    "pluginListed": "Plugin listed (legacy code)",
+    "pluginVersionListed": "Plugin version published",
+    "pluginListed": "Plugin published (legacy code)",
     "pluginScanFailed": "Plugin scan failed",
     "pluginVersionPublishRetry": "Retry plugin version publish",
     "pluginVersionPublishFailed": "Plugin version publish failed",
@@ -4243,6 +4245,19 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "statusDraft": "Draft",
+    "statusScanning": "Scanning",
+    "statusScanFailed": "Scan Failed",
+    "statusUploaded": "Uploaded",
+    "statusPendingReview": "Pending Review",
+    "statusUpdatePendingReview": "Update awaiting review",
+    "statusPublishing": "Publishing",
+    "statusPublishFailed": "Publish failed",
+    "statusPublished": "Published",
+    "statusRejected": "Rejected",
+    "statusYanked": "Version withdrawn",
+    "statusHidden": "Hidden",
+    "statusArchived": "Archived",
     "rerelease": {
       "dialogDescription": "Create a new version from v{{version}} with the same content and a new version number."
     },
@@ -4250,7 +4265,7 @@
       "filters": {
         "ALL": "All",
         "PENDING_REVIEW": "Pending review",
-        "PUBLISHED": "Listed",
+        "PUBLISHED": "Published",
         "REJECTED": "Rejected",
         "ARCHIVED": "Archived",
         "HIDDEN": "Hidden"
@@ -4366,7 +4381,7 @@
     },
     "review": {
       "reportTruncated": "The scan report was truncated",
-      "notListed": "This version is not listed yet. It can enter the plugin marketplace and index only after approval.",
+      "notListed": "This version has not been published yet. It can enter the plugin marketplace and index only after approval.",
       "boundContent": "These details are fixed to the plugin version bound to this task ({{version}}); verify them separately from the original files in the package.",
       "downloadPackage": "Download plugin package",
       "documentationTitle": "Plugin documentation",
@@ -4378,7 +4393,7 @@
         "PENDING": "Pending publish",
         "PUBLISHING": "Publishing",
         "FAILED": "Publish failed",
-        "PUBLISHED": "Listed"
+        "PUBLISHED": "Published"
       },
       "resourceType": "Plugin",
       "kind": "Plugin version review",
@@ -4417,7 +4432,7 @@
       "PENDING_REVIEW": "Awaiting review",
       "APPROVED": "Pending publish",
       "PUBLISHING": "Publishing",
-      "PUBLISHED": "Listed",
+      "PUBLISHED": "Published",
       "REJECTED": "Rejected",
       "YANKED": "Yanked"
     },
@@ -4425,7 +4440,7 @@
       "market": "Plugin market",
       "mine": "My plugins",
       "mineDescription": "Manage your published plugins",
-      "draftStatus": "Not listed",
+      "draftStatus": "Not published",
       "publishNew": "Publish New Plugin",
       "filterLabel": "Plugin filters",
       "labelHelp": "Pick a label and apply it to refresh the plugin list.",
@@ -4587,7 +4602,7 @@
       },
       "action": {
         "next": "Next: confirm",
-        "nextHint": "Version and listing details are re-checked before submission",
+        "nextHint": "Version and publishing details are re-checked before submission",
         "missingSummary": "Still required:",
         "submitting": "Submitting…"
       },
@@ -4622,35 +4637,35 @@
         "accepted": {
           "DRAFT": {
             "title": "Draft version",
-            "description": "The version has not been listed."
+            "description": "The version has not been published."
           },
           "SCANNING": {
             "title": "Submitted; awaiting security scanning",
-            "description": "This version is not listed. After scanning, the configured review workflow applies."
+            "description": "This version is not published. After scanning, the configured review workflow applies."
           },
           "UPLOADED": {
-            "title": "Uploaded; not listed",
-            "description": "Open this version and use the available listing or review action for its visibility."
+            "title": "Uploaded; not published",
+            "description": "Open this version and use the available publish or review action for its visibility."
           },
           "PENDING_REVIEW": {
             "title": "Submitted; awaiting review",
-            "description": "This version is not listed. Open this version to follow the review outcome."
+            "description": "This version is not published. Open this version to follow the review outcome."
           },
           "PUBLISHING": {
-            "title": "Listing this version",
-            "description": "Once listing completes, this version is visible in the plugin market."
+            "title": "Publishing this version to the npm registry",
+            "description": "Once publishing completes, this version is visible in the plugin marketplace."
           },
           "PUBLISHED": {
-            "title": "Version listed",
-            "description": "This version has been listed. Open its details to inspect the listed content."
+            "title": "Version published",
+            "description": "This version has been published. Open its details to inspect the released content."
           },
           "SCAN_FAILED": {
             "title": "Security scan failed to run",
             "description": "This is an execution failure, not a harmful-content verdict. Inspect the scan report and ask the deployment operator to investigate."
           },
           "PUBLISH_FAILED": {
-            "title": "Listing failed for this version",
-            "description": "This version is not listed. Check the reason in My plugins and retry listing."
+            "title": "Publishing failed for this version",
+            "description": "This version is not published. Check the reason in My plugins and retry publishing."
           },
           "REJECTED": {
             "title": "Version rejected",
@@ -4665,7 +4680,7 @@
             "description": "Open My plugins to confirm the current state of this version."
           }
         },
-        "previousPublished": "The listed version remains visible under its existing permissions.",
+        "previousPublished": "The published version remains visible under its existing permissions.",
         "viewVersion": "View this version",
         "myPlugins": "My plugins",
         "replacePackage": "Replace package",
@@ -4703,7 +4718,7 @@
         "npmHint": "This version already exists. Publish a new version upstream on npm and submit again.",
         "publishHint": "This plugin version has already been published. Update the version in package.json and submit again."
       },
-      "packageNameTaken": "Already listed in the {{namespace}} namespace",
+      "packageNameTaken": "Already included in the {{namespace}} namespace",
       "packageNameArchived": "This package name belongs to an archived plugin; unarchive it first",
       "submissionInFlight": "A submission for this version is already in progress",
       "versionNotYankable": "The current state does not allow yanking or restoring",
@@ -4747,7 +4762,7 @@
       "submitRateLimited": "Too many submissions; please retry later",
       "reportRateLimited": "Too many reports; please retry later",
       "scanRateLimited": "Too many rescans; please retry later",
-      "scanRedLine": "A red line was detected; the version was not listed",
+      "scanRedLine": "A red line was detected; the version was not published",
       "scanFailed": "Scanning failed; please retry later",
       "scanInvalidReport": "The scan report cannot be parsed",
       "unknown": "The operation did not complete; please retry later or contact an administrator",
@@ -4758,7 +4773,7 @@
     "visibility": {
       "registry": "npm registry {{registry}}",
       "status": {
-        "published": "Listed",
+        "published": "Published",
         "namespaceOnly": "Namespace Only",
         "private": "Private",
         "spacePrivate": "Approved (space only)"
@@ -4792,7 +4807,7 @@
         "clearFilters": "Clear filters",
         "status": {
           "PENDING": "Pending review",
-          "PUBLISHED": "Listed",
+          "PUBLISHED": "Published",
           "HIDDEN": "Hidden",
           "ARCHIVED": "Archived"
         }

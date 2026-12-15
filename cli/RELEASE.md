@@ -102,7 +102,7 @@ Pushing the tag triggers CI which builds, publishes to npm, and creates a GitHub
    - Configure `~/.npmrc` and run `npm publish --access public`
 
 3. **create-release**
-   - Package `dist/` + README + LICENSE as `tar.gz` and `zip`
+   - Package `../.workbuddy/dist` + README + LICENSE as `tar.gz` and `zip`
    - Generate SHA256 checksums
    - Create a GitHub Release and upload artifacts
 

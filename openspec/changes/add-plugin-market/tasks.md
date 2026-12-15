@@ -203,7 +203,7 @@
 > 出口条件（§15）：验收 C 中 9、E(16–21) 全组（**16 必过、17 须证明发布失败可重试且不改审核结论**），另验 11 之①②；**包内文件浏览出口：S1–S13 全绿，任一不绿本阶段不出口**。
 
 - [x] **T11 【原子单元 3 · 必须同批】`PLUGIN_VERSION` 审核分流 + 显式拒绝 + S14/S15/S16**（依赖 T10；承接回归保护 3/4 的激活）
-  - **做什么**：`ReviewSubjectType` 加 `PLUGIN_VERSION`；`ReviewTask.forPluginVersion(...)` 工厂；`ReviewService` 两个入口对 `PLUGIN_VERSION` **显式拒绝**（抛 `DomainBadRequestException("review.unsupported_subject")`）并转给 `PluginReviewDecisionService`，绝不落技能发布分支；`JpaGovernanceQueryRepository`、`ReviewPortalAppService` 加分支；`review_task` 部分唯一索引已在 T02。审核页字段块展示暂存包 sha512 + 扫描指纹/工具版本/时间 + 裁决与能力/红线摘要 + 版本包名（npm 为冻结版本），常驻固定文案「该版本尚未上架，通过后才会进入插件市场与索引」；审核队列/详情/approve/reject 四类 DTO **不得**含 `publishState/published/publishAttempt/publishError/nextAttemptAt`（**S20**）。自审允许且留痕（`selfReview`），审批复用通用审核权限。
+  - **做什么**：`ReviewSubjectType` 加 `PLUGIN_VERSION`；`ReviewTask.forPluginVersion(...)` 工厂；`ReviewService` 两个入口对 `PLUGIN_VERSION` **显式拒绝**（抛 `DomainBadRequestException("review.unsupported_subject")`）并转给 `PluginReviewDecisionService`，绝不落技能发布分支；`JpaGovernanceQueryRepository`、`ReviewPortalAppService` 加分支；`review_task` 部分唯一索引已在 T02。审核页字段块展示暂存包 sha512 + 扫描指纹/工具版本/时间 + 裁决与能力/红线摘要 + 版本包名（npm 为冻结版本），常驻固定文案「该版本尚未发布，通过后才会进入插件市场与索引」；审核队列/详情/approve/reject 四类 DTO **不得**含 `publishState/published/publishAttempt/publishError/nextAttemptAt`（**S20**）。自审允许且留痕（`selfReview`），审批复用通用审核权限。
   - **涉及文件**：`server/skillhub-domain/.../domain/review/{ReviewSubjectType,ReviewService,ReviewTask}.java`、`server/skillhub-app/.../service/ReviewPortalAppService.java`、`.../repository/JpaGovernanceQueryRepository.java`、`.../service/PluginReviewDecisionService.java`（新增）、`server/skillhub-app/.../controller/ReviewController.java`、`web/src/features/plugin/**`（审核页字段块）。
   - **验收**：**S14**（有审核权限的平台或空间管理员可 approve/reject `PLUGIN_VERSION`，无权限时返回 403 且版本状态未变）；**S15**（作者本人自审 approve/reject → 200 且审计 `selfReview=true`，另一管理员 → `selfReview=false`，响应不含禁止类错误码、待审详情由服务端下发 `canReview`）；**S16**（平台管理员 approve `SKILL_METADATA` 仍成功、未进插件分支）；**S20** 四条 DTO 对 5 字段名序列化黑名单 + 静态 grep（`web/src/features/plugin/**`、`pages/**`、四语言、安装文档模板，排除白名单）+ 固定文案四语言齐平 + 反例门禁自测。回归保护 3（三类技能路径 approve/reject 全绿）、4（既有审核分页不变）绿。`make test-backend-app` 全绿。
   - **勾选记录（2026-12-02，按用户确认豁免全量验收）**：插件版本审核分流、空间审核权限、自审审计及审核页已实现。已执行的后端定向测试 80 项、前端定向测试 57 项及 S20 静态门禁和文案反例均通过。本次跳过全量验收，未确认后端全量通过，OpenAPI 类型生成未完成。
@@ -295,7 +295,7 @@
 ## 冲突与偏差登记（design 与冻结 PRD v2.22 不一致处以 PRD 为准）
 
 1. **迁移表数量**：`design/03` §15 P0 行写"9 张表"，但 §6.1/§6.2 的 DDL 与 PRD v2.21 标签口径为 **10 张表**（v2.21 新增 `plugin_label`）。本清单按 10 张表（T02）执行。
-2. **审核页固定文案**：`design/03` §13 #16 与 §4.6 时序图留有"通过后才会推送到内部源"字样；PRD v2.21 §6.5 / 验收 16 定稿文案为「**该版本尚未上架，通过后才会进入插件市场与索引**」，且审核面不得出现任何内部动作/通道说法（S20）。本清单按 PRD 定稿文案执行（T11/T13）。
+2. **审核页固定文案**：`design/03` §13 #16 与 §4.6 时序图留有"通过后才会推送到内部源"字样；PRD v2.21 §6.5 / 验收 16 定稿文案为「**该版本尚未发布，通过后才会进入插件市场与索引**」，且审核面不得出现任何内部动作/通道说法（S20）。本清单按 PRD 定稿文案执行（T11/T13）。
 3. 其余 v2.19/v2.20/v2.21 口径（用户侧披露全撤、提交两步与固定返回、标签同源、版本来源只 npm/git、卡片显示复制次数无浏览数、默认发布时间倒序）design 已与冻结 PRD 对齐，无实质冲突；如有新增冲突，一律以 PRD v2.22 为准并在回报中列出。
 4. **本次全量改名裁决覆盖冻结口径**：用户已明确裁决「项目原名 skillhub，现改为 dshhub」并选择**全量重命名**。冻结 design/PRD 中 `SKILLHUB_*` 环境变量、`skillhub.*` 配置前缀、`SkillHub` 文案及相关路径的原有口径，一律由本次裁决覆盖，由 **T01R** 同步修订（含 design 与 tasks.md 自身的引用）；除本条说明与头部任务计数/范围的必要修正外，本轮不动 PRD/design 文件本身。外部仓库 URL、文档站、npm 包、ghcr 镜像仓库（T01R 的 E1–E4 / 开放问题 Q15）**已裁决保留旧名**，二次开发不改原项目资产；Q15 已关闭，新 npm 包与镜像由本项目开发完成后自行发布，不阻塞 T01R。
 

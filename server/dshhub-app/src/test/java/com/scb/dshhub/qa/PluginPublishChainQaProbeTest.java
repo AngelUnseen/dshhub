@@ -71,7 +71,7 @@ class PluginPublishChainQaProbeTest {
 
     private static final Set<String> S20_BANNED = Set.of("publishState", "published",
             "publishAttempt", "publishError", "nextAttemptAt");
-    private static final String FIXED_NOT_PUBLISHED = "该版本尚未上架，通过后才会进入插件市场与索引";
+    private static final String FIXED_NOT_PUBLISHED = "该版本尚未发布，通过后才会进入插件市场与索引";
 
     // ---------- 1. S20 DTO 黑名单 ----------
 

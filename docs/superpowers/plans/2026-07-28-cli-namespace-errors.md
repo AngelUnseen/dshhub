@@ -19,7 +19,7 @@ GREEN gates with the repository-pinned Bun 1.3.13:
 - Complete CLI regression: 379 tests passed with
   `bun test --max-concurrency=1` (peak RSS 180452 KiB).
 - Typecheck, lint, and build passed.
-- The packed `@astron-team/skillhub@0.1.9` artifact contained `dist/index.js`,
+- The packed `@astron-team/skillhub@0.1.9` artifact contained `../../../.workbuddy/dist`,
   `README.md`, `CHANGELOG.md`, `LICENSE`, and `package.json`.
 - Packed Node artifact smoke passed for `version`, `help install`, all three
   namespaced coordinate forms, coordinate/`--namespace` conflict handling, and
@@ -43,7 +43,7 @@ npm view @astron-team/skillhub@0.1.9 version dist.tarball dist.integrity --json
 npm pack @astron-team/skillhub@0.1.9 --pack-destination /tmp/dshhub-npm-019-issue-606 --json
 ```
 
-Expected: version `0.1.9`, a tarball with `dist/index.js`, `README.md`,
+Expected: version `0.1.9`, a tarball with `../../../.workbuddy/dist`, `README.md`,
 `LICENSE`, and `package.json`.
 
 - [x] **Step 2: Confirm the published bundle contains both bug signatures**

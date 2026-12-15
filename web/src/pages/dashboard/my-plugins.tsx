@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/schema'
 import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
-import { pluginPublishHintKey, resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { usePluginGovernanceAction } from '@/features/plugin/plugin-governance-control'
 import {
   getPluginHeadlineVersion,
@@ -16,11 +15,7 @@ import {
 } from '@/features/plugin/plugin-page-display'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
-import {
-  describePublishRetryError,
-  retryPluginPublish,
-  type PluginDashboardItemWithPublish,
-} from '@/features/plugin/plugin-publish'
+import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { Archive, Copy, Eye, Globe, Info, LockKeyhole, MoreHorizontal, Package, RotateCcw, Search, Upload, Undo2, Users } from 'lucide-react'
 import { formatCompactCount } from '@/shared/lib/number-format'
@@ -130,27 +125,14 @@ export function MyPluginsPage() {
 
   // 手动重试发布（design §5.2）：成功后重拉「我的插件」；失败按错误码取文案，不解析 message。
   const retryPublish = useMutation({
-    mutationFn: (item: PluginDashboardItemWithPublish) =>
-      retryPluginPublish(item.namespace ?? '', item.slug ?? '', item.awaitingPublishVersion ?? ''),
+    mutationFn: (target: { namespace: string; slug: string; version: string }) =>
+      retryPluginPublish(target.namespace, target.slug, target.version),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plugins', 'owned'] }),
+    onError: (error) => {
+      const descriptor = describePublishRetryError(error)
+      toast.error(t('plugin.review.publishRetry'), descriptor.upstreamMessage || t(descriptor.i18nKey))
+    },
   })
-  // 每行独立的失败文案：mutation 只有一个，但失败原因因插件而异。
-  const [retryError, setRetryError] = useState<{ key: string; message: string } | null>(null)
-
-  const startRetry = (item: PluginDashboardItemWithPublish) => {
-    setRetryError(null)
-    retryPublish.mutate(item, {
-      onError: (error) => {
-        const descriptor = describePublishRetryError(error)
-        // 重试失败的下一步取决于失败原因（冲突 / 产物缺失 / 上游 5xx），
-        // 没有稳定码时至少把服务端原文给出来，否则只剩一句「操作未完成」。
-        setRetryError({
-          key: `${item.namespace}/${item.slug}`,
-          message: descriptor.upstreamMessage || t(descriptor.i18nKey),
-        })
-      },
-    })
-  }
 
   // 撤回待审版本：与技能侧同名动作同义，插件端点是 /versions/{version}/withdraw-review。
   const [withdrawTarget, setWithdrawTarget] = useState<{ namespace: string; slug: string; version: string; name: string } | null>(null)
@@ -394,17 +376,17 @@ export function MyPluginsPage() {
           const summary = preview?.summary ?? item.summary
           // 徽标口径与技能侧逐档对齐：隐藏 / 归档 / 版本状态，全部走同一张映射表。
           // 版本三件套缺失时（旧响应或仅下发 awaiting 字段）按「发布中 / 发布失败」兜底，
-          // 不把在途状态误报成「未上架」。
+          // 再没有则回落插件自身 status（不映射；实际上不存在无版本的情况）。
           const badgeStatus = hidden ? 'HIDDEN'
             : archived ? 'ARCHIVED'
               // 与技能侧同序：有待审更新时状态取在途版本（显示「更新待审核」），否则取头条版本。
               : preview?.status ?? headline?.status ?? published?.status
-                ?? (item.publishError ? 'PUBLISH_FAILED' : item.awaitingPublishVersion ? 'PUBLISHING' : null)
+                ?? (item.publishError ? 'PUBLISH_FAILED' : item.awaitingPublishVersion ? 'PUBLISHING' : item.status)
           const badgeKey = pluginStatusLabelKey(badgeStatus, Boolean(published))
-          // 已上架时优先用可见性策略给出的 statusKey：它会带上空间可见范围的差异说明，
-          // 与市场卡片同一句话（技能侧列表同理）。
-          const badgeLabel = !hidden && !archived && badgeStatus === 'PUBLISHED' && item.statusKey
-            ? t(item.statusKey) : t(badgeKey)
+          // 与技能侧同形：状态徽标只表示版本/生命周期状态（已发布、更新待审核等）。
+          // 后端的 statusKey 是可见性策略文案（仅命名空间/私有/已通过…），已由元信息行的
+          // 可见范围单独展示，不能再占用状态位——否则「已发布且仅命名空间」的插件会显示成「仅命名空间」。
+          const badgeLabel = t(badgeKey)
           const hasPendingPreview = hasPluginPendingPreview(item)
           // 撤回的目标版本取自 ownerPreviewVersion（技能侧同源），单独取出便于在闭包里保持非空。
           const pendingPreviewVersion = hasPendingPreview ? ownerPreviewVersion?.version : undefined
@@ -427,8 +409,7 @@ export function MyPluginsPage() {
           return item.namespace && item.slug && (
           <DashboardItemCard
             key={item.id}
-            // 插件行不套 `dense`：紧凑态在 md 以上把卡片钉成 124px，「等待发布」块是本页独有的
-            // 第 4 行，会被挤出卡片边框（技能侧没有这一行，所以那边继续用 dense）。
+            dense
             interactive={!hidden}
             analyticsId={hidden ? undefined : 'plugin.owned.open'}
             onClick={hidden ? undefined : () => openDetail(item)}
@@ -443,8 +424,21 @@ export function MyPluginsPage() {
                 event.preventDefault()
                 openDetail(item)
               }}>{displayName}</a>}
-            status={<StatusPill tone={lifecycleTone(badgeStatus)} className="shrink-0">{badgeLabel}</StatusPill>}
+            status={badgeStatus ? <StatusPill tone={lifecycleTone(badgeStatus)} className="shrink-0">{badgeLabel}</StatusPill> : undefined}
             actions={<>
+              {/* 仅发布失败状态展示重试；发布中的在途版本等后端代发，不提供手动动作。 */}
+              {writable && badgeStatus === 'PUBLISH_FAILED' && item.awaitingPublishVersion && (
+                <Button data-analytics-id="plugin.owned.review.retry" size="sm" variant="outline"
+                  className={`${styles.updateButton} ${styles.desktopUpdate}`} disabled={retryPublish.isPending}
+                  onClick={event => {
+                    event.stopPropagation()
+                    retryPublish.mutate({
+                      namespace: item.namespace!,
+                      slug: item.slug!,
+                      version: item.awaitingPublishVersion!,
+                    })
+                  }}><RotateCcw aria-hidden="true" className="h-4 w-4" />{t('plugin.review.publishRetry')}</Button>
+              )}
               {writable && !archived && <Button data-analytics-id="plugin.owned.update.open" size="sm" variant="outline"
                 className={`${styles.updateButton} ${styles.desktopUpdate}`} onClick={event => {
                   event.stopPropagation()
@@ -536,57 +530,14 @@ export function MyPluginsPage() {
                       <p>{summary?.trim() ? summary : t('mySkills.noSummary')}</p>
                       <p>{t('skillVisibility.current', { visibility: t(`skillVisibility.${item.visibility ?? 'PUBLIC'}`) })}</p>
                       {versionLabel && <p>{versionLabel}</p>}
-                      <p>{t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}: {item.promptCopyCount ?? 0}</p>
+                      <p>{t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}</p>
                       {managementNotes.map(note => <p key={note} role="status">{note}</p>)}
                     </div>
                   </DialogContent>
                 </Dialog>
               </span>
             </>}
-          >
-            {noticeText(item, t)}
-            {!hidden && item.awaitingPublishVersion && (
-              <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {/* 作者可见的等待面（design §4.6 附表）：阶段 + 版本；非成员永远看不到这里。 */}
-                  <span className="text-muted-foreground">
-                    {t('plugin.review.awaitingPublish')} · {item.awaitingPublishVersion}
-                  </span>
-                  {!ownerReadOnly && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      data-analytics-id="plugin.owned.review.retry"
-                      disabled={retryPublish.isPending}
-                      onClick={() => startRetry(item)}
-                    >
-                      {t('plugin.review.publishRetry')}
-                    </Button>
-                  )}
-                </div>
-                {/* 脱敏原因：publishError 是稳定错误码，文案一律经 plugin-error-codes 的映射表。 */}
-                {item.publishError && (
-                  <div className="mt-1 text-muted-foreground">
-                    <p>
-                      {t('plugin.review.awaitingPublishReason', {
-                        reason: t(resolvePluginError(item.publishError).i18nKey),
-                      })}
-                    </p>
-                    {/* 有下一步动作的失败（版本冲突）补一句指引，与技能侧发布页的
-                        「标题 + 说明」两行结构一致；无指引的失败只留上面一行。 */}
-                    {pluginPublishHintKey(item.publishError) && (
-                      <p className="mt-0.5">
-                        {t(pluginPublishHintKey(item.publishError) as string)}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {retryError?.key === `${item.namespace}/${item.slug}` && (
-                  <p role="alert" className="mt-1 text-destructive">{retryError.message}</p>
-                )}
-              </div>
-            )}
-          </DashboardItemCard>
+          />
           )
         })}
       </div>
@@ -649,10 +600,4 @@ export function MyPluginsPage() {
       />
     </div>
   )
-}
-
-/** 已上架版本的说明句；没有说明句时不占位，避免整行被空白撑高。 */
-function noticeText(item: PluginSummary, t: (key: string) => string) {
-  if (item.status === 'ARCHIVED' || item.hidden) return null
-  return item.noticeKey ? <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p> : null
 }

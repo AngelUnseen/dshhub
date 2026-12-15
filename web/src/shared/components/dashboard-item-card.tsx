@@ -11,7 +11,7 @@ import styles from './dashboard-item-card.module.css'
  * 措辞与颜色也各说一套。此组件只固定**信息层级**（标题 → 状态 → 摘要 → 元信息 → 附加行），
  * 具体内容仍由页面传入：
  *
- * - `dense`：技能页的紧凑行（固定高度、元信息不换行）；插件页需要容纳在途提交块，用默认自适应高度。
+ * - `dense`：两页共用的紧凑行（固定高度、元信息不换行）；「我的技能」与「我的插件」都启用。
  * - `actions`：右侧操作区自成一个点击孤岛，点它不会触发整卡跳转。
  */
 export function DashboardItemCard({

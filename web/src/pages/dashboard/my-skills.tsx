@@ -216,8 +216,14 @@ export function MySkillsPage() {
     if (status === 'SCAN_FAILED') {
       return t('mySkills.statusScanFailed')
     }
+    if (status === 'DRAFT') {
+      return t('mySkills.statusDraft')
+    }
     if (status === 'UPLOADED') {
       return t('mySkills.statusUploaded')
+    }
+    if (status === 'YANKED') {
+      return t('mySkills.statusYanked')
     }
     return status
   }

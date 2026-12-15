@@ -98,7 +98,7 @@ sequenceDiagram
 | 扫描指纹 + 工具版本 + 扫描时间 | `plugin_scan_report` | 报告可能已过时数天（§14.1 A12），审核人要能看到新鲜度 |
 | 裁决与能力/红线摘要 | `plugin_scan_report` | 与详情页口径一致，不另做一套文案 |
 | 版本与包名 | `plugin_version` | 批准后就会以这个版本上架，版本号写错等于发错东西；**npm 来源此处显示的是提交时冻结的版本**（`plugin_submission.source_payload.resolvedVersion`），不是审核当下的 registry latest——审核人批的就是这份冻结版本对应的暂存包 |
-| **上架状态说明（固定文案）** | 常量，不入 DTO | 审核页常驻一行「该版本尚未上架，通过后才会进入插件市场与索引」（`PRD §6.5` v2.15 原文，四语言齐平）。**审核页 DTO 不得下发任何发布/代发状态字段**（`publishState` / `published` / `publishAttempt` / `publishError` / `nextAttemptAt` 一律不出现）——审核人不需要知道、也不该被引导去关心平台内部何时推送；他能看到的是"上架 / 未上架"这一个二元口径（§7.2 五条硬规则 1、§16 S20） |
+| **上架状态说明（固定文案）** | 常量，不入 DTO | 审核页常驻一行「该版本尚未发布，通过后才会进入插件市场与索引」（`PRD §6.5` v2.15 原文，四语言齐平）。**审核页 DTO 不得下发任何发布/代发状态字段**（`publishState` / `published` / `publishAttempt` / `publishError` / `nextAttemptAt` 一律不出现）——审核人不需要知道、也不该被引导去关心平台内部何时推送；他能看到的是"上架 / 未上架"这一个二元口径（§7.2 五条硬规则 1、§16 S20） |
 | 包内文件清单与单文件内容（只读） | `plugin_submission.staged_tarball_key` 指向的暂存 tarball（§4.7） | 扫描结论说的是"工具检测到了什么"，审核人要自己确认 `scripts`、`dsh.bundle` 声明、有没有把 `.env`/`.npmrc` 打进包；内容**只读不执行**，且与 sha512 同一份字节（§7.6） |
 
 **审核通过但发布失败**（新链路的唯一代价，**只在 zip/folder 上成立**——npm/git 审核通过即上架，走不到这里；`PRD §11` 第 17 项原文："npm 与 Git 来源不经这一步，审核通过即上架"）：

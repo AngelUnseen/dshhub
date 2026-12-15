@@ -767,6 +767,8 @@
     "statusScanning": "검사 중",
     "statusScanFailed": "검사 실패",
     "statusUploaded": "업로드됨",
+    "statusDraft": "초안",
+    "statusYanked": "배포 철회됨",
     "archiveConfirmTitle": "스킬 보관",
     "archiveConfirmDescription": "보관하면 일반 사용자가 \"{{skill}}\"을 보거나 다운로드할 수 없습니다. 계속하시겠습니까?",
     "unarchiveConfirmTitle": "스킬 복원",
@@ -4241,6 +4243,19 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "statusDraft": "초안",
+    "statusScanning": "검사 중",
+    "statusScanFailed": "검사 실패",
+    "statusUploaded": "업로드됨",
+    "statusPendingReview": "검토 대기",
+    "statusUpdatePendingReview": "업데이트 검토 대기 중",
+    "statusPublishing": "게시 중",
+    "statusPublishFailed": "게시 실패",
+    "statusPublished": "게시됨",
+    "statusRejected": "반려됨",
+    "statusYanked": "버전 철회됨",
+    "statusHidden": "숨김",
+    "statusArchived": "보관됨",
     "rerelease": {
       "dialogDescription": "v{{version}}을 기반으로 새 버전을 만듭니다. 내용은 원본 버전과 같고 버전 번호만 바뀝니다."
     },
@@ -4248,7 +4263,7 @@
       "filters": {
         "ALL": "전체",
         "PENDING_REVIEW": "검토 대기",
-        "PUBLISHED": "등록됨",
+        "PUBLISHED": "게시됨",
         "REJECTED": "반려됨",
         "ARCHIVED": "보관됨",
         "HIDDEN": "숨김"
@@ -4364,7 +4379,7 @@
     },
     "review": {
       "reportTruncated": "검사 보고서가 잘렸습니다",
-      "notListed": "이 버전은 아직 등록되지 않았습니다. 승인된 후에만 플러그인 마켓과 인덱스에 추가될 수 있습니다.",
+      "notListed": "이 버전은 아직 게시되지 않았습니다. 승인된 후에만 플러그인 마켓과 인덱스에 추가될 수 있습니다.",
       "boundContent": "다음 내용은 이 작업에 연결된 플러그인 버전({{version}})에 고정되어 있으며, 패키지 원본 파일과 별도로 확인해야 합니다.",
       "downloadPackage": "플러그인 패키지 다운로드",
       "documentationTitle": "플러그인 설명",
@@ -4376,7 +4391,7 @@
         "PENDING": "게시 대기",
         "PUBLISHING": "게시 중",
         "FAILED": "게시 실패",
-        "PUBLISHED": "등록됨"
+        "PUBLISHED": "게시됨"
       },
       "resourceType": "플러그인",
       "kind": "플러그인 버전 검토",
@@ -4415,7 +4430,7 @@
       "PENDING_REVIEW": "검토 대기 중",
       "APPROVED": "게시 대기",
       "PUBLISHING": "게시 중",
-      "PUBLISHED": "등록됨",
+      "PUBLISHED": "게시됨",
       "REJECTED": "거부됨",
       "YANKED": "철회됨"
     },
@@ -4423,7 +4438,7 @@
       "market": "플러그인 마켓",
       "mine": "내 플러그인",
       "mineDescription": "게시한 플러그인을 관리합니다",
-      "draftStatus": "미등록",
+      "draftStatus": "미게시",
       "publishNew": "새 플러그인 게시",
       "filterLabel": "플러그인 필터",
       "labelHelp": "태그를 선택하고 적용하면 플러그인 목록이 갱신됩니다.",
@@ -4635,7 +4650,7 @@
             "description": "이 버전은 아직 게시되지 않았습니다. 내 플러그인에서 검토 진행 상황을 확인하세요."
           },
           "PUBLISHING": {
-            "title": "게시 중",
+            "title": "이 버전을 npm 레지스트리에 게시 중",
             "description": "게시가 끝나면 플러그인 마켓에서 확인할 수 있습니다."
           },
           "PUBLISHED": {
@@ -4701,7 +4716,7 @@
         "npmHint": "이 버전은 이미 존재합니다. 업스트림 npm에 새 버전을 배포한 뒤 다시 제출해 주세요.",
         "publishHint": "이 플러그인 버전은 이미 게시되었습니다. package.json의 버전을 변경한 뒤 다시 제출해 주세요."
       },
-      "packageNameTaken": "{{namespace}} 네임스페이스에 이미 등록되어 있습니다",
+      "packageNameTaken": "{{namespace}} 네임스페이스에 이미 포함되어 있습니다",
       "packageNameArchived": "이 패키지 이름은 보관 처리된 플러그인에 속해 있습니다. 먼저 보관을 해제하세요",
       "submissionInFlight": "이 버전의 제출이 이미 진행 중입니다",
       "versionNotYankable": "현재 상태에서는 철회 또는 복원할 수 없습니다",
@@ -4790,7 +4805,7 @@
         "clearFilters": "필터 지우기",
         "status": {
           "PENDING": "검토 대기",
-          "PUBLISHED": "등록됨",
+          "PUBLISHED": "게시됨",
           "HIDDEN": "숨김",
           "ARCHIVED": "보관됨"
         }

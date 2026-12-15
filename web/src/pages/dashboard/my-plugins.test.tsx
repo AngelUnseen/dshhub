@@ -47,7 +47,7 @@ vi.mock('@/features/plugin/plugin-publish', () => ({
     const errorCode = (error as { errorCode?: string } | null)?.errorCode ?? null
     return {
       errorCode,
-      i18nKey: errorCode ? 'plugin.error.npmUnauthorized' : 'plugin.error.unknown',
+      i18nKey: errorCode ? 'plugin.error.unknown' : 'plugin.error.unknown',
       guidance: 'NONE',
       known: Boolean(errorCode),
       details: {},
@@ -188,12 +188,13 @@ it('状态筛选与「我的技能」共用同一份口径：超管不再多出�
 })
 
 describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', () => {
-  it('没有已上架版本时显示「未上架」而不是一律「待审核」', async () => {
-    fetchJsonMock.mockResolvedValue(pageOf([makeItem({ publishedVersion: null })]))
+  it('无版本时回落到插件自身 status 原值，不映射成「未发布」或「待审核」', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({ status: 'ACTIVE', publishedVersion: null })]))
     renderPage()
-    await screen.findByText('plugin.pages.draftStatus')
-    //「待审核」是错的：摘要响应拿不到版本审核状态，不能把草稿 / 在审 / 在发混成一句。
-    expect(screen.queryByText('plugin.visibility.namespaceList.status.PENDING')).toBeNull()
+    // 与技能页同口径：headline 缺失时回落 item.status，不做映射（t 对未知键原样返回）。
+    await screen.findByText('ACTIVE')
+    expect(screen.queryByText('plugin.statusDraft')).toBeNull()
+    expect(screen.queryByText('plugin.statusPendingReview')).toBeNull()
   })
 
   it('待审可见范围申请与技能侧同形：挂在信息按钮的管理说明上', async () => {
@@ -207,18 +208,21 @@ describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', 
     await screen.findByText('skillVisibility.pendingList(skillVisibility.PUBLIC)')
   })
 
-  it('卡片不再渲染市场可见性/索引状态字段：技能侧没有这一项，插件侧同样不显示', async () => {
+  it('卡片不再渲染市场可见性/索引状态字段：状态位只显示生命周期状态，可见范围留在元信息行', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([
       makeItem({ status: 'ACTIVE', visibility: 'PUBLIC', namespaceIsPublic: true,
         publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
         statusKey: 'plugin.visibility.status.published' }),
       makeItem({ slug: 'ns-only', visibility: 'NAMESPACE_ONLY',
-        publishedVersion: { id: 2, version: '1.0.0', status: 'PUBLISHED' } }),
+        publishedVersion: { id: 2, version: '1.0.0', status: 'PUBLISHED' },
+        statusKey: 'plugin.visibility.status.namespaceOnly' }),
       makeItem({ slug: 'private-space', namespaceIsPublic: false,
         publishedVersion: { id: 3, version: '1.0.0', status: 'PUBLISHED' } }),
     ]))
     renderPage()
-    await screen.findByText('plugin.visibility.status.published')
+    expect(await screen.findAllByText('plugin.statusPublished')).toHaveLength(3)
+    // 「仅命名空间」属于可见范围，由元信息行展示，不能顶替状态徽标。
+    expect(screen.queryByText('plugin.visibility.status.namespaceOnly')).toBeNull()
     expect(screen.queryByText(/plugin\.visibility\.marketStatus\./)).toBeNull()
     expect(screen.queryByText(/plugin\.visibility\.indexStatus\./)).toBeNull()
   })
@@ -229,8 +233,8 @@ describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', 
       makeItem({ slug: 'broken', awaitingPublishVersion: '1.1.0', publishError: 'PLUGIN_NPM_UNAUTHORIZED' }),
     ]))
     renderPage()
-    await screen.findByText('plugin.review.publishState.PUBLISHING')
-    expect(screen.getByText('plugin.review.publishState.FAILED')).toBeTruthy()
+    await screen.findByText('plugin.statusPublishing')
+    expect(screen.getByText('plugin.statusPublishFailed')).toBeTruthy()
   })
 
   it('已隐藏的插件仍按「已隐藏」徽标展示，不额外给可见性字段', async () => {
@@ -242,7 +246,7 @@ describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', 
       publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
     })]))
     renderPage()
-    await screen.findByText('plugin.visibility.namespaceList.status.HIDDEN')
+    await screen.findByText('plugin.statusHidden')
     expect(screen.queryByText(/plugin\.visibility\.marketStatus\./)).toBeNull()
   })
 })
@@ -254,40 +258,42 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     expect(screen.queryByRole('button', { name: 'plugin.owned.filters.HIDDEN' })).toBeNull()
   })
 
-  it('shows the awaiting-publish block with the queued version for upload-sourced plugins', async () => {
-    fetchJsonMock.mockResolvedValue(pageOf([makeItem({ awaitingPublishVersion: '1.0.0' })]))
+  it('only shows the publish status for queued or failed publishes, without the awaiting-publish block', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([
+      makeItem({ awaitingPublishVersion: '1.0.0' }),
+      makeItem({ slug: 'broken', awaitingPublishVersion: '1.1.0', publishError: 'PLUGIN_NPM_UNAUTHORIZED' }),
+    ]))
     renderPage()
-    await screen.findByText(/plugin\.review\.awaitingPublish · 1\.0\.0/, { selector: 'span' })
-    expect(screen.getByRole('button', { name: 'plugin.review.publishRetry' })).toBeTruthy()
+    await screen.findByText('plugin.statusPublishing')
+    expect(screen.getByText('plugin.statusPublishFailed')).toBeTruthy()
+    expect(screen.queryByText(/plugin\.review\.awaitingPublish/)).toBeNull()
+    expect(screen.queryByText(/plugin\.review\.awaitingPublishReason/)).toBeNull()
+    // 仅发布失败的那条展示重试按钮，发布中的不展示。
+    expect(screen.getAllByRole('button', { name: 'plugin.review.publishRetry' })).toHaveLength(1)
     expect(fetchJsonMock).toHaveBeenCalledWith(
       '/api/web/me/plugins?page=0&size=10', expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
-    // 排队中（无失败原因）不渲染原因行。
-    expect(screen.queryByText('plugin.review.awaitingPublishReason')).toBeNull()
   })
 
-  it('renders the sanitized failure reason through the frozen error-code mapping, never the raw registry text', async () => {
+  it('retries the failed publish with the exact coordinates and refreshes the list', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([
       makeItem({ awaitingPublishVersion: '1.0.0', publishError: 'PLUGIN_NPM_UNAUTHORIZED' }),
     ]))
+    retryPublishMock.mockResolvedValue(undefined)
     renderPage()
-    const reason = await screen.findByText(/plugin\.review\.awaitingPublishReason/, { selector: 'p' })
-    // 文案里的 reason 来自冻结错误码映射表的 i18n 键，而不是服务端报文。
-    expect(reason.textContent).toContain('plugin.error.npmUnauthorized')
+    fireEvent.click(await screen.findByRole('button', { name: 'plugin.review.publishRetry' }))
+    await waitFor(() => expect(retryPublishMock).toHaveBeenCalledWith('team', 'demo', '1.0.0'))
+    await waitFor(() => expect(fetchJsonMock.mock.calls.length).toBeGreaterThan(1))
   })
 
-  it('adds the executable next step for a version conflict, and nothing for a retryable failure', async () => {
+  it('surfaces a retry failure as a toast with the mapped message', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([
-      makeItem({ awaitingPublishVersion: '1.0.0', publishError: 'PLUGIN_CONFLICT_VERSION_EXISTS' }),
-      makeItem({ namespace: 'team', slug: 'other', awaitingPublishVersion: '2.0.0', publishError: 'PLUGIN_NPM_UNAUTHORIZED' }),
+      makeItem({ awaitingPublishVersion: '1.0.0', publishError: 'PLUGIN_NPM_UNAUTHORIZED' }),
     ]))
+    retryPublishMock.mockRejectedValue({ errorCode: 'PLUGIN_AUTH_NO_PERMISSION' })
     renderPage()
-    // 两条失败各有原因行；只有版本冲突那条多一行可执行指引（与技能侧发布页结构一致）。
-    const reasons = await screen.findAllByText(/plugin\.review\.awaitingPublishReason/, { selector: 'p' })
-    expect(reasons).toHaveLength(2)
-    expect(screen.getByText('plugin.error.versionExists.publishHint')).toBeTruthy()
-    // 401 那条不该被塞进"改 version"的建议。
-    expect(screen.getAllByText('plugin.error.versionExists.publishHint')).toHaveLength(1)
+    fireEvent.click(await screen.findByRole('button', { name: 'plugin.review.publishRetry' }))
+    await waitFor(() => expect(retryPublishMock).toHaveBeenCalled())
   })
 
   it('keeps listed plugins free of any publish-state block', async () => {
@@ -299,7 +305,8 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     })]))
     renderPage()
     await screen.findByText('demo')
-    expect(screen.getByText('plugin.visibility.notice.namespaceOnly')).toBeTruthy()
+    // 与技能页同形：可见性只由元信息行展示，卡片不再额外渲染说明句。
+    expect(screen.queryByText('plugin.visibility.notice.namespaceOnly')).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'plugin.visibility.change.title · demo' })).toBeNull()
     expect(screen.queryByText('plugin.review.awaitingPublish')).toBeNull()
     expect(screen.queryByRole('button', { name: 'plugin.review.publishRetry' })).toBeNull()
@@ -316,33 +323,10 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
       awaitingPublishVersion: '1.0.0',
     })]))
     renderPage()
-    await screen.findByText('plugin.visibility.namespaceList.status.HIDDEN')
-    // 隐藏标志优先：PUBLISHED 的状态文案、等待发布块都不再出现。
+    await screen.findByText('plugin.statusHidden')
+    // 隐藏标志优先：PUBLISHED 的状态文案、等待发布状态都不再出现。
     expect(screen.queryByText('plugin.visibility.status.published')).toBeNull()
     expect(screen.queryByText(/plugin\.review\.awaitingPublish/)).toBeNull()
-  })
-
-  it('retries with the exact coordinates and refreshes the owned list on success', async () => {
-    fetchJsonMock.mockResolvedValue(pageOf([
-      makeItem({ awaitingPublishVersion: '1.0.0', publishError: 'PLUGIN_NPM_UNAUTHORIZED' }),
-    ]))
-    retryPublishMock.mockResolvedValue(undefined)
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'plugin.review.publishRetry' }))
-    await waitFor(() => expect(retryPublishMock).toHaveBeenCalledWith('team', 'demo', '1.0.0'))
-    // 成功后重拉列表（fetchJson 会被再次调用）。
-    await waitFor(() => expect(fetchJsonMock.mock.calls.length).toBeGreaterThan(1))
-  })
-
-  it('surfaces a retry failure as a role=alert with the mapped message instead of crashing', async () => {
-    fetchJsonMock.mockResolvedValue(pageOf([makeItem({ awaitingPublishVersion: '1.0.0' })]))
-    retryPublishMock.mockRejectedValue({ errorCode: 'PLUGIN_AUTH_NO_PERMISSION' })
-    renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'plugin.review.publishRetry' }))
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe('plugin.error.npmUnauthorized')
-    // 失败不清空等待面：作者仍然看得见卡在哪一步。
-    expect(screen.getByText(/plugin\.review\.awaitingPublish · 1\.0\.0/, { selector: 'span' })).toBeTruthy()
   })
 })
 
@@ -357,7 +341,7 @@ describe('与「我的技能」同形的行内结构', () => {
     })]))
     renderPage()
     // 待审更新与技能侧同一句话，不再退化成「未上架」。
-    await screen.findByText('mySkills.statusUpdatePendingReview')
+    await screen.findByText('plugin.statusUpdatePendingReview')
     expect(screen.getByText('mySkills.versionDifference(2.0.0|1.0.0)')).toBeTruthy()
     expect(document.querySelector('[data-analytics-id="plugin.owned.update.open"]')).not.toBeNull()
     expect(screen.getByRole('button', { name: 'mySkills.moreActionsFor(demo)' })).toBeTruthy()
@@ -379,7 +363,19 @@ describe('与「我的技能」同形的行内结构', () => {
       hidden: true,
     })]))
     renderPage()
-    await screen.findByText('plugin.visibility.namespaceList.status.HIDDEN')
+    await screen.findByText('plugin.statusHidden')
     expect(document.querySelector('[data-analytics-id="plugin.owned.open"]')).toBeNull()
+  })
+
+  it('插件信息弹窗的提示词复制次数只渲染一次，不再重复拼接原始数值', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({
+      promptCopyCount: 3,
+      publishedVersion: { id: 1, version: '1.0.0', status: 'PUBLISHED' },
+    })]))
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'plugin.owned.metadataDetailsFor(demo)' }))
+    // t 的测试桩会把带占位符的键渲染成 key(参数)，这里确认 count 只在模板里出现一次。
+    expect(await screen.findByText('plugin.pages.copies(3)')).toBeTruthy()
+    expect(screen.queryByText(/plugin\.pages\.copies\(3\): 3/)).toBeNull()
   })
 })

@@ -21,7 +21,7 @@ class PluginReviewWordingGateTest(unittest.TestCase):
             page.parent.mkdir(parents=True)
             with patch.multiple(gate, ROOT=root, PLUGIN_DIR=root / "unused",
                                 LOCALES=[], INSTALL_DOC_TEMPLATE=root / "unused.template"):
-                page.write_text("const notice = '该版本尚未上架，通过后才会进入插件市场与索引'\n", encoding="utf-8")
+                page.write_text("const notice = '该版本尚未发布，通过后才会进入插件市场与索引'\n", encoding="utf-8")
                 self.assertEqual([], gate.scan_internal_wording())
 
                 page.write_text("const notice = '已推送到内部源'\n", encoding="utf-8")
