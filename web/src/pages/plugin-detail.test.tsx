@@ -594,12 +594,12 @@ it('offers hard delete to the plugin owner and to platform admins only', () => {
   manager = true
   render(<PluginDetailPage />)
   // 作者判定比的是详情里的 ownerId，不是"能管理生命周期"。
-  expect(screen.queryByRole('button', { name: 'plugin.delete.deletePlugin' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.delete.deletePluginHard' })).toBeNull()
 
   cleanup()
   currentUserId = 'author-1'
   render(<PluginDetailPage />)
-  expect(screen.getByRole('button', { name: 'plugin.delete.deletePlugin' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'plugin.delete.deletePluginHard' })).toBeTruthy()
 })
 
 it('offers version deletion only for the states the server accepts', () => {

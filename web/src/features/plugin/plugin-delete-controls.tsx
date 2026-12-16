@@ -71,7 +71,7 @@ export function PluginDeleteButton({ namespace, slug, name, onDeleted }: {
         disabled={remove.isPending}
         onClick={() => setConfirmOpen(true)}
       >
-        {remove.isPending ? t('plugin.delete.processing') : t('plugin.delete.deletePlugin')}
+        {remove.isPending ? t('plugin.delete.processing') : t('plugin.delete.deletePluginHard')}
       </Button>
 
       {/* 埋点与技能页彻底删除同形：第一级「继续」是 plugin.delete.continue，
