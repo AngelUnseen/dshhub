@@ -113,7 +113,7 @@ services:
       DSHHUB_STORAGE_S3_AUTO_CREATE_BUCKET: ${DSHHUB_STORAGE_S3_AUTO_CREATE_BUCKET:-false}
       DSHHUB_STORAGE_S3_PRESIGN_EXPIRY: ${DSHHUB_STORAGE_S3_PRESIGN_EXPIRY:-PT10M}
       DSHHUB_SECURITY_SCANNER_ENABLED: ${DSHHUB_SECURITY_SCANNER_ENABLED:-true}
-      DSHHUB_SECURITY_SCANNER_URL: http://skill-scanner:8000
+      DSHHUB_SECURITY_SCANNER_URL: http://scanner:8000
       DSHHUB_SECURITY_SCANNER_MODE: upload
       DSHHUB_SECURITY_SCANNER_CONNECT_TIMEOUT: ${DSHHUB_SECURITY_SCANNER_CONNECT_TIMEOUT:-5000}
       DSHHUB_SECURITY_SCANNER_READ_TIMEOUT: ${DSHHUB_SECURITY_SCANNER_READ_TIMEOUT:-900000}
@@ -206,7 +206,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      skill-scanner:
+      scanner:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
