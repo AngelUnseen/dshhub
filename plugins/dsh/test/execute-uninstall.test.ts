@@ -51,7 +51,7 @@ test.each(['uninstall', 'remove-stale-record'] as const)('executePlan routes %s 
     if (!prepared) throw new Error('Expected prepared removal');
     expect(prepared.acceptance.kind).toBe(kind);
     expect(prepared.acceptance.targetPaths).toEqual([target.path]);
-    const quarantine = join(dirname(root), '.skillhub-trash', receipt.operationId);
+    const quarantine = join(dirname(root), '.dshhub-trash', receipt.operationId);
     await prepared.execution.authorize([target.path, quarantine], 'replace', receipt.operationId);
     await expect(prepared.execution.authorize([join(dirname(quarantine), randomUUID())], 'cleanup', receipt.operationId)).rejects.toThrow('escaped');
     await expect(prepared.execution.authorize([join(root, 'other')], 'replace', receipt.operationId)).rejects.toThrow('escaped');

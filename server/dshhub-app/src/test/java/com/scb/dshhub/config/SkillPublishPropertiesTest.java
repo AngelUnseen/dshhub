@@ -21,7 +21,7 @@ class SkillPublishPropertiesTest {
                 .withInitializer((context) -> context.getEnvironment().getPropertySources().addFirst(
                         new SystemEnvironmentPropertySource(
                                 "test-env",
-                                Map.of("DSHHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS", ".docx,.xsd,.pptx")
+                                Map.of("DSHHUB_PUBLISH_SKILL_ALLOWED_FILE_EXTENSIONS", ".docx,.xsd,.pptx")
                         )
                 ))
                 .run((context) -> {

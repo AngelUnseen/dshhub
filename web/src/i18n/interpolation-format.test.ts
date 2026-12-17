@@ -78,7 +78,7 @@ describe('i18n interpolation placeholders', () => {
    */
   it('mirrors the skill delete copy with 技能 renamed to 插件', () => {
     const pairs: Array<[string, string]> = [
-      ['deletePlugin', 'deleteSkill'],
+      ['deletePluginHard', 'deleteSkillHard'],
       ['continue', 'deleteContinue'],
       ['final', 'deleteFinal'],
       ['confirmTitle', 'deleteSkillConfirmTitle'],
@@ -94,6 +94,7 @@ describe('i18n interpolation placeholders', () => {
     for (const [pluginKey, skillKey] of pairs) {
       const source = skillKey === 'deleteContinue' ? zh.detail.deleteContinue
         : skillKey === 'deleteFinal' ? zh.detail.deleteFinal
+        : skillKey === 'deleteSkillHard' ? readCopy(zh.auditAction, skillKey)
         : readCopy(zh.skillDetail, skillKey)
       const expected = normalizeSpacing(
         source

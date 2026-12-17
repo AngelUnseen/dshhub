@@ -17,7 +17,7 @@ test('removal authorizes only the confirmed target and operation quarantine unde
   const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-removal-paths-')));
   try {
     const root = join(home, 'skills');
-    const trash = join(home, '.skillhub-trash');
+    const trash = join(home, '.dshhub-trash');
     const id = randomUUID();
     const quarantine = join(trash, id);
     await mkdir(root);

@@ -1130,7 +1130,7 @@ export class SkillHubService extends TypertRemoteService {
       throw new RemoteError('skillhub/context-stale', 'Removal target changed.', { retryable: false });
     }
     const paths = [target.root, baseline.target.path];
-    if (baseline.kind === 'uninstall') paths.push(join(dirname(target.root), '.skillhub-trash'));
+    if (baseline.kind === 'uninstall') paths.push(join(dirname(target.root), '.dshhub-trash'));
     await assertRemovalMutation(target.root, item.slug, randomUUID(), paths, currentPolicy);
     valid(); combined.throwIfAborted();
     const plan = this.removalPlans.issue(context, baseline);

@@ -255,7 +255,7 @@ python3 plugins/dsh/test/integration/dual-upgrade-restart.py \
 
 已有 `removal-probe.mjs` 支持 `DSH_REMOVAL_OFFLINE=1`：打开已安装详情后，先断言远端不可用、本地版本仍保留，再进行取消/确认卸载流程。调用者必须事先准备专用项目安装、停止测试 Registry，并独立验证 Registry 确实不可达；浏览器断言本身不证明服务已停止。与常规卸载相同，需提供 `DSH_INSTALL_FIXTURE_TITLE`、`DSH_INSTALL_FIXTURE_WORKSPACE` 和 Host/输出/Chromium 环境参数。使用 `DSH_REMOVAL_RESPONSE_LOSS=0` 可单独验证一次正常离线卸载。操作后应核对选定目录、inventory、其他安装目标哈希及 completed 日志。
 
-权限拒绝分支：`DSH_REMOVAL_PERMISSION_DENIED=1` 与 `DSH_REMOVAL_RESPONSE_LOSS=0` 验证提交失败、未误报成功、关闭结果后安装记录仍在。调用者需在非 root 身份下对专用项目的 `.dsh` 父目录施加真实不可写权限，且事先确认不存在 `.skillhub-trash`，让隔离目录创建在 intent 写入前失败。务必保存权限并在 finally 恢复；独立核对目标全部文件哈希、完整 inventory 及 failed/not-needed 日志。本分支不代表提交后清理权限错误。
+权限拒绝分支：`DSH_REMOVAL_PERMISSION_DENIED=1` 与 `DSH_REMOVAL_RESPONSE_LOSS=0` 验证提交失败、未误报成功、关闭结果后安装记录仍在。调用者需在非 root 身份下对专用项目的 `.dsh` 父目录施加真实不可写权限，且事先确认不存在 `.dshhub-trash`，让隔离目录创建在 intent 写入前失败。务必保存权限并在 finally 恢复；独立核对目标全部文件哈希、完整 inventory 及 failed/not-needed 日志。本分支不代表提交后清理权限错误。
 
 ### 提交后隔离目录清理失败
 

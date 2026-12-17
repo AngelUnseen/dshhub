@@ -24,7 +24,7 @@ export function apply(ctx, config) {
           if (phase !== 'cleanup' || changed) return;
           assert.equal(paths.length, 1);
           const path = paths[0];
-          assert(path.startsWith(root + sep) && path.endsWith(`${sep}.skillhub-trash${sep}${operationId}`));
+          assert(path.startsWith(root + sep) && path.endsWith(`${sep}.dshhub-trash${sep}${operationId}`));
           const mode = (await stat(path)).mode & 0o777;
           changed = { path, mode, operationId };
           await chmod(path, 0o500);

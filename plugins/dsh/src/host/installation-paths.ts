@@ -92,7 +92,7 @@ export async function assertRemovalMutation(root: string, slug: string, operatio
     || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(operationId)) {
     throw new Error('Invalid removal target identity');
   }
-  const trash = join(dirname(root), '.skillhub-trash');
+  const trash = join(dirname(root), '.dshhub-trash');
   const allowed = new Set([root, join(root, slug), trash, join(trash, operationId)]);
   if (await canonicalizeWatchPath(root) !== root) throw new Error('Removal root changed');
   for (const path of paths) {
