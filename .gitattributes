@@ -1,0 +1,4 @@
+# Keep POSIX scripts and wrappers LF on every platform.
+# CRLF breaks container entrypoints (`#!/bin/sh\r`) and `server/mvnw` on Linux.
+*.sh text eol=lf
+server/mvnw text eol=lf
