@@ -13,6 +13,15 @@ export const DASHBOARD_PATH_PREFIXES = ['/dashboard', '/settings/'] as const
 export const AUTH_ENTRY_PATHS = ['/login', '/register', '/reset-password'] as const
 export const SPLIT_AUTH_PATHS = ['/login', '/register'] as const
 
+/**
+ * 控制台内不使用左侧导航的整页表单。
+ *
+ * 技能发布页（`/dashboard/skills/publish`）与插件发布页（`/dashboard/plugins/publish`）都是
+ * "填一屏、按下一步"的单任务页：左栏导航会挤掉表单宽度，因此统一走公共框架：页内自带
+ * 返回入口与页头，不渲染控制台侧栏。
+ */
+export const SIDEBAR_FREE_CONSOLE_PATHS = ['/dashboard/skills/publish', '/dashboard/plugins/publish'] as const
+
 interface AppMainContentLayout {
   mainClassName: string
   contentClassName: string
@@ -38,7 +47,7 @@ export function getAppMainContentLayout(pathname: string): AppMainContentLayout 
     return { mainClassName: SPLIT_AUTH_MAIN_CLASS_NAME, contentClassName: '' }
   }
 
-  if (pathname !== '/dashboard/publish' && (
+  if (!SIDEBAR_FREE_CONSOLE_PATHS.includes(pathname as typeof SIDEBAR_FREE_CONSOLE_PATHS[number]) && (
     pathname === '/dashboard' || pathname.startsWith('/dashboard/') || pathname.startsWith('/settings/')
   )) {
     return {

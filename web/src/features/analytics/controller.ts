@@ -1,4 +1,4 @@
-import { DEFAULT_RULES, observeSkillhubIntents, resolveRules } from './skillhub-intents.mjs'
+import { DEFAULT_RULES, observeDshhubIntents, resolveRules } from './dshhub-intents.mjs'
 import { adapters } from './registry'
 import type { AdapterFactory, AnalyticsAPI, AnalyticsConfig, AnalyticsContext } from './types'
 
@@ -26,9 +26,9 @@ export function createAnalyticsController(config: AnalyticsConfig, options: { ro
     const factory = options.factory ?? adapters[config.adapter!]?.create
     pending = (async () => {
       try {
-        const adapter = await factory(config.adapterConfig ?? {}, options.prefix ?? `${import.meta.env.BASE_URL}_skillhub-analytics`, signal, options.context)
+        const adapter = await factory(config.adapterConfig ?? {}, options.prefix ?? `${import.meta.env.BASE_URL}_dshhub-analytics`, signal, options.context)
         if (own !== generation) { adapter.stop(); return }
-        const stopObserver = observeSkillhubIntents({ root, rules: active, onIntent: intent => adapter.send(intent) })
+        const stopObserver = observeDshhubIntents({ root, rules: active, onIntent: intent => adapter.send(intent) })
         dispose = () => { stopObserver(); try { adapter.stop() } catch { /* isolated */ } }
       } catch { console.error('[analytics] adapter: initialization failed') }
     })()

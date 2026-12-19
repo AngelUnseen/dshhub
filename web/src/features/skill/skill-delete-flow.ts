@@ -6,7 +6,7 @@ export function isDeleteSlugConfirmationValid(expectedSlug: string, typedSlug: s
 }
 
 export function resolveDeletedSkillReturnTo(returnTo?: string) {
-  return normalizeSkillDetailReturnTo(returnTo) ?? '/search'
+  return normalizeSkillDetailReturnTo(returnTo) ?? '/skills'
 }
 
 export function clearDeletedSkillQueries(queryClient: QueryClient, namespace: string, slug: string, skillId?: number) {

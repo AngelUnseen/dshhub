@@ -1,4 +1,4 @@
-# skillhub 交付路线
+# dshhub 交付路线
 
 ## Phase 0：设计定稿（当前阶段）
 
@@ -92,7 +92,7 @@
 
 ### 验收
 
-团队空间自治审核与全局空间平台审核生效，skillhub CLI Device Flow 可用，ClawHub CLI 通过兼容层可完成核心 registry 操作，评分收藏可用
+团队空间自治审核与全局空间平台审核生效，dshhub CLI Device Flow 可用，ClawHub CLI 通过兼容层可完成核心 registry 操作，评分收藏可用
 
 ## Phase 4：运维增强 + 打磨 + 开源就绪
 

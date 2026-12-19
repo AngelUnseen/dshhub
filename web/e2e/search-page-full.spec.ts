@@ -11,7 +11,7 @@ import {
 import { registerSession } from './helpers/session'
 
 function searchUrl(query: string, sort = 'relevance', page = 0, starredOnly = false) {
-  return `/search?q=${encodeURIComponent(query)}&sort=${sort}&page=${page}&starredOnly=${starredOnly}`
+  return `/skills?q=${encodeURIComponent(query)}&sort=${sort}&page=${page}&starredOnly=${starredOnly}`
 }
 
 let basicSeed: PreparedSearchSeed | undefined
@@ -58,7 +58,7 @@ test.describe('Search Input (Real API)', () => {
 
     await page.goto(searchUrl(''))
     await emptyQueryResponse
-    await expect(page).toHaveURL(/\/search/)
+    await expect(page).toHaveURL(/\/skills/)
     await expect(getSearchCards(page).first()).toBeVisible({ timeout: 10_000 })
   })
 
@@ -75,7 +75,7 @@ test.describe('Search Input (Real API)', () => {
   // TC_SEARCH_INPUT_009 P0 - Chinese keyword search
   test('TC_SEARCH_INPUT_009: supports Chinese keyword search without error', async ({ page }) => {
     await page.goto(searchUrl('测试技能'))
-    await expect(page).toHaveURL(/\/search/)
+    await expect(page).toHaveURL(/\/skills/)
     await expect(page.locator('body')).not.toContainText(/error|500|crash/i)
   })
 
@@ -89,7 +89,7 @@ test.describe('Search Input (Real API)', () => {
   // TC_SEARCH_INPUT_007 P1 - special characters handled gracefully
   test('TC_SEARCH_INPUT_007: handles special characters in search without crashing', async ({ page }) => {
     await page.goto(searchUrl('@#$%'))
-    await expect(page).toHaveURL(/\/search/)
+    await expect(page).toHaveURL(/\/skills/)
     await expect(page.locator('body')).not.toContainText(/error|500|crash/i)
   })
 
@@ -324,14 +324,14 @@ test.describe('Search Security (Real API)', () => {
   test('TC_SEARCH_SEC_002: SQL injection payload in search box is handled safely', async ({ page }) => {
     await page.goto(searchUrl("' OR '1'='1"))
     await expect(page.locator('body')).not.toContainText(/sql|syntax error|database/i)
-    await expect(page).toHaveURL(/\/search/)
+    await expect(page).toHaveURL(/\/skills/)
   })
 
   // TC_SEARCH_SEC_003 P1 - URL param tampering
   test('TC_SEARCH_SEC_003: tampered URL parameters are handled gracefully', async ({ page }, testInfo) => {
     await registerSession(page, testInfo)
-    await page.goto('/search?q=agent&sort=INVALID_SORT&page=-1&starredOnly=invalid')
-    await expect(page).toHaveURL(/\/search/)
+    await page.goto('/skills?q=agent&sort=INVALID_SORT&page=-1&starredOnly=invalid')
+    await expect(page).toHaveURL(/\/skills/)
     await expect(page.locator('body')).not.toContainText(/error|500|crash/i)
   })
 })

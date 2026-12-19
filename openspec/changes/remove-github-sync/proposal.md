@@ -64,7 +64,7 @@ SkillHub 本仓库是面向内网私有化部署的 fork，内网环境不存在
 - **后端代码**：`skillhub-app` 102 个纯 github 文件删除、9 个文件局部改写；`skillhub-infra` 29 个 JDBC 实现删除；`skillhub-domain` 10 个文件局部改写（含 `Skill`、`SkillVersion`、`ReviewTask`、`SkillPublishService`）；`skillhub-search` 3 个文件；`skillhub-auth` 路由策略 1 个文件。
 - **前端**：52 个纯 github 文件删除、21 个共享文件局部改写（含 4 个 locale JSON 与生成文件 `schema.d.ts`，后者必须经 `make generate-api` 重新生成而非手改）。
 - **数据库**：37 表 + 2 视图 + 1 函数 + 1 触发器 + 5 核心列 + 6 约束 + 3 索引；`@github` namespace 1 行、`github-sync-publisher` 账号 1 行、OWNER membership 1 行。
-- **测试**：Java 49 个测试整删、10 个核心测试改写断言（含 `GithubMainUpgradeCompatibilityTest`、`JpaReviewQueueQueryRepositoryTest`、`PostgresFullTextQueryServiceTest`）；Web 14 个测试整删、19 个共享测试改写断言；新增 1 个 `GithubSyncRemovalMigrationTest`。
+- **测试**：Java 49 个测试整删、10 个核心测试改写断言（含 `GithubMainUpgradeCompatibilityTest`、`JpaReviewQueueQueryRepositoryTest`、`PostgresSkillFullTextQueryServiceTest`）；Web 14 个测试整删、19 个共享测试改写断言；新增 1 个 `GithubSyncRemovalMigrationTest`。
 - **构建与部署**：3 个文件整删（`pr-github-sync.yml`、Helm `github-sync-deployment.yaml`、K8s `github-sync-deployment.yaml`），18 个文件逐行摘除。
 - **文档**：6 篇整篇删除（运行手册、内部协议、管理接口、深度探索协议及其 OpenAPI），17 篇局部修改。
 - **OpenSpec 归档**：现有 32 个 change 目录整体移入 `openspec/changes/archive/`；其中 `add-github-skill-sync`、`add-github-repository-catalog`、`install-github-repository-skills`、`upgrade-github-repository-skills`、`separate-market-skill-sources` 5 个由本变更 REMOVED 覆盖。

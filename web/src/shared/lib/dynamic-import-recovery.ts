@@ -1,4 +1,4 @@
-const RELOAD_GUARD_KEY = 'skillhub:dynamic-import-reload'
+const RELOAD_GUARD_KEY = 'dshhub:dynamic-import-reload'
 
 function resolveErrorMessage(error: unknown): string {
   if (error instanceof Error) {

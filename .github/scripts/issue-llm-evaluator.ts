@@ -127,7 +127,7 @@ function buildPayload(
 ): IssueLlmPayload {
   const latestComments = comments
     .filter((comment) =>
-      !comment.body.includes("<!-- skillhub-issue-triage-state:")
+      !comment.body.includes("<!-- dshhub-issue-triage-state:")
     )
     .slice(-config.maxComments)
     .map((comment) => ({

@@ -3,6 +3,7 @@ import { Check, Loader2, Trash2, X } from 'lucide-react'
 import { useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
+import { namespaceRoleLabel } from '@/shared/lib/namespace-role'
 import { AddNamespaceMemberDialog } from '@/features/namespace/add-namespace-member-dialog'
 import { BatchImportMembersDialog } from '@/features/namespace/batch-import-members-dialog'
 import { InvitationControls } from '@/features/namespace/invitation-controls'
@@ -119,7 +120,7 @@ export function NamespaceMembersPage() {
       })
       toast.success(
         t('members.updateRoleSuccessTitle'),
-        t('members.updateRoleSuccessDescription', { userId, role: nextRole }),
+        t('members.updateRoleSuccessDescription', { userId, role: namespaceRoleLabel(t, nextRole) }),
       )
       roleToFocus.current = userId
       setDraftRoles((current) => {
@@ -310,11 +311,7 @@ export function NamespaceMembersPage() {
                             </div>
                           ) : (
                             <span className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium bg-secondary text-foreground border border-border/60">
-                              {member.role === 'OWNER'
-                                ? t('members.roleOwner')
-                                : member.role === 'ADMIN'
-                                  ? t('members.roleAdmin')
-                                  : t('members.roleMember')}
+                              {namespaceRoleLabel(t, member.role)}
                             </span>
                           )}
                         </td>

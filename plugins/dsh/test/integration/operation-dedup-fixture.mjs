@@ -17,7 +17,7 @@ export function apply(ctx, config) {
  return ()=>{clearTimeout(timer);abort.abort();};
 }
 async function run(ctx,root,signal) {
- assert.equal(await realpath(ctx.clientModules.clientPath('@astron-team/skillhub-dsh')),await realpath(join(root,'home/profiles/skillhub-m0/node_modules/@astron-team/skillhub-dsh/lib/client.js')));
+ assert.equal(await realpath(ctx.clientModules.clientPath('@scb/dshhub-dsh')),await realpath(join(root,'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh/lib/client.js')));
  const project=join(root,'conversation-install-'+randomUUID());
  await mkdir(project);
  const workspace=await ctx.workspaceRegistry.create(project);

@@ -18,7 +18,7 @@ export const MAX_TRANSFER_BYTES = 8 * 1024 * 1024
 export interface PackageInspection { name: string; summary?: string; files: number; bytes: number; fingerprint: string }
 export async function previewPackage(archive: Uint8Array, validate: (directory: string) => Promise<{name: string; summary?: string}>): Promise<PackageInspection> {
   if (!archive.byteLength || archive.byteLength > MAX_TRANSFER_BYTES) throw new Error('Package exceeds transfer size limit')
-  const directory = await mkdtemp(join(tmpdir(), 'skillhub-package-'))
+  const directory = await mkdtemp(join(tmpdir(), 'dshhub-package-'))
   try {
     await extractZip(archive.slice().buffer, directory, { rejectInternalMetadata: true })
     const entry = await lstat(join(directory, 'SKILL.md'))
@@ -74,7 +74,7 @@ export async function exportPackage(inventory: InventoryStore, selected: Upgrade
     if (before.fingerprint !== after.fingerprint) throw new Error('Package changed during export')
     const archive = zipSync(files)
     if (archive.byteLength > MAX_TRANSFER_BYTES) throw new Error('Package exceeds transfer size limit')
-    const verifyDirectory = await mkdtemp(join(tmpdir(), 'skillhub-export-check-'))
+    const verifyDirectory = await mkdtemp(join(tmpdir(), 'dshhub-export-check-'))
     try { await extractZip(archive.slice().buffer, verifyDirectory, {rejectInternalMetadata: true}) }
     finally { await rm(verifyDirectory, {recursive: true, force: true}) }
     if (archive.byteLength > MAX_TRANSFER_BYTES) throw new Error('Package exceeds transfer size limit')

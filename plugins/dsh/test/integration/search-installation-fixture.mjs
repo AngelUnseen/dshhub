@@ -68,7 +68,7 @@ async function run(ctx, root, config, signal) {
     if (error.code !== 'ENOENT') throw error;
   }
   const profile = config.profile ?? 'search-installation';
-  const packagePath = join(root, 'home/profiles', profile, 'node_modules/@astron-team/skillhub-dsh/lib/index.js');
+  const packagePath = join(root, 'home/profiles', profile, 'node_modules/@scb/dshhub-dsh/lib/index.js');
   const packageOffset = relative(await realpath(root), await realpath(packagePath));
   assert(packageOffset && !packageOffset.startsWith('..') && !isAbsolute(packageOffset), 'Use the isolated candidate package');
   const runtimeDeadline = Date.now() + 20000;

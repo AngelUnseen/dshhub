@@ -16,7 +16,7 @@ await page.addInitScript(() => {
   Object.defineProperty(window, '__ModuleLoader__', { configurable: true, get: () => loader, set: value => {
     loader = value;
     const wrap = load => function(entry) {
-      if (['@astron-team/skillhub-dsh', '@cocofhu/skillhub'].includes(entry.id)) {
+      if (['@scb/dshhub-dsh', '@cocofhu/skillhub'].includes(entry.id)) {
         const factory = entry.factory;
         entry = { ...entry, factory: require => {
           const module = factory(require);
@@ -40,13 +40,13 @@ try {
   const preview = page.getByRole('button', { name: /^(Continue|继续)$/ });
   await page.addLocatorHandler(preview, async locator => { await locator.click(); });
   stage = 'both-clients';
-  await page.waitForFunction(() => window.__coexistContexts['@astron-team/skillhub-dsh']
+  await page.waitForFunction(() => window.__coexistContexts['@scb/dshhub-dsh']
     && window.__coexistContexts['@cocofhu/skillhub']);
   stage = 'catalog';
   await page.getByText('技能中心', { exact: true }).click();
   await page.getByRole('region', { name: 'SkillHub 技能广场' }).getByRole('button', { name: /document-helper/ }).waitFor();
   const registrations = await page.evaluate(() => {
-    const slots = window.__coexistContexts['@astron-team/skillhub-dsh'].slots;
+    const slots = window.__coexistContexts['@scb/dshhub-dsh'].slots;
     const names = ['main', 'sidebar.panellist', 'sidebar.footer.action', 'tool.call.toolview', 'plugins.bundle.config', 'settings.plugin.item'];
     return Object.fromEntries(names.map(name => [name, slots.entriesOfSlot(name).map(row => ({ key: row.options.key, id: row.options.id }))]));
   });
@@ -73,7 +73,7 @@ try {
   };
   for (let cycle = 0; cycle < 2; cycle++) {
     await page.getByText('Plugins', { exact: true }).or(page.getByText('插件', { exact: true })).first().click();
-    await page.getByText('@astron-team/skillhub-dsh', { exact: true }).first().click();
+    await page.getByText('@scb/dshhub-dsh', { exact: true }).first().click();
     const toggle = page.getByRole('switch').first();
     stage = `cycle-${cycle}:disable`;
     restoreToggle = toggle;

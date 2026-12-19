@@ -1,10 +1,10 @@
-# SkillHub Weekly Mirror
+# DSHHub Weekly Mirror
 
 This directory is the reviewed mirror of the public
 [`XiaoSeS/skillhub-weekly`](https://github.com/XiaoSeS/skillhub-weekly) site.
 The standalone repository remains the authoritative content source.
 
-The SkillHub documentation workflow builds this directory and places the result
+The DSHHub documentation workflow builds this directory and places the result
 under the existing VitePress Pages artifact:
 
 - Latest report: `https://iflytek.github.io/skillhub/weekly/`

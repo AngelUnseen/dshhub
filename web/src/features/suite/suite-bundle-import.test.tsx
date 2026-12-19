@@ -317,7 +317,7 @@ describe('SuiteBundleImport', () => {
       replace: true,
     }))
     expect(window.sessionStorage.getItem(
-      'skillhub:suite-bundle-operation:CREATE:new'
+      'dshhub:suite-bundle-operation:CREATE:new'
     )).toBeNull()
   })
 
@@ -352,7 +352,7 @@ describe('SuiteBundleImport', () => {
   })
 
   it('opens the dedicated publishing task when a stored operation is restored', async () => {
-    const key = 'skillhub:suite-bundle-operation:CREATE:new'
+    const key = 'dshhub:suite-bundle-operation:CREATE:new'
     window.sessionStorage.setItem(key, 'operation-restored')
     mocks.operation.data = {
       operationId: 'operation-restored',
@@ -372,7 +372,7 @@ describe('SuiteBundleImport', () => {
   })
 
   it('opens the dedicated task when restoring its status fails instead of staying stuck', async () => {
-    const key = 'skillhub:suite-bundle-operation:CREATE:new'
+    const key = 'dshhub:suite-bundle-operation:CREATE:new'
     window.sessionStorage.setItem(key, 'operation-offline')
     mocks.operation.error = new Error('offline')
 
@@ -387,11 +387,11 @@ describe('SuiteBundleImport', () => {
 
   it('reads the new Suite recovery key when an UPDATE route changes without a full page reload', async () => {
     window.sessionStorage.setItem(
-      'skillhub:suite-bundle-operation:UPDATE:@global/suite-a',
+      'dshhub:suite-bundle-operation:UPDATE:@global/suite-a',
       'operation-a',
     )
     window.sessionStorage.setItem(
-      'skillhub:suite-bundle-operation:UPDATE:@global/suite-b',
+      'dshhub:suite-bundle-operation:UPDATE:@global/suite-b',
       'operation-b',
     )
     const Harness = ({ coordinate }: { coordinate: string }) => (
@@ -410,12 +410,12 @@ describe('SuiteBundleImport', () => {
       mocks.requestedOperationIds[mocks.requestedOperationIds.length - 1]
     ).toBe('operation-b'))
     expect(window.sessionStorage.getItem(
-      'skillhub:suite-bundle-operation:UPDATE:@global/suite-b'
+      'dshhub:suite-bundle-operation:UPDATE:@global/suite-b'
     )).toBe('operation-b')
   })
 
   it('clears a restored UPDATE operation that belongs to another Suite without exposing actions', async () => {
-    const key = 'skillhub:suite-bundle-operation:UPDATE:@global/suite-b'
+    const key = 'dshhub:suite-bundle-operation:UPDATE:@global/suite-b'
     window.sessionStorage.setItem(key, 'operation-a')
     mocks.operation.data = {
       operationId: 'operation-a',

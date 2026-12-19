@@ -31,18 +31,18 @@ describe('AuthService device flow', () => {
     )
     const onVerification = mock(async () => {})
 
-    const result = await service.loginWithDeviceFlow('https://skillhub.example.com', onVerification)
+    const result = await service.loginWithDeviceFlow('https://dshhub.example.com', onVerification)
 
     expect(result).toEqual({ handle: 'oauth-user' })
     expect(onVerification).toHaveBeenCalledWith({
       userCode: 'ABCD-2345',
-      verificationUri: 'https://skillhub.example.com/device',
+      verificationUri: 'https://dshhub.example.com/device',
       expiresIn: 60
     })
     expect(sleep).toHaveBeenCalledTimes(2)
     expect(sleep).toHaveBeenCalledWith(2_000)
-    expect(setRegistry).toHaveBeenCalledWith('https://skillhub.example.com')
-    expect(setToken).toHaveBeenCalledWith('https://skillhub.example.com', 'oauth-secret')
+    expect(setRegistry).toHaveBeenCalledWith('https://dshhub.example.com')
+    expect(setToken).toHaveBeenCalledWith('https://dshhub.example.com', 'oauth-secret')
   })
 
   test('stops at expiry without persisting credentials', async () => {
@@ -68,7 +68,7 @@ describe('AuthService device flow', () => {
       }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'device authorization expired', exitCode: 2 })
     expect(setRegistry).not.toHaveBeenCalled()
     expect(setToken).not.toHaveBeenCalled()
@@ -95,7 +95,7 @@ describe('AuthService device flow', () => {
       }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'device authorization failed: access_denied', exitCode: 2 })
     expect(setToken).not.toHaveBeenCalled()
   })
@@ -117,7 +117,7 @@ describe('AuthService device flow', () => {
       }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'registry returned invalid device authorization data', exitCode: 2 })
   })
 
@@ -138,7 +138,7 @@ describe('AuthService device flow', () => {
       }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'registry returned invalid device verification URL', exitCode: 2 })
   })
 
@@ -156,7 +156,7 @@ describe('AuthService device flow', () => {
       { clientFactory: (() => ({ requestDeviceCode: async () => device })) as never }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'registry returned invalid device authorization data', exitCode: EXIT.auth })
   })
 
@@ -172,7 +172,7 @@ describe('AuthService device flow', () => {
       }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'registry unreachable', exitCode: EXIT.network })
     expect(setToken).not.toHaveBeenCalled()
   })
@@ -194,7 +194,7 @@ describe('AuthService device flow', () => {
       }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'registry unreachable', exitCode: EXIT.network })
     expect(setToken).not.toHaveBeenCalled()
   })
@@ -216,7 +216,7 @@ describe('AuthService device flow', () => {
       }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'registry returned unsupported device token type', exitCode: EXIT.auth })
     expect(setToken).not.toHaveBeenCalled()
   })
@@ -241,7 +241,7 @@ describe('AuthService device flow', () => {
       }
     )
 
-    await expect(service.loginWithDeviceFlow('https://skillhub.example.com', async () => {}))
+    await expect(service.loginWithDeviceFlow('https://dshhub.example.com', async () => {}))
       .rejects.toMatchObject({ message: 'authentication failed', exitCode: EXIT.auth })
     expect(setRegistry).not.toHaveBeenCalled()
     expect(setToken).not.toHaveBeenCalled()

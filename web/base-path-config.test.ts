@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validateBasePath } from './base-path-config'
 
 describe('validateBasePath', () => {
-  it.each(['/skillhub/', '/foo.bar/', '/a_b~c/'])('accepts %s', (value) => {
+  it.each(['/dshhub/', '/foo.bar/', '/a_b~c/'])('accepts %s', (value) => {
     expect(validateBasePath(value)).toBe(value)
   })
 
@@ -16,8 +16,8 @@ describe('validateBasePath', () => {
     '/foo/../bar/',
     '/foo/./bar/',
     '/foo bar/',
-    'skillhub/',
-    '/skillhub',
+    'dshhub/',
+    '/dshhub',
   ])('rejects unsafe or malformed value %s', (value) => {
     expect(() => validateBasePath(value)).toThrow(/VITE_BASE_PATH/)
   })
@@ -32,9 +32,9 @@ describe('validateBasePath', () => {
     '/.well-known/',
     '/runtime-config.js/',
     '/api/nested/',
-    '/_skillhub-analytics/',
-    '/_skillhub-analytics/nested/',
+    '/_dshhub-analytics/',
+    '/_dshhub-analytics/nested/',
   ])('rejects reserved first segment %s', (value) => {
-    expect(() => validateBasePath(value)).toThrow(/reserved by the SkillHub server/)
+    expect(() => validateBasePath(value)).toThrow(/reserved by the DSHHub server/)
   })
 })

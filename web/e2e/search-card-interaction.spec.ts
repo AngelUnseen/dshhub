@@ -11,7 +11,7 @@ import {
 import { registerSession } from './helpers/session'
 
 const SEARCH_URL = (q: string, sort = 'relevance', page = 0) =>
-  `/search?q=${encodeURIComponent(q)}&sort=${sort}&page=${page}&starredOnly=false`
+  `/skills?q=${encodeURIComponent(q)}&sort=${sort}&page=${page}&starredOnly=false`
 
 function latestSeed(seed: PreparedSearchSeed) {
   return {
@@ -385,7 +385,7 @@ test.describe('Search Card Error Handling (Real API)', () => {
 
     await page.goto('/dashboard')
     await page.goBack()
-    await expect(page).toHaveURL(/\/search/)
+    await expect(page).toHaveURL(/\/skills/)
     await expect(getSearchCards(page).first()).toBeVisible({ timeout: 8_000 })
   })
 })

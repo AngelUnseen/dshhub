@@ -19,7 +19,7 @@ async function until(check: () => Promise<boolean>): Promise<void> {
 }
 
 test('a delayed stale-lock observer cannot delete a replacement inventory owner', async () => {
-  const home = await mkdtemp(join(tmpdir(), 'skillhub-inventory-stale-race-'))
+  const home = await mkdtemp(join(tmpdir(), 'dshhub-inventory-stale-race-'))
   const lockPath = join(home, '.skillhub/inventory.json.lock')
   await mkdir(lockPath, { recursive: true })
   const stale = new Date(Date.now() - 60000)
@@ -67,7 +67,7 @@ test('a delayed stale-lock observer cannot delete a replacement inventory owner'
 
 for (const kind of ['choosing', 'ticket'] as const) {
   test(`bounded acquisition preserves a live ${kind} owner and removes only its own contender`, async () => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-gate-timeout-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-gate-timeout-'))
     const owner = kind === 'choosing' ? `choosing.${process.pid}-suspended` : `ticket.1.${process.pid}-suspended`
     await writeFile(join(root, owner), '')
     try {
@@ -78,7 +78,7 @@ for (const kind of ['choosing', 'ticket'] as const) {
 }
 
 test('inventory acquisition stops waiting for a live suspended gate owner without mutating inventory', async () => {
-  const home = await mkdtemp(join(tmpdir(), 'skillhub-inventory-timeout-'))
+  const home = await mkdtemp(join(tmpdir(), 'dshhub-inventory-timeout-'))
   const store = new InventoryStore(home)
   const gate = `${store.path}.lock.acquire`
   await mkdir(gate, { recursive: true })

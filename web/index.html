@@ -8,7 +8,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss: http://localhost:* https://localhost:*; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
     />
-    <title>SkillHub</title>
+    <title>DSHHub</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Self-hosted fonts (see /fonts/fonts.css); no external CDN so first paint
          isn't blocked on fonts.googleapis.com, which is slow/unreachable on some
@@ -19,7 +19,7 @@
     <!-- translate=no: Chrome auto-translate mutates #root and races React 19 insertBefore. -->
     <div id="root" translate="no" class="notranslate"></div>
     <!-- Isolated host for Dialog/Sonner portals (avoids body sibling races with #root). -->
-    <div id="skillhub-portals" translate="no" class="notranslate"></div>
+    <div id="dshhub-portals" translate="no" class="notranslate"></div>
     <script type="module" src="/src/bootstrap.ts"></script>
   </body>
 </html>

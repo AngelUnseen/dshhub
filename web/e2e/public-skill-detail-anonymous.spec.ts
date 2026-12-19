@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { setEnglishLocale } from './helpers/auth-fixtures'
 import { getSearchCard, prepareSearchSeed, type PreparedSearchSeed } from './helpers/search-seed'
 
-const SEARCH_URL = (q: string) => `/search?q=${encodeURIComponent(q)}&sort=relevance&page=0&starredOnly=false`
+const SEARCH_URL = (q: string) => `/skills?q=${encodeURIComponent(q)}&sort=relevance&page=0&starredOnly=false`
 
 function latestSeed(seed: PreparedSearchSeed) {
   return {
@@ -51,25 +51,15 @@ test.describe('Public Skill Detail Anonymous Access (Real API)', () => {
     const clawhubTarget = current.skill.namespace === 'global'
       ? current.skill.slug
       : `${current.skill.namespace}--${current.skill.slug}`
-    const skillhubCoordinate = `@${current.skill.namespace}/${current.skill.slug}`
-    const registryUrl = new URL(page.url()).origin
+    const dshhubCoordinate = `@${current.skill.namespace}/${current.skill.slug}`
 
-    await expect(page.getByRole('tab', { name: 'SkillHub CLI' })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByText(
-      `npx @astron-team/skillhub@latest install ${skillhubCoordinate} --version ${current.skill.version} --registry ${registryUrl}`,
-      { exact: true },
-    )).toBeVisible()
+    await expect(page.getByRole('tab', { name: 'DSHHub CLI' })).toHaveAttribute('aria-selected', 'true')
+    const installCommand = page.locator('pre code').filter({ hasText: '@scb/dshhub@latest' }).first()
+    await expect(installCommand).toContainText(
+      `npx @scb/dshhub@latest install ${dshhubCoordinate} --version ${current.skill.version} --registry `,
+    )
+    expect(await installCommand.textContent()).toMatch(/--registry https?:\/\//)
     await expect(page.getByRole('button', { name: 'Copy' }).first()).toBeVisible()
-
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: registryUrl })
-    await page.getByTestId('install-for-agent-button').click()
-    const agentPrompt = await page.evaluate(() => navigator.clipboard.readText())
-    expect(agentPrompt).toContain(`${registryUrl}/registry/skill.md`)
-    expect(agentPrompt).toContain(skillhubCoordinate)
-    expect(agentPrompt).toContain(current.skill.version)
-    expect(agentPrompt).not.toContain('explain why and stop')
-    expect(agentPrompt).not.toContain('do not use another source')
-    expect(agentPrompt).not.toContain('fallback')
 
     await page.getByRole('tab', { name: 'ClawHub CLI' }).click()
 

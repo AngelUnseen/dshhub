@@ -38,13 +38,13 @@
 
 | 供应商 | 属性 |
 | --- | --- |
-| 通用 | `skillhub.avatar.moderation.provider`：`xfyun` 或 `aliyun` |
-| 讯飞 | `skillhub.avatar.moderation.xfyun.app-id`、`skillhub.avatar.moderation.xfyun.access-key-id`、`skillhub.avatar.moderation.xfyun.access-key-secret` |
-| 阿里云 | `skillhub.avatar.moderation.aliyun.access-key-id`、`skillhub.avatar.moderation.aliyun.access-key-secret` |
+| 通用 | `dshhub.avatar.moderation.provider`：`xfyun` 或 `aliyun` |
+| 讯飞 | `dshhub.avatar.moderation.xfyun.app-id`、`dshhub.avatar.moderation.xfyun.access-key-id`、`dshhub.avatar.moderation.xfyun.access-key-secret` |
+| 阿里云 | `dshhub.avatar.moderation.aliyun.access-key-id`、`dshhub.avatar.moderation.aliyun.access-key-secret` |
 
 后台只显示两个启停开关，不回显供应商或密钥。阿里云适配器使用上海地域的 `profilePhotoCheck`，通过短期上传令牌把私有候选送到官方 OSS 临时对象，再调用同步审核；不会公开候选 URL。官方返回 `RiskLevel=none/low` 通过，`medium/high` 保持私有并允许人工复核。把 `medium` 归为阻止是本产品策略。响应非 200、空结果或未知值均不放行。机器接口可能按量计费，开启前由部署方确认供应商账号与费用。
 
-阿里云须开通内容安全增强版，测试凭证至少需要 `yundun-greenweb:DescribeUploadToken` 和 `yundun-greenweb:ImageModeration` 权限。当前使用供应商临时上传令牌，无需部署方自建审核用 OSS Bucket 或向该凭证授予自有 OSS 全权限。[官方本地图片接入示例](https://help.aliyun.com/zh/document_detail/467828.html)即使用该流程。阿里云说明上传到其临时存储的本地图片保留 30 分钟；这与 SkillHub 私有候选图片保留 30 天是两个独立生命周期，见[官方接口说明](https://help.aliyun.com/document_detail/467829.html)。
+阿里云须开通内容安全增强版，测试凭证至少需要 `yundun-greenweb:DescribeUploadToken` 和 `yundun-greenweb:ImageModeration` 权限。当前使用供应商临时上传令牌，无需部署方自建审核用 OSS Bucket 或向该凭证授予自有 OSS 全权限。[官方本地图片接入示例](https://help.aliyun.com/zh/document_detail/467828.html)即使用该流程。阿里云说明上传到其临时存储的本地图片保留 30 分钟；这与 DSHHub 私有候选图片保留 30 天是两个独立生命周期，见[官方接口说明](https://help.aliyun.com/document_detail/467829.html)。
 
 切换部署供应商需要更新服务配置并重启应用。已有候选保留提交时的供应商与机器／人工开关快照，不自动迁移；尚需调用旧供应商的申请在切换后会得到 `ERROR`，不会偷偷改用新供应商。所有者应重新提交以使用新供应商；已经完成的机器结果不会因切换配置被重新检测。
 

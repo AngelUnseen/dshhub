@@ -7,10 +7,10 @@ import { zipSync } from 'fflate'
 import { OperationStore, operationRequestDigest } from '../../../src/integrations/operation-store'
 import { createInstallTransactionObserver } from '../../../src/integrations/transaction-journal'
 import { installSkill } from '../../../src/services/install-service'
-import { SkillHubClient } from '../../../src/clients/skillhub-client'
+import { DSHHubClient } from '../../../src/clients/dshhub-client'
 import { inventoryWithoutState, InventoryStore } from '../../../src/stores/inventory-store'
 
-class LocalClient extends SkillHubClient {
+class LocalClient extends DSHHubClient {
   async download(): Promise<Response> {
     const zip = zipSync({ 'SKILL.md': new TextEncoder().encode('# Journal fixture') })
     return new Response(new Uint8Array(zip).buffer)
@@ -20,12 +20,12 @@ const fingerprint = 'sha256:' + createHash('sha256').update('SKILL.md:' + create
 const identity = { registry: 'https://registry.example', namespace: 'team', slug: 'writer' }
 
 async function setup(targetRoots = ['skills']) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-transaction-journal-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-transaction-journal-')))
   const store = await OperationStore.open(join(root, 'operations'))
   const ownerId = 'session'
   const operation = (await store.accept({ ownerId, hostInstanceId: store.hostInstanceId, mode: 'new', requestKey: randomUUID(), requestDigest: operationRequestDigest({ scope: 'project' }) }, async () => ({
     kind: 'install', namespace: 'team', slug: 'writer', version: '1.0.0', targetLabel: '项目', targetPaths: targetRoots.map(dir => join(root, dir, 'writer')),
-    context: { sourceIdentity: identity.registry, sourceLabel: 'SkillHub', sourceRevision: randomUUID(), hostLabel: 'Host', initiatedFrom: 'conversation' }
+    context: { sourceIdentity: identity.registry, sourceLabel: 'DSHHub', sourceRevision: randomUUID(), hostLabel: 'Host', initiatedFrom: 'conversation' }
   })))!
   await store.update(operation.operationId, ownerId, 0, { ...operation.operation.status, phase: 'staging' })
   return { root, store, operation, ownerId }
@@ -212,7 +212,7 @@ test.each(['before-download', 'after-download'] as const)('unresolved journal in
     const pending = (await store.accept({ ownerId: 'other-session', hostInstanceId: store.hostInstanceId,
       requestKey: randomUUID(), requestDigest: operationRequestDigest({ scope: 'project' }), mode: 'new' }, async () => ({
       kind: 'install', namespace: 'team', slug: 'writer', version: '1.0.0', targetLabel: '项目', targetPaths: [target],
-      context: { sourceIdentity: identity.registry, sourceLabel: 'SkillHub', sourceRevision: randomUUID(), hostLabel: 'Host', initiatedFrom: 'conversation' }
+      context: { sourceIdentity: identity.registry, sourceLabel: 'DSHHub', sourceRevision: randomUUID(), hostLabel: 'Host', initiatedFrom: 'conversation' }
     })))!
     await store.update(pending.operationId, pending.ownerId, 0, { ...pending.operation.status, phase: 'staging' })
     const recordIntent = () => store.recordTransaction(pending.operationId, pending.ownerId, 1, { type: 'beforeMove', move: {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and reproducibly package SkillHub's reviewed built-in Skills."""
+"""Validate and reproducibly package DSHHub's reviewed built-in Skills."""
 
 from __future__ import annotations
 

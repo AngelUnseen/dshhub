@@ -83,8 +83,8 @@ jobs:
           provenance: false
           sbom: false
           tags: |
-            ghcr.io/${{ github.repository_owner }}/skillhub-server:${{ steps.batch.outputs.deploy_tag }}
-            ghcr.io/${{ github.repository_owner }}/skillhub-server:${{ steps.batch.outputs.immutable_tag }}
+            ghcr.io/${{ github.repository_owner }}/dshhub-server:${{ steps.batch.outputs.deploy_tag }}
+            ghcr.io/${{ github.repository_owner }}/dshhub-server:${{ steps.batch.outputs.immutable_tag }}
           cache-from: type=gha,scope=manual-test-server
           cache-to: type=gha,mode=max,scope=manual-test-server
 
@@ -98,8 +98,8 @@ jobs:
           provenance: false
           sbom: false
           tags: |
-            ghcr.io/${{ github.repository_owner }}/skillhub-web:${{ steps.batch.outputs.deploy_tag }}
-            ghcr.io/${{ github.repository_owner }}/skillhub-web:${{ steps.batch.outputs.immutable_tag }}
+            ghcr.io/${{ github.repository_owner }}/dshhub-web:${{ steps.batch.outputs.deploy_tag }}
+            ghcr.io/${{ github.repository_owner }}/dshhub-web:${{ steps.batch.outputs.immutable_tag }}
           cache-from: type=gha,scope=manual-test-web
           cache-to: type=gha,mode=max,scope=manual-test-web
 
@@ -113,8 +113,8 @@ jobs:
           provenance: false
           sbom: false
           tags: |
-            ghcr.io/${{ github.repository_owner }}/skillhub-scanner:${{ steps.batch.outputs.deploy_tag }}
-            ghcr.io/${{ github.repository_owner }}/skillhub-scanner:${{ steps.batch.outputs.immutable_tag }}
+            ghcr.io/${{ github.repository_owner }}/dshhub-scanner:${{ steps.batch.outputs.deploy_tag }}
+            ghcr.io/${{ github.repository_owner }}/dshhub-scanner:${{ steps.batch.outputs.immutable_tag }}
           cache-from: type=gha,scope=manual-test-scanner
           cache-to: type=gha,mode=max,scope=manual-test-scanner
 
@@ -135,7 +135,7 @@ jobs:
           TEST_RUNTIME_SSH_PORT: ${{ secrets.TEST_RUNTIME_SSH_PORT }}
         run: |
           ssh_port="${TEST_RUNTIME_SSH_PORT:-22}"
-          ssh_user="${TEST_RUNTIME_SSH_USER:-skillhub-deploy}"
+          ssh_user="${TEST_RUNTIME_SSH_USER:-dshhub-deploy}"
           scripts/deploy-test-runtime.sh \
             --host "${TEST_RUNTIME_SSH_HOST}" \
             --user "${ssh_user}" \

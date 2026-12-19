@@ -19,7 +19,7 @@ export function sanitizeUmamiPayload(type, payload, website) {
 }
 
 export function createUmamiAdapter({ window: win = window, document: doc = document,
-  website, prefix = '/_skillhub-umami', timeoutMs = 3000 } = {}) {
+  website, prefix = '/_dshhub-umami', timeoutMs = 3000 } = {}) {
   if (!websiteShape.test(website)) return { send: async () => {}, stop() {} }
   let stopped = false, loadState = 'loading', pending = 0, finishLoad
   const script = doc.createElement('script')
@@ -32,7 +32,7 @@ export function createUmamiAdapter({ window: win = window, document: doc = docum
     script.onload = script.onerror = null
     finishLoad(ok)
   }
-  win.skillhubUmamiBeforeSend = (type, payload) => {
+  win.dshhubUmamiBeforeSend = (type, payload) => {
     if (stopped) return null
     const sanitized = sanitizeUmamiPayload(type, payload, website)
     if (!sanitized) return null
@@ -53,7 +53,7 @@ export function createUmamiAdapter({ window: win = window, document: doc = docum
   script.setAttribute('data-website-id', website)
   script.setAttribute('data-auto-track', 'false')
   script.setAttribute('data-host-url', prefix)
-  script.setAttribute('data-before-send', 'skillhubUmamiBeforeSend')
+  script.setAttribute('data-before-send', 'dshhubUmamiBeforeSend')
   script.onload = () => loaded(true)
   script.onerror = () => loaded(false)
   loadTimer = setTimeout(() => loaded(false), timeoutMs)

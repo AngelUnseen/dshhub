@@ -18,6 +18,8 @@ export const PRESENTATION_CONTENT = {
     "highlightMultiClient": "landing.experience.highlights.multiClient",
     "highlightTraceable": "landing.experience.highlights.traceable"
   },
+  // Sits directly after the introduction; visibility is owned by the same homepage module switch.
+  "clientDownload": {},
   "curated": {},
   "capabilities": {
     "eyebrow": "landing.experience.capabilities.eyebrow",
@@ -78,7 +80,7 @@ export const PRESENTATION_CONTENT = {
     "serviceLayer": "landing.experience.enterprise.serviceLayer",
     "storageLayer": "landing.experience.enterprise.storageLayer",
     "networkBoundary": "landing.experience.enterprise.networkBoundary",
-    "registryLabel": "=SkillHub\nRegistry"
+    "registryLabel": "=DSHHub\nRegistry"
   },
   "cta": {
     "title": "landing.experience.cta.title",
@@ -117,6 +119,7 @@ export const PRESENTATION_ITEMS = {
     "primaryAction",
     "secondaryAction"
   ],
+  "clientDownload": [],
   "curated": [],
   "capabilities": [
     "secure",
@@ -156,7 +159,7 @@ export const PRESENTATION_LINKS = {
   "repository": "https://github.com/iflytek/skillhub",
   "documentation": "https://iflytek.github.io/skillhub/",
   "cliDocumentation": "https://github.com/iflytek/skillhub/tree/main/cli",
-  "cliPackage": "https://www.npmjs.com/package/@astron-team/skillhub",
+  "cliPackage": "https://www.npmjs.com/package/@scb/dshhub",
   "license": "https://github.com/iflytek/skillhub/blob/main/LICENSE",
   "contributing": "https://github.com/iflytek/skillhub/blob/main/CONTRIBUTING.md",
   "changelog": "https://github.com/iflytek/skillhub/releases",

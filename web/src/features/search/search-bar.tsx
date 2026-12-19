@@ -68,7 +68,7 @@ export function SearchBar({ defaultValue = '', value, placeholder, isSearching =
           className={cn('pr-10 border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0', isMarket ? 'h-9 pl-8 text-sm sm:pl-10 sm:text-base' : 'h-10 pl-10')}
         />
         {currentQuery ? (
-          <button data-analytics-id={analyticsId ? 'search.query.clear' : undefined}
+          <button data-analytics-id={analyticsId ? 'skill.query.clear' : undefined}
             type="button"
             onClick={handleClear}
             className="absolute right-3 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary/70 hover:text-foreground"

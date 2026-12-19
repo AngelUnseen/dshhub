@@ -15,7 +15,7 @@ interface AuthShellProps {
 export function AuthShell({ children, className }: AuthShellProps) {
   const { t } = useTranslation()
   const { settings } = useSitePresentation()
-  const siteName = settings.siteName ?? 'SkillHub'
+  const siteName = settings.siteName ?? 'DSHHub'
 
   return (
     <section className={cn('relative w-full', className)}>

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { hostDependencyBaseline } from '../src/host/compatibility.js';
 
 test('Node package resolution rejects missing, corrupt, old and inaccessible manifests', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'skillhub-dsh-compatibility-'));
+  const root = await mkdtemp(join(tmpdir(), 'dshhub-dsh-compatibility-'));
   try {
     const built = await Bun.build({ entrypoints: [fileURLToPath(new URL('../src/host/compatibility.ts', import.meta.url))], target: 'node', format: 'esm' });
     expect(built.success).toBe(true);

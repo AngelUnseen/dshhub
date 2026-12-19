@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 test('native integration entry bundles and imports under Node without starting the CLI', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'skillhub-integration-'))
+  const root = await mkdtemp(join(tmpdir(), 'dshhub-integration-'))
   const loaded: string[] = []
   try {
     const built = await Bun.build({

@@ -105,7 +105,7 @@ jobs:
         with:
           filters: |
             docs:
-              - 'docs/skillhub/**'
+              - 'docs/dshhub/**'
               - 'weekly/**'
               - '.github/workflows/pr-tests.yml'
               - '.github/workflows/deploy-docs.yml'
@@ -116,21 +116,21 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: docs/skillhub/package-lock.json
+          cache-dependency-path: docs/dshhub/package-lock.json
 
       - name: Install docs dependencies
         if: steps.changed.outputs.docs == 'true'
-        run: cd docs/skillhub && npm ci
+        run: cd docs/dshhub && npm ci
 
       - name: Build VitePress site
         if: steps.changed.outputs.docs == 'true'
-        run: cd docs/skillhub && npm run build
+        run: cd docs/dshhub && npm run build
 
       - name: Build and validate weekly reports
         if: steps.changed.outputs.docs == 'true'
         run: |
           python3 weekly/scripts/build_site.py \
             --source weekly/site \
-            --output docs/skillhub/.vitepress/dist/weekly
+            --output docs/dshhub/.vitepress/dist/weekly
           python3 weekly/scripts/validate_site.py \
-            docs/skillhub/.vitepress/dist/weekly
+            docs/dshhub/.vitepress/dist/weekly

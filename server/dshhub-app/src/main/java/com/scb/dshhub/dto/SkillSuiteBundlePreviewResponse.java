@@ -1,0 +1,61 @@
+package com.scb.dshhub.dto;
+
+import com.scb.dshhub.domain.skill.SkillVisibility;
+import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleMemberSourceType;
+import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleMode;
+import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundlePublishAction;
+import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleRelationshipChange;
+
+import java.time.Instant;
+import java.util.List;
+
+public record SkillSuiteBundlePreviewResponse(
+        String previewToken,
+        Instant expiresAt,
+        boolean confirmable,
+        Target target,
+        List<PreviewMember> members,
+        List<RemovedMember> removedMembers,
+        List<String> errors,
+        List<String> warnings,
+        String warningDigest
+) {
+    public record Target(
+            SkillSuiteBundleMode mode,
+            String coordinate,
+            Long namespaceId,
+            Long suiteId,
+            Long baseSuiteVersionId,
+            String targetVersion,
+            String displayName,
+            String summary,
+            String overview,
+            SkillVisibility visibility
+    ) {
+    }
+
+    public record PreviewMember(
+            String coordinate,
+            SkillSuiteBundleMemberSourceType sourceType,
+            String packagePath,
+            SkillSuiteBundleRelationshipChange relationship,
+            SkillSuiteBundlePublishAction publishAction,
+            Long skillId,
+            Long skillVersionId,
+            SkillVisibility finalVisibility,
+            String resolvedVersion,
+            String fingerprint,
+            List<String> errors,
+            List<String> warnings
+    ) {
+    }
+
+    public record RemovedMember(
+            String coordinate,
+            Long skillId,
+            Long skillVersionId,
+            String version,
+            boolean entry
+    ) {
+    }
+}

@@ -22,7 +22,6 @@ Status: contract reference with documented implementation exception
 说明：
 
 - `hidden` 是独立治理覆盖层，不属于 `Skill.status`
-- `SkillStatus.HIDDEN` 不再视为有效生命周期语义
 
 ### 2.2 SkillVersion 版本状态
 
@@ -92,7 +91,7 @@ Status: contract reference with documented implementation exception
 - review task 标记为 `APPROVED`
 - `Skill.latestVersionId` 指向该版本
 - review task 记录结构化决定方式 `decision_method`：人工审核为 `HUMAN` 并记录实际审核人；团队内自动发布为 `SYSTEM_AUTOMATIC`，记录依据的 `decision_scan_task_id`，`reviewed_by` 为空
-- 团队内自动发布：仅普通 `NAMESPACE_ONLY` 首发及同可见范围更新在提交时记录成员当前授权标识（`auto_publication_grant_id`）；当前一轮扫描完成且为 `SAFE`、授权标识仍等于成员当前有效授权时，由系统走本节同一迁移。资格丢失时任务不可逆地转入普通审核（`auto_publication_cancelled`），并只发一次待审通知（`manual_review_notified`）。不复用 4.1 的特权直发分支，扫描结束前不会发布。详见[使用指南](./skillhub/guide/team-auto-publication.md)
+- 团队内自动发布：仅普通 `NAMESPACE_ONLY` 首发及同可见范围更新在提交时记录成员当前授权标识（`auto_publication_grant_id`）；当前一轮扫描完成且为 `SAFE`、授权标识仍等于成员当前有效授权时，由系统走本节同一迁移。资格丢失时任务不可逆地转入普通审核（`auto_publication_cancelled`），并只发一次待审通知（`manual_review_notified`）。不复用 4.1 的特权直发分支，扫描结束前不会发布。详见[使用指南](./dshhub/guide/team-auto-publication.md)
 - skill 展示元数据从发布版本刷新，摘要采用该版本有效 `short-description`（自定义覆盖优先，其次包内值，再退回 `description`）；`overview` 仅在选中版本详情展示。提交时的自定义继承冻结在版本快照，审核期间不随其他版本发布而变化。
 
 ### 4.3 审核拒绝
@@ -189,6 +188,7 @@ Status: contract reference with documented implementation exception
 - yank：owner 或 namespace ADMIN/OWNER 可走普通治理入口；平台治理入口另校验平台权限
 - 提交审核：owner 或 namespace ADMIN/OWNER；PRIVATE 确认发布还支持传入平台角色的 SUPER_ADMIN 路径
 - 读取：可见性检查区分 PUBLIC、NAMESPACE_ONLY、PRIVATE 和 hidden；没有 latest 指针且未隐藏时，普通 namespace 管理角色不自动获得读取权限，owner 可读。接受平台角色的检查入口另支持 SUPER_ADMIN，不等于每个服务调用均传递该角色
+- 未上架的门户可见性：没有已上架版本的技能在门户详情里额外对平台审核角色（`SKILL_ADMIN` / `SUPER_ADMIN`）放开，由 `SkillVisibilityChecker#canReadDetail` 承担；市场列表同一口径（作者 + 审核）。已上架的 PRIVATE / hidden 仍不进门户，超管走治理台，详情里的审核放宽不扩展到下载、版本、文件等分发路径
 - 写操作授权与读取授权分别校验，不能从管理身份推导所有未发布技能均可读取
 
 ## 7. 当前最终约束
@@ -213,11 +213,11 @@ Bundle 操作持久化发起方式与能力快照，恢复／重试不从 worker
 ## 8. 依据与验证锚点
 
 - 正式语义：[核心语义规则 §6](./oss-02-core-semantic-rules.md#61-状态转换表)、[Bundle 发布规格](../openspec/changes/archive/add-suite-bundle-publishing/specs/suite-bundle-publishing/spec.md)；Bundle 不自动撤回，SuiteVersion 使用独立模型。
-- 提升展示信息：[版本展示名规格](../openspec/changes/archive/refine-display-name-publishing/specs/skill-display-name/spec.md)要求标题与摘要匹配所选版本快照，取代旧提升方案中读取来源 Skill 当前展示信息的描述；[PromotionService](../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionService.java)保留空元数据的兼容回退。
-- 上传及 PRIVATE 指针：[SkillPublishService](../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java)、[发布测试](../server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceTest.java)。
-- 扫描：[SecurityScanService](../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/security/SecurityScanService.java)、[扫描测试](../server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/security/SecurityScanServiceTest.java)。
-- 提审 / PRIVATE 确认：[SkillReviewSubmitService](../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillReviewSubmitService.java)、[提审与确认测试](../server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillReviewSubmitServiceTest.java)。
-- 撤回 / 删除 / yank：[SkillGovernanceService](../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceService.java)、[治理测试](../server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceServiceTest.java)。
-- 读模型与分发：[SkillLifecycleProjectionService](../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillLifecycleProjectionService.java)、[VisibilityChecker](../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/VisibilityChecker.java)、[下载测试](../server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillDownloadServiceTest.java)、[可见性测试](../server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/VisibilityCheckerTest.java)。
+- 提升展示信息：[版本展示名规格](../openspec/changes/archive/refine-display-name-publishing/specs/skill-display-name/spec.md)要求标题与摘要匹配所选版本快照，取代旧提升方案中读取来源 Skill 当前展示信息的描述；[PromotionService](../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/review/PromotionService.java)保留空元数据的兼容回退。
+- 上传及 PRIVATE 指针：[SkillPublishService](../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/service/SkillPublishService.java)、[发布测试](../server/dshhub-domain/src/test/java/com/scb/dshhub/domain/skill/service/SkillPublishServiceTest.java)。
+- 扫描：[SecurityScanService](../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/security/SecurityScanService.java)、[扫描测试](../server/dshhub-domain/src/test/java/com/scb/dshhub/domain/security/SecurityScanServiceTest.java)。
+- 提审 / PRIVATE 确认：[SkillReviewSubmitService](../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/service/SkillReviewSubmitService.java)、[提审与确认测试](../server/dshhub-domain/src/test/java/com/scb/dshhub/domain/skill/service/SkillReviewSubmitServiceTest.java)。
+- 撤回 / 删除 / yank：[SkillGovernanceService](../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/service/SkillGovernanceService.java)、[治理测试](../server/dshhub-domain/src/test/java/com/scb/dshhub/domain/skill/service/SkillGovernanceServiceTest.java)。
+- 读模型与分发：[SkillLifecycleProjectionService](../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/service/SkillLifecycleProjectionService.java)、[VisibilityChecker](../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/VisibilityChecker.java)、[下载测试](../server/dshhub-domain/src/test/java/com/scb/dshhub/domain/skill/service/SkillDownloadServiceTest.java)、[可见性测试](../server/dshhub-domain/src/test/java/com/scb/dshhub/domain/skill/VisibilityCheckerTest.java)。
 
 以上锚点用于核对具体行为，不代表覆盖了所有状态组合，也不等于真实部署或对象存储验收。

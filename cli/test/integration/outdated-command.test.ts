@@ -193,7 +193,7 @@ describe('outdated command', () => {
   test('appears in help', async () => {
     const help = await runCli(['help', 'outdated'])
     expect(help.exitCode).toBe(0)
-    expect(help.stdout).toContain('skillhub outdated')
+    expect(help.stdout).toContain('dshhub outdated')
   })
 
   test.each([['auth', 2], ['forbidden', 2], ['server_error', 1], ['rate_limited', 1]] as const)(
@@ -249,7 +249,7 @@ describe('outdated command', () => {
     const before = await snapshotTree(env.home, env.cwd)
     const downloads = [registry.received.downloads, other.received.downloads]
 
-    const selected = { ...cliEnv, SKILLHUB_REGISTRY: registry.url }
+    const selected = { ...cliEnv, DSHHUB_REGISTRY: registry.url }
     const current = await runCli(['outdated', '--json'], selected, { cwd: env.cwd })
     expect(current.exitCode).toBe(0)
     expect(JSON.parse(current.stdout)).toMatchObject({ registry: registry.url,

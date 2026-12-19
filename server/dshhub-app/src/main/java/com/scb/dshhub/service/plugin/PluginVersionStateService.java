@@ -1,0 +1,378 @@
+package com.scb.dshhub.service.plugin;
+
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+
+import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.PluginStatus;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
+import com.scb.dshhub.domain.plugin.index.PluginIndexState;
+import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRouting;
+import com.scb.dshhub.domain.review.ReviewKind;
+import com.scb.dshhub.domain.review.ReviewTask;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * worker 的持久化边界：每个方法都是一个短事务，网络调用留在事务之外。
+ *
+ * <p>运行时状态机、扫描轮次与代发任务都以 {@code plugin_version} 为键：这里不存在第二个
+ * 状态载体，也没有「提交单」可回查。状态迁移与「索引标脏」放在同一个事务里，
+ * 是为了让"版本说已上架"和"索引该重建"两件事不会只落一半；跨步骤的长操作
+ * （读暂存包、扫描、代发）刻意留在事务外，否则一次 120s 的扫描会一直占着数据库连接。
+ */
+@Service
+public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.scan.PluginScanLifecyclePort {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityRequests;
+
+    private static final Logger log = LoggerFactory.getLogger(PluginVersionStateService.class);
+
+    private final PluginRepository plugins;
+    private final PluginVersionRepository versions;
+    private final PluginPublicationTaskRepository publicationTasks;
+    private final PluginIndexStateRepository indexStates;
+    private final PluginAvatarAppService avatarAvatars;
+    private final PluginSubmitRetryPolicy retryPolicy;
+    private final Clock clock;
+    private final ReviewTaskRepository reviewTasks;
+    private final org.springframework.context.ApplicationEventPublisher events;
+
+    public PluginVersionStateService(PluginRepository plugins,
+                                     PluginVersionRepository versions,
+                                     PluginPublicationTaskRepository publicationTasks,
+                                     PluginIndexStateRepository indexStates,
+                                     PluginAvatarAppService avatarAvatars,
+                                     PluginSubmitRetryPolicy retryPolicy,
+                                     Clock clock,
+                                     ReviewTaskRepository reviewTasks,
+                                     org.springframework.context.ApplicationEventPublisher events) {
+        this.plugins = plugins;
+        this.versions = versions;
+        this.publicationTasks = publicationTasks;
+        this.indexStates = indexStates;
+        this.avatarAvatars = avatarAvatars;
+        this.retryPolicy = retryPolicy;
+        this.clock = clock;
+        this.reviewTasks = reviewTasks;
+        this.events = events;
+    }
+
+    /**
+     * Opens the review task for a version that still needs one. Same rule as the skill side:
+     * direct publish and private versions never get a task.
+     */
+    @Transactional
+    public void openReviewIfNeeded(Long versionId, Long namespaceId) {
+        openReviewIfNeeded(versionId, namespaceId, null, false);
+    }
+
+    /**
+     * Opens the review task and captures team-only automatic publication eligibility on it.
+     *
+     * <p>Same shape as {@code SkillPublishService}: an eligible task does not announce itself, because
+     * it only reaches the queue if automatic approval falls back. The grant is a snapshot taken at
+     * submission; revocation after this point is handled by the handoff, not by rewriting the task.
+     */
+    @Transactional
+    public void openReviewIfNeeded(Long versionId, Long namespaceId,
+                                   java.util.UUID autoPublicationGrantId, boolean maySubmit) {
+        PluginVersion version = requireVersion(versionId);
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared while opening review"));
+        if (version.isAutoPublish() || !requiresReview(plugin)) {
+            return;
+        }
+        // 幂等守卫：构建尾段可能被重跑（worker 崩溃后租约到期重投），
+        // 没有这道判定就会为同一个版本建出第二个待审任务，审核页出现两条同版本记录。
+        if (reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
+                com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION, versionId,
+                com.scb.dshhub.domain.review.ReviewTaskStatus.PENDING).isPresent()) {
+            return;
+        }
+        ReviewTask task = ReviewTask.forPluginVersion(versionId, plugin.getId(),
+                namespaceId, version.getVersion(), version.getCreatedBy(),
+                ReviewKind.forVersionSubmission(versions.existsPublishedByPluginId(plugin.getId())));
+        if (autoPublicationGrantId != null) {
+            task.captureAutoPublicationEligibility(autoPublicationGrantId, maySubmit);
+        }
+        ReviewTask saved = reviewTasks.save(task);
+        if (autoPublicationGrantId == null) {
+            events.publishEvent(new PluginReviewSubmittedEvent(saved.getId(), namespaceId,
+                    plugin.getPackageName(), version.getVersion(), Instant.now(clock)));
+        }
+    }
+
+    /**
+     * Direct publish at acceptance. The scan that follows is a post-publication audit, so the
+     * version must be released before it — same order as the skill side's auto-publish flow.
+     */
+    @Transactional
+    public void releaseDirectlyAtAcceptance(Long versionId) {
+        PluginVersion version = requireVersion(versionId);
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during acceptance"));
+        requireAvailablePackage(plugin, plugin.getNamespaceId());
+        if (version.getSubmissionSource().requiresPublication()) {
+            version.queueInternalPublication();
+            versions.save(version);
+            publicationTasks.save(new PluginPublicationTask(versionId, Instant.now(clock)));
+            return;
+        }
+        version.markPublished(Instant.now(clock));
+        versions.save(version);
+        plugin.pointToLatestVersion(versionId);
+        applyListedPresentation(plugin, version);
+        avatarAvatars.activate(version, plugin, null);
+        plugins.save(plugin);
+        markIndexDirty();
+    }
+
+    /**
+     * Shared-runtime completion callback. The audit row is already written by
+     * {@code SecurityScanService}; this keeps the version transition and the review follow-up in
+     * one transaction. The verdict is deliberately not consulted — it only lives in the audit.
+     */
+    @Override
+    @Transactional
+    public void completeScan(Long versionId, com.scb.dshhub.domain.security.SecurityScanResponse response) {
+        PluginVersion version = requireScanVersion(versionId);
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during scan"));
+        requireAvailablePackage(plugin, plugin.getNamespaceId());
+
+        boolean reviewRequired = requiresReview(plugin) && !version.isAutoPublish();
+        // Only the round that still owns the version may move it; a direct-publish version keeps
+        // its publication state.
+        if (version.getStatus() == PluginVersionStatus.SCANNING) {
+            version.completeScan(reviewRequired);
+        }
+        versions.save(version);
+    }
+
+    @Override
+    @Transactional
+    public void failScan(Long versionId, String failureReason) {
+        PluginVersion version = requireScanVersion(versionId);
+        if (version.getStatus() != PluginVersionStatus.SCANNING) {
+            return;
+        }
+        version.failScan();
+        versions.save(version);
+    }
+
+    @Transactional
+    public List<PluginPublicationTask> claimPublicationTasks(String owner, int limit) {
+        Instant now = Instant.now(clock);
+        List<PluginPublicationTask> claimed = publicationTasks.findClaimable(now, Math.max(limit, 1));
+        for (PluginPublicationTask task : claimed) {
+            task.claim(owner, now, Duration.ofMinutes(5));
+            publicationTasks.save(task);
+        }
+        return claimed;
+    }
+
+    @Transactional(readOnly = true)
+    public PluginVersion loadPublicationVersion(Long versionId) {
+        return requireVersion(versionId);
+    }
+
+    @Transactional(readOnly = true)
+    public Plugin loadPublicationPlugin(Long pluginId) {
+        return plugins.findById(pluginId)
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
+    }
+
+    @Transactional
+    public void completePublicationTask(Long versionId, String owner, StagedPackage staged) {
+        PluginPublicationTask task = requirePublicationTask(versionId);
+        task.complete(owner, Instant.now(clock));
+        markQueuedVersionListed(versionId, staged);
+        publicationTasks.save(task);
+    }
+
+    @Transactional
+    public void retryPublicationTask(Long versionId, String owner, String errorCode, Instant nextAttemptAt) {
+        PluginPublicationTask task = requirePublicationTask(versionId);
+        Instant now = Instant.now(clock);
+        task.retry(owner, now, nextAttemptAt, errorCode);
+        publicationTasks.save(task);
+    }
+
+    @Transactional
+    public void failPublicationTask(Long versionId, String owner, String errorCode) {
+        PluginPublicationTask task = requirePublicationTask(versionId);
+        task.fail(owner, Instant.now(clock), errorCode);
+        markQueuedVersionFailed(versionId);
+        publicationTasks.save(task);
+    }
+
+    private PluginPublicationTask requirePublicationTask(Long versionId) {
+        return publicationTasks.findByVersionId(versionId)
+                .orElseThrow(() -> new IllegalStateException("publication task disappeared"));
+    }
+
+    /**
+     * 队列态代发成功（design §4.6 的 2xx 分支）：版本 {@code PUBLISHED} + {@code published_at}
+     * + 插件上架/指向最新版本 + 图标（若尚未入库）+ {@code markDirty}，全部在同一事务。
+     */
+    @Transactional
+    public void markQueuedVersionListed(Long versionId, StagedPackage staged) {
+        PluginVersion version = requireVersion(versionId);
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
+        requireAvailablePackage(plugin, plugin.getNamespaceId());
+        if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent())
+            throw new com.scb.dshhub.domain.shared.exception.DomainConflictException("error.skill.visibility.pending");
+        version.markPublished(Instant.now(clock));
+        versions.save(version);
+
+        plugin.pointToLatestVersion(version.getId());
+        applyListedPresentation(plugin, version);
+        // 代发完成同样是「真正上架」：头像落盘与包内图标兜底统一由头像服务处理。
+        avatarAvatars.activate(version, plugin, staged);
+        plugins.save(plugin);
+        markIndexDirty();
+    }
+
+    /**
+     * 队列态停机（4xx 不可重试，或重试耗尽）：版本进入 {@code PUBLISH_FAILED}，
+     * 脱敏原因由任务行的 {@code last_error_code} 持有；审核结论不回滚。
+     */
+    @Transactional
+    public void markQueuedVersionFailed(Long versionId) {
+        PluginVersion version = requireVersion(versionId);
+        version.failPublication();
+        versions.save(version);
+    }
+
+    private PluginVersion requireVersion(Long versionId) {
+        return versions.findById(versionId)
+                .orElseThrow(() -> new IllegalStateException("plugin version not found: " + versionId));
+    }
+
+    private PluginVersion requireScanVersion(Long versionId) {
+        return versions.findByIdForUpdate(versionId)
+                .orElseThrow(() -> new IllegalStateException("plugin version not found: " + versionId));
+    }
+
+    /**
+     * 把上一已上架版本的展示覆盖值继承进本次快照。
+     *
+     * <p>与技能侧 {@code SkillPublishService} 的版本继承分支同一规则，判定本身在
+     * {@link PluginMetadata#inheritPresentationFrom}；这里只负责取来源版本与读写快照。
+     * 插件没有"提交时填写展示信息"的入口，因此不需要额外判断本次是否显式传值。
+     *
+     * <p>继承落在扫描完成、快照首次写库的这一刻：这是 {@code parsed_metadata_json} 的唯一写入点，
+     * 换到别的层会让同一份元数据被写两次。
+     */
+    /** Freezes the parsed metadata snapshot, inheriting presentation from the previous release. */
+    @Transactional
+    public PluginVersion freezeMetadataSnapshot(PluginVersion version, String parsedMetadataJson) {
+        version.setParsedMetadataJson(snapshotWithInheritedPresentation(version, parsedMetadataJson));
+        return versions.save(version);
+    }
+
+    private String snapshotWithInheritedPresentation(PluginVersion version, String parsedMetadataJson) {
+        PluginMetadata parsed = PluginMetadataJson.fromJson(parsedMetadataJson);
+        if (parsed == null) {
+            return parsedMetadataJson;
+        }
+        // 发布页填写的展示信息冻结在 source_payload 里，快照落库时才合并成 override：
+        // 受理阶段还没有 parsed_metadata_json，直接写会被扫描结果覆盖。
+        PluginMetadata metadata = applyPortalPresentation(parsed, version.getSourcePayload());
+        PluginVersion previous = versions.findPublishedByPluginIdIn(List.of(version.getPluginId())).stream()
+                .filter(candidate -> !candidate.getId().equals(version.getId()))
+                .findFirst()
+                .orElse(null);
+        PluginMetadata inherited = metadata.inheritPresentationFrom(
+                PluginMetadataJson.fromJson(previous == null ? null : previous.getParsedMetadataJson()),
+                previous == null ? null : previous.getVersion());
+        return inherited == parsed ? parsedMetadataJson : PluginMetadataJson.toJson(inherited);
+    }
+
+    /** 把 {@code source_payload.presentation} 叠加成 override；没填过就原样返回同一个实例。 */
+    private PluginMetadata applyPortalPresentation(PluginMetadata metadata, Map<String, Object> payload) {
+        Map<String, String> values = PluginSubmitPayload.presentation(payload);
+        if (values.isEmpty()) {
+            return metadata;
+        }
+        PluginMetadata result = metadata;
+        String displayName = values.get("displayName");
+        if (displayName != null) {
+            result = result.withDisplayNameOverride(displayName);
+        }
+        String shortDescription = values.get("shortDescription");
+        String overview = values.get("overview");
+        if (shortDescription != null || overview != null) {
+            result = result.withPresentation(shortDescription, overview,
+                    PluginMetadata.PRESENTATION_SOURCE_PORTAL);
+        }
+        return result;
+    }
+
+    /**
+     * 上架时把快照里的展示信息写回插件行。
+     *
+     * <p>与技能侧 {@code SkillPublishService} 的时机一致：<b>只有真正上架的那一刻</b>才覆盖
+     * {@code plugin.display_name} / {@code summary}。待审或上架失败的版本不该改动市场里已有的标题。
+     */
+    private void applyListedPresentation(Plugin plugin, PluginVersion version) {
+        PluginMetadata metadata = PluginMetadataJson.fromJson(version.getParsedMetadataJson());
+        if (metadata == null) {
+            return;
+        }
+        plugin.setDisplayName(metadata.displayName());
+        plugin.setSummary(metadata.shortDescription());
+    }
+
+    /** 与技能侧 {@code SkillPublishService} 同一条判定：可见范围决定是否送审。 */
+    public boolean requiresReview(Plugin plugin) {
+        return PluginSubmitRouting.requiresReview(plugin.getVisibility());
+    }
+
+    public PluginSubmitRetryPolicy retryPolicy() {
+        return retryPolicy;
+    }
+
+    private static void requireAvailablePackage(Plugin plugin, Long namespaceId) {
+        Map<String, Object> detail = Map.of("packageName", plugin.getPackageName());
+        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
+            throw new DomainConflictException("plugin.error.packageNameArchived", "PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED", detail);
+        }
+        if (!plugin.getNamespaceId().equals(namespaceId)) {
+            throw new DomainConflictException("plugin.error.packageNameTaken", "PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", detail);
+        }
+    }
+
+    private void markIndexDirty() {
+        try {
+            indexStates.findById((short) 1).ifPresent(state -> {
+                state.markDirty(Instant.now(clock));
+                indexStates.save(state);
+            });
+        } catch (RuntimeException e) {
+            log.warn("Failed to mark the plugin index dirty: {}", e.getClass().getSimpleName());
+        }
+    }
+
+}

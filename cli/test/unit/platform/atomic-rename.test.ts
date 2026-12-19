@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { renameAtomicFile } from '../../../src/platform/atomic-rename'
 
 test.each(['EPERM', 'EBUSY'])('Windows atomic rename retries transient %s without removing the destination', async code => {
-  const root = await mkdtemp(join(tmpdir(), 'skillhub-atomic-rename-'))
+  const root = await mkdtemp(join(tmpdir(), 'dshhub-atomic-rename-'))
   const from = join(root, 'temporary'); const to = join(root, 'inventory')
   try {
     await writeFile(from, 'next'); await writeFile(to, 'original')

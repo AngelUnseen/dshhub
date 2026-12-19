@@ -1,25 +1,25 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: skillhub-server
+  name: dshhub-server
   labels:
-    app.kubernetes.io/name: skillhub-server
+    app.kubernetes.io/name: dshhub-server
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: skillhub-server
+      app.kubernetes.io/name: dshhub-server
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: skillhub-server
+        app.kubernetes.io/name: dshhub-server
     spec:
       securityContext:
         fsGroup: 101
         fsGroupChangePolicy: OnRootMismatch
       containers:
         - name: server
-          image: ghcr.io/iflytek/skillhub-server:edge
+          image: ghcr.io/iflytek/dshhub-server:edge
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -31,106 +31,106 @@ spec:
             - name: SPRING_DATASOURCE_URL
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: spring-datasource-url
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: spring-datasource-username
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: spring-datasource-password
 
             # Redis
             - name: SPRING_DATA_REDIS_HOST
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-host
             - name: SPRING_DATA_REDIS_PORT
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-port
             - name: SPRING_DATA_REDIS_CLUSTER_NODES
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-cluster-nodes
                   optional: true
             - name: SPRING_DATA_REDIS_CLUSTER_MAX_REDIRECTS
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-cluster-max-redirects
                   optional: true
             - name: SPRING_DATA_REDIS_SENTINEL_MASTER
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-sentinel-master
                   optional: true
             - name: SPRING_DATA_REDIS_SENTINEL_NODES
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-sentinel-nodes
                   optional: true
             - name: SPRING_DATA_REDIS_SENTINEL_USERNAME
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-sentinel-username
                   optional: true
-            - name: SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST
+            - name: DSHHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-sentinel-check-list
                   optional: true
             - name: SPRING_DATA_REDIS_USERNAME
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-username
                   optional: true
             - name: SPRING_DATA_REDIS_SSL_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-ssl-enabled
                   optional: true
             - name: SPRING_DATA_REDIS_CONNECT_TIMEOUT
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-connect-timeout
                   optional: true
             - name: SPRING_DATA_REDIS_TIMEOUT
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-timeout
                   optional: true
             - name: SPRING_DATA_REDIS_CLIENT_NAME
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-client-name
                   optional: true
             - name: SPRING_DATA_REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: redis-password
                   optional: true
             - name: SPRING_DATA_REDIS_SENTINEL_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: redis-sentinel-password
                   optional: true
 
@@ -138,80 +138,80 @@ spec:
             - name: STORAGE_BASE_PATH
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: storage-base-path
-            - name: SKILLHUB_STORAGE_PROVIDER
+            - name: DSHHUB_STORAGE_PROVIDER
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
-                  key: skillhub-storage-provider
+                  name: dshhub-config
+                  key: dshhub-storage-provider
 
             # Scanner
-            - name: SKILLHUB_SECURITY_SCANNER_ENABLED
+            - name: DSHHUB_SECURITY_SCANNER_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: skill-scanner-enabled
-            - name: SKILLHUB_SECURITY_SCANNER_URL
+            - name: DSHHUB_SECURITY_SCANNER_URL
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: skill-scanner-url
-            - name: SKILLHUB_SECURITY_SCANNER_MODE
+            - name: DSHHUB_SECURITY_SCANNER_MODE
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: skill-scanner-mode
-            - name: SKILLHUB_SECURITY_SCANNER_READ_TIMEOUT
+            - name: DSHHUB_SECURITY_SCANNER_READ_TIMEOUT
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: skill-scanner-read-timeout
-            - name: SKILLHUB_SCAN_STREAM_RECLAIM_MIN_IDLE
+            - name: DSHHUB_SCAN_STREAM_RECLAIM_MIN_IDLE
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: skill-scan-reclaim-min-idle
 
             # Session
             - name: SESSION_COOKIE_SECURE
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: session-cookie-secure
 
             # Bootstrap Admin (non-sensitive from ConfigMap)
             - name: BOOTSTRAP_ADMIN_ENABLED
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: bootstrap-admin-enabled
             - name: BOOTSTRAP_ADMIN_USER_ID
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: bootstrap-admin-user-id
             - name: BOOTSTRAP_ADMIN_USERNAME
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: bootstrap-admin-username
             - name: BOOTSTRAP_ADMIN_DISPLAY_NAME
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: bootstrap-admin-display-name
             - name: BOOTSTRAP_ADMIN_EMAIL
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: bootstrap-admin-email
 
             # Bootstrap Admin Password (sensitive from Secret)
             - name: BOOTSTRAP_ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: bootstrap-admin-password
                   optional: true
 
@@ -219,13 +219,13 @@ spec:
             - name: OAUTH2_GITHUB_CLIENT_ID
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: oauth2-github-client-id
                   optional: true
             - name: OAUTH2_GITHUB_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: oauth2-github-client-secret
                   optional: true
 
@@ -233,13 +233,13 @@ spec:
             - name: OAUTH2_FEISHU_CLIENT_ID
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: oauth2-feishu-client-id
                   optional: true
             - name: OAUTH2_FEISHU_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: oauth2-feishu-client-secret
                   optional: true
             - name: OAUTH2_FEISHU_AUTHORIZATION_URI
@@ -255,13 +255,13 @@ spec:
             - name: OAUTH2_DINGTALK_CLIENT_ID
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: oauth2-dingtalk-client-id
                   optional: true
             - name: OAUTH2_DINGTALK_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: oauth2-dingtalk-client-secret
                   optional: true
             - name: OAUTH2_DINGTALK_AUTHORIZE_URI
@@ -271,8 +271,8 @@ spec:
             - name: OAUTH2_DINGTALK_DISPLAY_NAME
               value: "钉钉"
           volumeMounts:
-            - name: skillhub-storage
-              mountPath: /var/lib/skillhub/storage
+            - name: dshhub-storage
+              mountPath: /var/lib/dshhub/storage
           readinessProbe:
             httpGet:
               path: /actuator/health
@@ -286,6 +286,6 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 15
       volumes:
-        - name: skillhub-storage
+        - name: dshhub-storage
           persistentVolumeClaim:
-            claimName: skillhub-storage-pvc
+            claimName: dshhub-storage-pvc

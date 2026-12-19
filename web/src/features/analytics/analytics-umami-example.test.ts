@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createUmamiAdapter, sanitizeUmamiPayload } from './adapters/umami/umami-adapter.mjs'
-import { resolveRules } from './skillhub-intents.mjs'
+import { resolveRules } from './dshhub-intents.mjs'
 import { readFileSync } from 'node:fs'
 
 const manifest = JSON.parse(readFileSync('../docs/frontend-analytics-manifest.json', 'utf8')) as {
@@ -65,14 +65,14 @@ describe('Umami v3.4.1 dispatch-time consent boundary', () => {
   function platform(fetch = vi.fn().mockResolvedValue(undefined)) {
     let approved: unknown
     const win = {
-      skillhubUmamiBeforeSend: undefined as unknown,
+      dshhubUmamiBeforeSend: undefined as unknown,
       umami: { track: async (name: string | object | (() => object), data?: { event: string }) => {
-        const type = 'event', endpoint = '/_skillhub-umami/api/send'
+        const type = 'event', endpoint = '/_dshhub-umami/api/send'
         // Pinned track(object) shallow-copies; track(function) preserves its result's accessors.
         let payload: unknown = typeof name === 'string' ? { website, name, data, url: '/private', title: 'private' }
           : typeof name === 'function' ? name() : { ...name }
         const callback = (type: string, payload: unknown) => {
-          approved = (win.skillhubUmamiBeforeSend as (type: string, payload: unknown) => unknown)(type, payload)
+          approved = (win.dshhubUmamiBeforeSend as (type: string, payload: unknown) => unknown)(type, payload)
           return approved
         }
         // Mirror pinned v3.4.1 send(): await before-send, null check, then
@@ -155,7 +155,7 @@ describe('Umami v3.4.1 dispatch-time consent boundary', () => {
         Object.defineProperty(guarded, field, { get() { throw Error('must not re-read returned object') } })
       }
       await expect(pending).resolves.toBeUndefined()
-      expect(fetch).toHaveBeenCalledExactlyOnceWith('/_skillhub-umami/api/send', {
+      expect(fetch).toHaveBeenCalledExactlyOnceWith('/_dshhub-umami/api/send', {
         body: JSON.stringify({ type: 'event', payload: { website, name: intent.id, data: { event: 'click' } } }),
       })
       for (const getter of Object.values(getters)) expect(getter).toHaveBeenCalledTimes(1)
@@ -202,7 +202,7 @@ describe('Umami v3.4.1 dispatch-time consent boundary', () => {
     const { adapter, fetch, approved } = platform()
     try {
       await expect(adapter.send(intent)).resolves.toBeUndefined()
-      expect(fetch).toHaveBeenCalledExactlyOnceWith('/_skillhub-umami/api/send', {
+      expect(fetch).toHaveBeenCalledExactlyOnceWith('/_dshhub-umami/api/send', {
         body: `{"type":"event","payload":{"website":"${website}","name":"${intent.id}","data":{"event":"click"}}}`,
       })
       expect(Object.keys(approved() as object)).toEqual(['website', 'name', 'data'])
@@ -238,13 +238,13 @@ describe('Umami v3.4.1 adapter', () => {
     }
   })
   it('loads only the manual tracker and passes static intent fields', async () => {
-    const win = { umami: undefined as unknown, skillhubUmamiBeforeSend: undefined as unknown }
+    const win = { umami: undefined as unknown, dshhubUmamiBeforeSend: undefined as unknown }
     const adapter = createUmamiAdapter({ window: win, document, website })
     const script = document.querySelector('script')!
-    expect(script.src).toContain('/_skillhub-umami/script.js')
+    expect(script.src).toContain('/_dshhub-umami/script.js')
     expect(script.getAttribute('data-auto-track')).toBe('false')
-    expect(script.getAttribute('data-host-url')).toBe('/_skillhub-umami')
-    expect(script.getAttribute('data-before-send')).toBe('skillhubUmamiBeforeSend')
+    expect(script.getAttribute('data-host-url')).toBe('/_dshhub-umami')
+    expect(script.getAttribute('data-before-send')).toBe('dshhubUmamiBeforeSend')
     const track = vi.fn().mockResolvedValue(undefined)
     const sent = adapter.send({ ...intent, token: 'private' })
     win.umami = { track }
@@ -322,13 +322,13 @@ describe('Umami v3.4.1 adapter', () => {
     adapter.stop()
   })
   it('stop denies payloads even with a previously ready tracker', async () => {
-    const win = { umami: { track: vi.fn().mockResolvedValue(undefined) }, skillhubUmamiBeforeSend: undefined as unknown }
+    const win = { umami: { track: vi.fn().mockResolvedValue(undefined) }, dshhubUmamiBeforeSend: undefined as unknown }
     const adapter = createUmamiAdapter({ window: win, document, website })
     document.querySelector('script')!.dispatchEvent(new Event('load'))
     adapter.stop()
     await adapter.send(intent)
     expect(win.umami.track).not.toHaveBeenCalled()
-    const hook = win.skillhubUmamiBeforeSend as (type: string, payload: unknown) => unknown
+    const hook = win.dshhubUmamiBeforeSend as (type: string, payload: unknown) => unknown
     expect(hook('event', { website, name: intent.id, data: { event: 'click' } })).toBeNull()
   })
   it('resolves when tracker is absent after load, throws, rejects, or never settles', async () => {

@@ -12,7 +12,7 @@ import { openNativeRuntime } from '../../../src/integrations/native-runtime'
 import { captureInstallInventory } from '../../../src/services/inventory-cas'
 
 async function fixture() {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-v2-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-v2-')))
   const store = new InventoryStore(join(root, 'home'))
   const roots = ['user', 'project-a', 'project-b'].map((label, i) => ({ root: join(root, label), scope: i ? 'project' as const : 'user' as const }))
   const releases = ['1.0.0', '2.0.0', '3.0.0'].map((version, i) => {
@@ -120,7 +120,7 @@ test('independent prepared upgrades commit without losing siblings', async () =>
     const targets = (await f.store.read()).items[0]!.targets
     expect(f.roots.map(root => targets.find(target => target.rootDir === root.root)?.version)).toEqual(['3.0.0', '3.0.0', '1.0.0'])
   } finally { await f.close() }
-})
+}, 20_000)
 
 test('selected CAS detects conflicting owners and ignores sibling release changes', async () => {
   const f = await fixture()

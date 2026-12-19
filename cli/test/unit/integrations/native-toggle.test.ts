@@ -11,7 +11,7 @@ import { OperationStore } from '../../../src/integrations/operation-store'
 import { executeNativeToggle, inspectToggle } from '../../../src/integrations/native-toggle'
 
 async function fixture() {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-toggle-')))
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-toggle-')))
   const root = join(home, 'skills')
   const path = join(root, 'writer')
   await mkdir(join(path, '.skillhub'), { recursive: true })

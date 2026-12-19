@@ -33,8 +33,10 @@ yarn-error.log*
 *.local.json
 
 # Java / Spring Boot
+# 只忽略仓库根的 build/：早期写成 `build/` 会连 `src/**/build/` 这类源码包一起吞掉
+# （插件的 domain/plugin/build 就这么从 git 里消失了），源码包名不能再被误伤。
 .gradle/
-build/
+/build/
 out/
 target/
 *.class
@@ -96,16 +98,19 @@ CLAUDE.md
 /AGENTS.override.md
 
 # Local report-generation skill
-.agents/skills/generate-skillhub-weekly-report/
+.agents/skills/generate-dshhub-weekly-report/
 
 # User-supplied design libraries may contain internal licensed material.
 /.design_library/
 
 # Helm chart dependencies
-charts/skillhub/charts/*.tgz
+charts/dshhub/charts/*.tgz
 
 # Local config file
 .mcp.json
 
 # DSH local verification history (archive outside the repository)
 /docs/research/dsh-native-plugin-2026-10-12/
+
+# Workbuddy
+.workbuddy/

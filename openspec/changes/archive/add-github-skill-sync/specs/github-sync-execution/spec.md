@@ -49,7 +49,7 @@ SkillHub SHALL 持久保存发现与仓库同步任务、运行历史、租约�
 
 ### Requirement: 仓库 SHALL 递归发现独立 Skill 包
 
-系统 SHALL 递归枚举 `SKILL.md`，以其所在目录为技能包根目录；嵌套 `SKILL.md` 所在子树 SHALL 属于独立技能包，不并入父包。平台默认忽略候选路径中目录段为 `.git/`、`node_modules/`、`.venv/`、`venv/`、`dist/`、`build/`、`target/`、`__pycache__/`、`test/`、`tests/` 的 `SKILL.md`；`examples/` 和 `docs/` 不默认忽略。管理员可追加来源级忽略路径，且不得放宽平台安全规则。忽略候选目录 SHALL NOT 删除父 Skill 包中合法的测试文件。
+系统 SHALL 递归枚举 `SKILL.md`，以其所在目录为技能包根目录；嵌套 `SKILL.md` 所在子树 SHALL 属于独立技能包，不并入父包。平台默认忽略候选路径中目录段为 `.git/`、`node_modules/`、`.venv/`、`venv/`、`../../../../../../.workbuddy/dist`、`build/`、`target/`、`__pycache__/`、`test/`、`tests/` 的 `SKILL.md`；`examples/` 和 `docs/` 不默认忽略。管理员可追加来源级忽略路径，且不得放宽平台安全规则。忽略候选目录 SHALL NOT 删除父 Skill 包中合法的测试文件。
 
 #### Scenario: 父子 Skill 包
 - **WHEN** `skills/parent/SKILL.md` 与 `skills/parent/child/SKILL.md` 同时存在

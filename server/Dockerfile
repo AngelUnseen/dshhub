@@ -5,13 +5,13 @@ WORKDIR /app
 
 # Cache dependencies
 COPY pom.xml .
-COPY skillhub-domain/pom.xml skillhub-domain/
-COPY skillhub-auth/pom.xml skillhub-auth/
-COPY skillhub-search/pom.xml skillhub-search/
-COPY skillhub-infra/pom.xml skillhub-infra/
-COPY skillhub-storage/pom.xml skillhub-storage/
-COPY skillhub-notification/pom.xml skillhub-notification/
-COPY skillhub-app/pom.xml skillhub-app/
+COPY dshhub-domain/pom.xml dshhub-domain/
+COPY dshhub-auth/pom.xml dshhub-auth/
+COPY dshhub-search/pom.xml dshhub-search/
+COPY dshhub-infra/pom.xml dshhub-infra/
+COPY dshhub-storage/pom.xml dshhub-storage/
+COPY dshhub-notification/pom.xml dshhub-notification/
+COPY dshhub-app/pom.xml dshhub-app/
 COPY mvnw .
 COPY .mvn .mvn
 RUN --mount=type=secret,id=maven_settings,target=/root/.m2/settings.xml,required=false \
@@ -35,11 +35,11 @@ RUN apt-get update && \
     useradd --system --uid 100 --gid app --create-home app
 WORKDIR /app
 
-COPY --from=build /app/skillhub-app/target/*.jar app.jar
+COPY --from=build /app/dshhub-app/target/*.jar app.jar
 
 # Create storage directory and set permissions
-RUN mkdir -p /var/lib/skillhub/storage && \
-    chown -R app:app /app /var/lib/skillhub/storage
+RUN mkdir -p /var/lib/dshhub/storage && \
+    chown -R app:app /app /var/lib/dshhub/storage
 
 USER app
 

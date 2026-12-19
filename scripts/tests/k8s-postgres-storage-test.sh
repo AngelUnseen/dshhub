@@ -5,7 +5,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MANIFEST="$REPO_ROOT/deploy/k8s/overlays/with-infra/postgres-statefulset.yaml"
 POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16-alpine}"
-RUN_ID="skillhub-k8s-pgdata-$$"
+RUN_ID="dshhub-k8s-pgdata-$$"
 FRESH_VOLUME="${RUN_ID}-fresh"
 LEGACY_VOLUME="${RUN_ID}-legacy"
 CONTAINERS=()
@@ -45,7 +45,7 @@ wait_for_postgres() {
     # successful readiness probe cannot race with that temporary shutdown.
     if docker exec "$container" sh -ec \
       'test "$(cat /proc/1/comm)" = postgres' >/dev/null 2>&1 \
-      && docker exec "$container" psql -U skillhub -d skillhub -Atqc \
+      && docker exec "$container" psql -U dshhub -d dshhub -Atqc \
         'SELECT 1' >/dev/null 2>&1; then
       return 0
     fi
@@ -63,8 +63,8 @@ start_postgres() {
   if [[ "$mode" == "patched" ]]; then
     docker run --detach --rm \
       --name "$container" \
-      --env POSTGRES_DB=skillhub \
-      --env POSTGRES_USER=skillhub \
+      --env POSTGRES_DB=dshhub \
+      --env POSTGRES_USER=dshhub \
       --env POSTGRES_PASSWORD=storage-test \
       --volume "$volume:/var/lib/postgresql/data" \
       --entrypoint sh \
@@ -73,8 +73,8 @@ start_postgres() {
   else
     docker run --detach --rm \
       --name "$container" \
-      --env POSTGRES_DB=skillhub \
-      --env POSTGRES_USER=skillhub \
+      --env POSTGRES_DB=dshhub \
+      --env POSTGRES_USER=dshhub \
       --env POSTGRES_PASSWORD=storage-test \
       --volume "$volume:/var/lib/postgresql/data" \
       "$POSTGRES_IMAGE" >/dev/null
@@ -90,7 +90,7 @@ assert_marker() {
   local container="$1"
   local expected="$2"
   local actual
-  actual="$(docker exec "$container" psql -U skillhub -d skillhub -Atqc \
+  actual="$(docker exec "$container" psql -U dshhub -d dshhub -Atqc \
     'SELECT value FROM storage_upgrade_verification WHERE id = 1')"
   [[ "$actual" == "$expected" ]]
 }
@@ -104,7 +104,7 @@ docker run --rm \
 
 start_postgres "${RUN_ID}-fresh-1" "$FRESH_VOLUME" patched
 docker exec "${RUN_ID}-fresh-1" test -f /var/lib/postgresql/data/pgdata/PG_VERSION
-docker exec "${RUN_ID}-fresh-1" psql -U skillhub -d skillhub -v ON_ERROR_STOP=1 -qc \
+docker exec "${RUN_ID}-fresh-1" psql -U dshhub -d dshhub -v ON_ERROR_STOP=1 -qc \
   "CREATE TABLE storage_upgrade_verification (id integer PRIMARY KEY, value text NOT NULL); \
    INSERT INTO storage_upgrade_verification VALUES (1, 'fresh-volume');"
 stop_postgres "${RUN_ID}-fresh-1"
@@ -117,7 +117,7 @@ echo "PASS: fresh volume with lost+found initializes in pgdata and survives rest
 docker volume create "$LEGACY_VOLUME" >/dev/null
 start_postgres "${RUN_ID}-legacy-1" "$LEGACY_VOLUME"
 docker exec "${RUN_ID}-legacy-1" test -f /var/lib/postgresql/data/PG_VERSION
-docker exec "${RUN_ID}-legacy-1" psql -U skillhub -d skillhub -v ON_ERROR_STOP=1 -qc \
+docker exec "${RUN_ID}-legacy-1" psql -U dshhub -d dshhub -v ON_ERROR_STOP=1 -qc \
   "CREATE TABLE storage_upgrade_verification (id integer PRIMARY KEY, value text NOT NULL); \
    INSERT INTO storage_upgrade_verification VALUES (1, 'legacy-root');"
 stop_postgres "${RUN_ID}-legacy-1"

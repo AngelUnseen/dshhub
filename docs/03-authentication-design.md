@@ -1,4 +1,4 @@
-# skillhub 认证与授权设计
+# dshhub 认证与授权设计
 
 ## 0. 身份标识约束
 
@@ -183,7 +183,7 @@ registration id，避免多个 issuer 的 `sub` 值空间混用。
 为了兼容未来私有部署中的企业 SSO 被动登录，开源版预留显式会话引导协议：
 
 - 接口：`POST /api/v1/auth/session/bootstrap`
-- 用途：前端在同域场景下显式触发一次“读取外部会话并尝试换取 skillhub Session”的流程
+- 用途：前端在同域场景下显式触发一次“读取外部会话并尝试换取 dshhub Session”的流程
 - 默认状态：关闭，开源版不提供任何 `PassiveSessionAuthenticator` 实现
 - 安全边界：默认不做全局自动登录 filter，避免匿名访问时隐式建会话、放大 CSRF 和审计复杂度
 
@@ -199,7 +199,7 @@ public interface PassiveSessionAuthenticator {
 约束如下：
 
 - `authenticate()` 只负责验证外部被动会话并返回平台登录所需主体
-- 是否允许启用该入口由 `skillhub.auth.session-bootstrap.enabled` 控制，默认 `false`
+- 是否允许启用该入口由 `dshhub.auth.session-bootstrap.enabled` 控制，默认 `false`
 - 未启用时接口返回 `403`
 - 启用但 provider 不受支持时返回 `400`
 - 启用但请求中不存在有效外部会话时返回 `401`
@@ -222,7 +222,7 @@ public interface DirectAuthProvider {
 
 约束如下：
 
-- 开源版默认关闭，由 `skillhub.auth.direct.enabled` 控制
+- 开源版默认关闭，由 `dshhub.auth.direct.enabled` 控制
 - 关闭时返回 `403`
 - provider 不受支持时返回 `400`
 - provider 认证失败时沿用 provider 自身的认证异常语义
@@ -512,7 +512,7 @@ Suite／Bundle 原要求 publish 的路由保持旧授权，Suite 删除仍需 d
 返回现有空间和 `currentUserRole`，包括没有技能的空间，Token 需 read。
 
 CLI 重新登录不再获得 delete。需要远端删除时在 Web 自定义 Token 中显式勾选 delete，
-再运行 `skillhub login --token <token>`；不会自动换发更宽 Token。已有旧凭据保留原能力。
+再运行 `dshhub login --token <token>`；不会自动换发更宽 Token。已有旧凭据保留原能力。
 
 Bundle 在创建操作时持久化发起方式和能力快照；恢复与重试只沿用原授权，不继承 worker／重试者权限。
 历史空快照没有可关联操作 ID 的可靠授权证据，遇到 PRIVATE 确认保持 `BLOCKED_RETRYABLE`

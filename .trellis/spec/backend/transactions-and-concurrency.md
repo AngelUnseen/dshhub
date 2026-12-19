@@ -13,16 +13,22 @@
 
 ## 现有实现模式及适用范围
 
-[扫描重试服务](../../../server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SecurityScanRetryAppService.java)
+[扫描重试服务](../../../server/dshhub-app/src/main/java/com/scb/dshhub/service/SecurityScanRetryAppService.java)
 先做标量状态预检查，再锁定版本并重判；有活动扫描时复用响应。这个模式只证明该用例的处理，不意味着全部 API 幂等。
-[并发回归测试](../../../server/skillhub-app/src/test/java/com/iflytek/skillhub/service/SecurityScanRetryLockingTest.java)
+[并发回归测试](../../../server/dshhub-app/src/test/java/com/scb/dshhub/service/SecurityScanRetryLockingTest.java)
 用两个事务验证等待锁后看见已提交新状态，避免持久化上下文中的预加载旧实体误导决策。
 复用经验时检查 ORM 缓存、锁顺序和超时，不只看有无 `@Transactional`。
 
-[版本治理](../../../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceService.java)
+[版本治理](../../../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/service/SkillGovernanceService.java)
 将对象删除放在提交后，失败交给补偿；数据库回滚不能自动恢复外部删除。
-[补偿服务](../../../server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillStorageDeletionCompensationService.java)
+[补偿服务](../../../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/service/SkillStorageDeletionCompensationService.java)
 区分普通清理失败与发布回滚后的独立事务记录。修改时检查实际代理调用与提交时序，不把“记录补偿”视为已可靠持久化的证明。
+
+[插件硬删除](../../../server/dshhub-app/src/main/java/com/scb/dshhub/service/plugin/PluginHardDeleteService.java)
+与技能同口径：对象在提交后清理，失败落 `plugin_storage_delete_compensation` 由定时任务重试。
+[插件补偿服务](../../../server/dshhub-app/src/main/java/com/scb/dshhub/service/plugin/PluginStorageDeletionCompensationService.java)
+记录入口固定 `REQUIRES_NEW`：该调用发生在 `afterCommit`，默认传播会并入已提交事务而不被再次提交。
+补偿记录自身写入失败时只保留 error 日志与失败指标，不回抛给调用方。
 
 ## 验证要求
 

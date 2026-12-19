@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { realpath, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 
 test('upgrade recovery requires every historical target and revalidates all roots before each mutation', async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-upgrade-recovery-host-')));

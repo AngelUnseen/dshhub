@@ -247,9 +247,9 @@ Mitigation:
 ## Files Expected To Change
 
 Backend:
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillLifecycleController.java` or a dedicated portal delete controller
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillDeleteAppService.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillHardDeleteService.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillLifecycleController.java` or a dedicated portal delete controller
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillDeleteAppService.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillHardDeleteService.java`
 - new compensation entity/repository/service/task files
 - migration file for compensation table
 - route and auth tests if needed

@@ -15,7 +15,7 @@ FILES = ["compose.release.analytics.yml", "compose.analytics-umami.yml",
 
 class ExtensionProxy(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="skillhub-proxy-test-")
+        self.temp = tempfile.TemporaryDirectory(prefix="dshhub-proxy-test-")
         self.addCleanup(self.temp.cleanup)
         self.work = Path(self.temp.name)
         self.bin = self.work / "bin"
@@ -46,7 +46,7 @@ dest.write_bytes(data)
 """)
         self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
                         CALLS=str(self.log), FIXTURE_ROOT=str(ROOT))
-        for key in ["SKILLHUB_RAW_BASE", "SKILLHUB_HOME", "SKILLHUB_REF"]:
+        for key in ["DSHHUB_RAW_BASE", "DSHHUB_HOME", "DSHHUB_REF"]:
             self.env.pop(key, None)
 
     def fake(self, name, body):
@@ -66,16 +66,16 @@ dest.write_bytes(data)
         return [json.loads(line) for line in self.log.read_text().splitlines()]
 
     def test_all_optional_files_and_core_sources(self):
-        self.env["SKILLHUB_REF"] = "fixture-ref"
+        self.env["DSHHUB_REF"] = "fixture-ref"
         self.run_runtime("analytics-up", "--aliyun")
         self.run_runtime("analytics-enable", "--aliyun", "--website-id",
                          "4398de8e-40df-4483-9eea-ed213643525f")
         directory = self.home / "business-logs"
         directory.mkdir()
         (directory / ".env").write_text(
-            "SKILLHUB_BUSINESS_LOGS_PROJECT=fixture-collector\n"
-            "SKILLHUB_BUSINESS_LOGS_NETWORK=fixture-network\n"
-            "SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT=https://receiver.example.test\n")
+            "DSHHUB_BUSINESS_LOGS_PROJECT=fixture-collector\n"
+            "DSHHUB_BUSINESS_LOGS_NETWORK=fixture-network\n"
+            "DSHHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT=https://receiver.example.test\n")
         self.run_runtime("business-logs-up", "--aliyun")
         urls = [c["url"] for c in self.calls() if "url" in c]
         for name in FILES:
@@ -93,9 +93,9 @@ dest.write_bytes(data)
         for index, (args, extra, ref) in enumerate([
                 ([], {}, "main"),
                 (["--version", "v0.2.26"], {}, "main"),
-                ([], {"SKILLHUB_REF": "fixture-env-ref"}, "fixture-env-ref"),
+                ([], {"DSHHUB_REF": "fixture-env-ref"}, "fixture-env-ref"),
                 (["--ref", "fixture-cli-ref", "--version", "v0.2.26"],
-                 {"SKILLHUB_REF": "fixture-env-ref"}, "fixture-cli-ref")]):
+                 {"DSHHUB_REF": "fixture-env-ref"}, "fixture-cli-ref")]):
             with self.subTest(ref=ref, args=args):
                 self.home = self.work / f"ref-{index}"
                 self.log.write_text("")
@@ -112,7 +112,7 @@ dest.write_bytes(data)
         self.assertIn("https://raw.githubusercontent.com/iflytek/skillhub/fixture-ref/compose.analytics-umami.yml",
                       [c.get("url") for c in self.calls()])
         self.log.write_text("")
-        self.run_runtime("analytics-up", "--aliyun", extra={"SKILLHUB_RAW_BASE": "https://custom.example.test"})
+        self.run_runtime("analytics-up", "--aliyun", extra={"DSHHUB_RAW_BASE": "https://custom.example.test"})
         self.assertIn("https://custom.example.test/compose.analytics-umami.yml", [c.get("url") for c in self.calls()])
         self.assertFalse(any(c.get("url", "").startswith("https://gh-proxy.org/") for c in self.calls()))
 

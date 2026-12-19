@@ -2,7 +2,7 @@ import { dirname, join } from 'node:path'
 import { durableJson, privateDirectory } from './native-changes'
 import { assertChanges, verifyBackup } from './native-changes'
 import { isDeepStrictEqual } from 'node:util'
-import { SkillHubClient } from '../clients/skillhub-client'
+import { DSHHubClient } from '../clients/dshhub-client'
 import { installSkill } from '../services/install-service'
 import { readInstalledSkillMetadata, sameInstalledSkillSource } from '../services/installed-skill-metadata'
 import type { InventoryStore } from '../stores/inventory-store'
@@ -50,7 +50,7 @@ export async function executeNativeUpgrade(operations: OperationStore, inventory
       await durableJson(join(directory, `${record.operationId}.json`), { ownerId: record.ownerId,
         authorization: request.localChangesAuthorization })
     }
-    const client = new SkillHubClient(request.registry)
+    const client = new DSHHubClient(request.registry)
     const resolved = await client.resolve(request.namespace, request.slug, request.version)
     if (resolved.namespace !== request.namespace || resolved.slug !== request.slug || resolved.version !== request.version
       || resolved.versionId !== request.versionId || resolved.fingerprint !== request.fingerprint) throw new Error('Upgrade release changed')

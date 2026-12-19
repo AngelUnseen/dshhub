@@ -1,4 +1,4 @@
-.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci
+.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke nexus-init parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci web-lint-gate
 
 .DEFAULT_GOAL := help
 DEV_DIR := .dev
@@ -10,19 +10,25 @@ DEV_WEB_URL := http://localhost:3000
 DEV_WEB_HOST ?= 127.0.0.1
 DEV_API_URL := http://localhost:8080
 DEV_SCANNER_URL := http://localhost:8000
+NEXUS_URL ?= http://localhost:8081
+NEXUS_ADMIN_USER ?= admin
+DEV_NPM_REGISTRY_USERNAME ?= dshhub
+DEV_NPM_REGISTRY_PASSWORD ?= dshhub_dev
 STAGING_API_URL := http://localhost:8080
 STAGING_WEB_URL := http://localhost
-STAGING_SERVER_IMAGE := skillhub-server:staging
+STAGING_SERVER_IMAGE := dshhub-server:staging
 DEV_PROCESS := bash scripts/dev-process.sh
 DEV_SERVER_PREPARE := true
 DEV_SERVER_CMD := bash ../scripts/business-logs-demo.sh run-host ./scripts/run-dev-app.sh
-DEV_SERVER_SCANNER_ENV := SKILLHUB_SECURITY_SCANNER_ENABLED=true SKILLHUB_SECURITY_SCANNER_URL=$(DEV_SCANNER_URL) SKILLHUB_SECURITY_SCANNER_MODE=upload
+DEV_SERVER_SCANNER_ENV := DSHHUB_SECURITY_SCANNER_ENABLED=true DSHHUB_SECURITY_SCANNER_URL=$(DEV_SCANNER_URL) DSHHUB_SECURITY_SCANNER_MODE=upload
 BACKEND_TEST_JAVA_OPTIONS ?= -XX:+EnableDynamicAgentLoading
+# Exact validator version pinned in T01 (design §8.5); upgrades require a PR.
+PLUGIN_INDEX_VERIFY_VERSION ?= 0.2.3-alpha.3
 PARALLEL_BASE_REF ?= origin/main
 PARALLEL_WORKTREE_ROOT ?=
-DEV_COMPOSE_PROJECT_NAME ?= skillhub
-STAGING_COMPOSE_PROJECT_NAME ?= skillhub-staging
-DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME)
+DEV_COMPOSE_PROJECT_NAME ?= dshhub-dev
+STAGING_COMPOSE_PROJECT_NAME ?= dshhub-staging
+DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME) -f docker-compose.yml -f docker-compose.dev.yml
 STAGING_BASE_COMPOSE := docker compose -p $(STAGING_COMPOSE_PROJECT_NAME)
 STAGING_COMPOSE := $(STAGING_BASE_COMPOSE) -f docker-compose.yml -f docker-compose.staging.yml
 
@@ -46,8 +52,9 @@ help: ## 显示帮助
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
-dev: ## 启动本地开发环境（依赖服务，含 skill-scanner）
+dev: ## 启动本地开发环境（依赖服务，含 skill-scanner / Nexus）
 	$(DEV_COMPOSE) up -d --wait --remove-orphans
+	@$(MAKE) nexus-init
 	@echo "Services ready."
 	@echo "Start backend with: make dev-server"
 	@echo "Start frontend with: make dev-web"
@@ -219,11 +226,11 @@ build-backend: ## 构建后端
 test-backend: ## 运行后端单元测试
 	cd server && JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw test
 
-build-backend-app: ## 构建 skillhub-app 及其依赖模块
-	cd server && ./mvnw -pl skillhub-app -am clean package -DskipTests
+build-backend-app: ## 构建 dshhub-app 及其依赖模块
+	cd server && ./mvnw -pl dshhub-app -am clean package -DskipTests
 
-test-backend-app: ## 运行 skillhub-app 及其依赖模块测试
-	cd server && JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw -pl skillhub-app -am test
+test-backend-app: ## 运行 dshhub-app 及其依赖模块测试
+	cd server && JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw -pl dshhub-app -am test
 
 build: build-backend build-frontend ## 完整构建前后端
 
@@ -320,22 +327,29 @@ publish-cli-major: ## 发布 CLI（major 版本）- 本地 build+test → 推 re
 db-reset: ## 重置数据库
 	$(DEV_COMPOSE) down -v --remove-orphans
 	$(DEV_COMPOSE) up -d --wait --remove-orphans postgres
-	cd server && ./mvnw flyway:migrate -pl skillhub-app
+	cd server && ./mvnw flyway:migrate -pl dshhub-app
 
 validate-release-config: ## 校验发布环境变量文件（默认 .env.release）
 	./scripts/validate-release-config.sh .env.release
 
 staging: ## 构建并启动 staging 环境，运行 smoke test（混合模式：后端镜像 + 前端静态文件）
-	@echo "=== [1/5] Building backend JAR and Docker image ==="
+	@echo "=== [1/6] Building backend JAR and Docker image ==="
 	cd server && ./mvnw package -DskipTests -B -q
 	docker build -t $(STAGING_SERVER_IMAGE) -f server/Dockerfile.dev server
-	@echo "=== [2/5] Building frontend static files ==="
+	@echo "=== [2/6] Building frontend static files ==="
 	cd web && pnpm run build
-	@echo "=== [3/5] Starting dependency services ==="
+	@echo "=== [3/6] Starting dependency services ==="
 	$(STAGING_BASE_COMPOSE) up -d --wait
-	@echo "=== [4/5] Starting staging services ==="
-	$(STAGING_COMPOSE) up -d --wait server web
-	@echo "=== [5/5] Running smoke tests ==="
+	@echo "=== [4/6] Starting staging services ==="
+	$(STAGING_COMPOSE) up -d --wait nexus server web
+	@echo "=== [5/6] Initializing Nexus npm repositories ==="
+	@NEXUS_URL="$(NEXUS_URL)" \
+	NEXUS_CONTAINER="$$($(STAGING_COMPOSE) ps -q nexus)" \
+	NEXUS_ADMIN_USER="$(NEXUS_ADMIN_USER)" \
+	DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME="$(DEV_NPM_REGISTRY_USERNAME)" \
+	DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD="$(DEV_NPM_REGISTRY_PASSWORD)" \
+	bash scripts/nexus-init.sh
+	@echo "=== [6/6] Running smoke tests ==="
 	@if SMOKE_ADMIN_USERNAME=admin SMOKE_ADMIN_PASSWORD='Admin@staging2026' \
 		bash scripts/smoke-test.sh $(STAGING_API_URL); then \
 		echo ""; \
@@ -416,13 +430,21 @@ parallel-down: ## 在 integration worktree 停止联调环境
 	./scripts/parallel-down.sh
 
 docs-dev: ## 启动文档开发服务器
-	cd docs/skillhub && npm run dev
+	cd docs/dshhub && npm run dev
 
 docs-build: ## 构建文档站点
-	cd docs/skillhub && npm run build
+	cd docs/dshhub && npm run build
 
 docs-preview: ## 预览构建后的文档站点
-	cd docs/skillhub && npm run preview
+	cd docs/dshhub && npm run preview
 
 test-redis-cluster: ## 使用真实 Redis Cluster 验证 Spring Data、Session 和 Redisson Stream
 	./scripts/redis-cluster-integration-test.sh
+
+nexus-init: ## 初始化 Nexus npm 读写分离仓库与发布账号
+	@NEXUS_URL="$(NEXUS_URL)" \
+	NEXUS_CONTAINER="$$($(DEV_COMPOSE) ps -q nexus)" \
+	NEXUS_ADMIN_USER="$(NEXUS_ADMIN_USER)" \
+	DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME="$(DEV_NPM_REGISTRY_USERNAME)" \
+	DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD="$(DEV_NPM_REGISTRY_PASSWORD)" \
+	bash scripts/nexus-init.sh

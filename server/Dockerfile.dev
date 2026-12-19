@@ -1,5 +1,5 @@
 # Development Dockerfile
-# Expects pre-built JAR at skillhub-app/target/*.jar
+# Expects pre-built JAR at dshhub-app/target/*.jar
 # Used by: make staging (local development workflow)
 FROM eclipse-temurin:21-jre-alpine
 
@@ -7,7 +7,7 @@ RUN addgroup -S app && adduser -S app -G app
 WORKDIR /app
 
 # Copy pre-built JAR from local build (relative to server/ directory)
-COPY ./skillhub-app/target/*.jar app.jar
+COPY ./dshhub-app/target/*.jar app.jar
 
 RUN chown -R app:app /app
 USER app

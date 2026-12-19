@@ -25,7 +25,7 @@ describe('skill fingerprint', () => {
     expect((await snapshotSkillDirectory(skillDir)).fingerprint).toBe(`sha256:${serverFingerprint}`)
   })
 
-  test('ignores SkillHub metadata and reports changed files', async () => {
+  test('ignores DSHHub metadata and reports changed files', async () => {
     const env = await createTempHome()
     const skillDir = join(env.cwd, 'demo')
     await mkdir(join(skillDir, '.skillhub'), { recursive: true })

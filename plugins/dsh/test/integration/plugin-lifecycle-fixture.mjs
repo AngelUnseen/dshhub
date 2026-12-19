@@ -15,9 +15,9 @@ export function apply(ctx, config) {
   const events = [];
   if (config.diagnose) {
     for (const global of [false, true]) ctx.on('internal/plugin', fiber => {
-      if (fiber.entry?.options.name !== '@astron-team/skillhub-dsh') return;
+      if (fiber.entry?.options.name !== '@scb/dshhub-dsh') return;
       events.push({ global, disposed: fiber.uid === null, entryDisabled: fiber.entry.disabled,
-        loaderSources: [...ctx.loader.entries()].filter(entry => entry.options.name === '@astron-team/skillhub-dsh')
+        loaderSources: [...ctx.loader.entries()].filter(entry => entry.options.name === '@scb/dshhub-dsh')
           .map(entry => ({ disabled: entry.disabled, hasFiber: !!entry.fiber, disposedFiber: entry.fiber?.uid === null })) });
     }, { global });
   }
@@ -37,10 +37,10 @@ async function until(check, signal, label = 'initial') {
 }
 async function run(ctx, signal, bundle, events, root, referencePackage) {
   await until(() => !!ctx.get('skillhub'), signal);
-  const expectedClient = await realpath(join(root, 'home/profiles/skillhub-m0/node_modules/@astron-team/skillhub-dsh/lib/client.js'));
-  assert.equal(await realpath(ctx.clientModules.clientPath('@astron-team/skillhub-dsh')), expectedClient,
+  const expectedClient = await realpath(join(root, 'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh/lib/client.js'));
+  assert.equal(await realpath(ctx.clientModules.clientPath('@scb/dshhub-dsh')), expectedClient,
     'Client must resolve from the installed package; disable in-package test observers');
-  const entries = [...ctx.loader.entries()].filter(entry => entry.options.name === '@astron-team/skillhub-dsh');
+  const entries = [...ctx.loader.entries()].filter(entry => entry.options.name === '@scb/dshhub-dsh');
   assert.equal(entries.length, 1);
   const entry = entries[0];
   assert.equal(entry.options.id, 'astron-skillhub');
@@ -76,7 +76,7 @@ async function run(ctx, signal, bundle, events, root, referencePackage) {
     const context = previous.getContext();
     assert(tools.every(name => ctx.tools.get(name)));
     try {
-      if (bundle) await ctx.pluginManager.setBundleEnabled('@astron-team/skillhub-dsh', false);
+      if (bundle) await ctx.pluginManager.setBundleEnabled('@scb/dshhub-dsh', false);
       else await entry.update({ disabled: true });
       try {
         await until(() => !ctx.get('skillhub') && tools.every(name => !ctx.tools.get(name)), signal, 'disabled');
@@ -85,21 +85,21 @@ async function run(ctx, signal, bundle, events, root, referencePackage) {
       }
       await assert.rejects(previous.listSkills(context.sourceRevision, '', new AbortController().signal),
         error => error.code === 'skillhub/context-stale');
-      await until(() => !ctx.clientModules.clientPath('@astron-team/skillhub-dsh')
-        && !ctx.clientModules.graph().entries.some(item => item.id === '@astron-team/skillhub-dsh'), signal, 'client-removed');
+      await until(() => !ctx.clientModules.clientPath('@scb/dshhub-dsh')
+        && !ctx.clientModules.graph().entries.some(item => item.id === '@scb/dshhub-dsh'), signal, 'client-removed');
       assertReferenceUnchanged();
       snapshots.push({ cycle, disabled: true, hostRemoved: true, toolsRemoved: true, staleServiceRejected: true,
-        clientModulePresent: !!ctx.clientModules.clientPath('@astron-team/skillhub-dsh'),
-        clientGraphEntryPresent: ctx.clientModules.graph().entries.some(item => item.id === '@astron-team/skillhub-dsh'),
-        remainingLoaderSources: [...ctx.loader.entries()].filter(item => item.options.name === '@astron-team/skillhub-dsh')
+        clientModulePresent: !!ctx.clientModules.clientPath('@scb/dshhub-dsh'),
+        clientGraphEntryPresent: ctx.clientModules.graph().entries.some(item => item.id === '@scb/dshhub-dsh'),
+        remainingLoaderSources: [...ctx.loader.entries()].filter(item => item.options.name === '@scb/dshhub-dsh')
           .map(item => ({ disabled: item.disabled, hasFiber: !!item.fiber, disposedFiber: item.fiber?.uid === null })) });
     } finally {
-      if (bundle) await ctx.pluginManager.setBundleEnabled('@astron-team/skillhub-dsh', true);
+      if (bundle) await ctx.pluginManager.setBundleEnabled('@scb/dshhub-dsh', true);
       else await entry.update({ disabled: previousDisabled ?? null });
     }
     await until(() => !!ctx.get('skillhub') && tools.every(name => ctx.tools.get(name))
-      && !!ctx.clientModules.clientPath('@astron-team/skillhub-dsh'), signal, 'restored');
-    assert.equal(await realpath(ctx.clientModules.clientPath('@astron-team/skillhub-dsh')), expectedClient);
+      && !!ctx.clientModules.clientPath('@scb/dshhub-dsh'), signal, 'restored');
+    assert.equal(await realpath(ctx.clientModules.clientPath('@scb/dshhub-dsh')), expectedClient);
     const restored = ctx.get('skillhub');
     assert.notEqual(restored, previous);
     const next = restored.getContext();
@@ -107,7 +107,7 @@ async function run(ctx, signal, bundle, events, root, referencePackage) {
     const list = await restored.listSkills(next.sourceRevision, '', new AbortController().signal);
     assert.equal(list.items.length, 1);
     assert.equal(restored.getCompatibility().dependencyBaseline, 'matched');
-    assert.equal([...ctx.loader.entries()].filter(item => item.options.name === '@astron-team/skillhub-dsh').length, 1);
+    assert.equal([...ctx.loader.entries()].filter(item => item.options.name === '@scb/dshhub-dsh').length, 1);
     assertReferenceUnchanged();
     snapshots.push({ cycle, disabled: false, newHostInstance: true, newSourceRevision: true,
       toolsRestored: true, registryReadable: true, dependencyBaseline: 'matched' });

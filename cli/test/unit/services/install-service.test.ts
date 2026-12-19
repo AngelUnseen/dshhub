@@ -80,7 +80,7 @@ async function writeManagedMetadata(
   await writeFile(join(skillDir, '.skillhub', 'metadata.json'), JSON.stringify({
     ...identity,
     version: '0.1.0',
-    source: 'skillhub'
+    source: 'dshhub'
   }))
 }
 
@@ -90,7 +90,7 @@ describe('installSkill', () => {
   })
 
   test.each(['{"schemaVersion":1,"defaultLocale":"en","examples":{"en":[{"id":"one","title":"One","prompt":"Use {{skill}}"}]}}', '{invalid'])('installs authored examples unchanged and records their complete baseline: %s', async content => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-packaged-examples-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-packaged-examples-'))
     try {
       globalThis.fetch = installFetch({ 'SKILL.md': '# Demo', '.skillhub/examples.json': content })
       await installSkill({ registry: 'http://registry.test', namespace: 'global', slug: 'demo',
@@ -104,7 +104,7 @@ describe('installSkill', () => {
   })
 
   test('rejects authored installation metadata without replacing target or inventory', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-forged-metadata-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-forged-metadata-'))
     try {
       globalThis.fetch = installFetch({ 'SKILL.md': '# Demo', '.skillhub/metadata.json': '{"registry":"evil"}' })
       await expect(installSkill({ registry: 'http://registry.test', namespace: 'global', slug: 'demo',
@@ -115,7 +115,7 @@ describe('installSkill', () => {
   })
 
   test.each(['journal-failure', 'directory-collision'] as const)('staging intent precedes directory creation: %s', async failure => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-staging-intent-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-staging-intent-'))
     const rootDir = join(root, 'skills')
     let temporary = ''
     globalThis.fetch = installFetch({ 'SKILL.md': '# Demo' })
@@ -138,7 +138,7 @@ describe('installSkill', () => {
   })
 
   test.each(['staging', 'replace'] as const)('native policy denial at %s prevents publishing files', async deniedPhase => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-policy-denial-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-policy-denial-'))
     const rootDir = join(root, 'skills')
     const home = join(root, 'home')
     globalThis.fetch = installFetch({ 'SKILL.md': '# Demo' })
@@ -161,7 +161,7 @@ describe('installSkill', () => {
   })
 
   test('policy revocation after replacement retains files when rollback is denied', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-policy-rollback-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-policy-rollback-'))
     const rootDir = join(root, 'skills')
     const home = join(root, 'home')
     const options: InstallOptions = { registry: 'http://registry.test', namespace: 'global', slug: 'demo',
@@ -177,14 +177,14 @@ describe('installSkill', () => {
         authorizeTargetMutation: async () => { if (revoked) throw new Error('policy denied') }
       })).rejects.toThrow('rollback was incomplete')
       expect(await readFile(join(rootDir, 'demo/SKILL.md'), 'utf8')).toBe('# New')
-      const backup = (await readdir(rootDir)).find(name => name.startsWith('demo.skillhub-backup-'))!
+      const backup = (await readdir(rootDir)).find(name => name.startsWith('demo.dshhub-backup-'))!
       expect(await readFile(join(rootDir, backup, 'SKILL.md'), 'utf8')).toBe('# Old')
       expect(await new InventoryStore(home).read()).toEqual(before)
     } finally { await rm(root, { recursive: true, force: true }) }
   })
 
   test.each(['beforeMove', 'afterMove', 'beforeInventoryCommit'] as const)('observer %s failure restores the old files and inventory', async stage => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-observer-failure-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-observer-failure-'))
     const rootDir = join(root, 'skills')
     const home = join(root, 'home')
     const options: InstallOptions = { registry: 'http://registry.test', namespace: 'global', slug: 'demo',
@@ -204,7 +204,7 @@ describe('installSkill', () => {
   })
 
   test('awaits beforeMove persistence before moving files', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-observer-wait-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-observer-wait-'))
     const rootDir = join(root, 'skills')
     let entered!: () => void
     let resume!: () => void
@@ -230,7 +230,7 @@ describe('installSkill', () => {
   })
 
   test('after-commit and cleanup observer failures report warnings without rolling back committed files', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-observer-committed-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-observer-committed-'))
     const rootDir = join(root, 'skills')
     const home = join(root, 'home')
     const options: InstallOptions = { registry: 'http://registry.test', namespace: 'global', slug: 'demo',
@@ -271,7 +271,7 @@ describe('installSkill', () => {
   })
 
   test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('failed backup cleanup preserves the committed version and reports the retained path', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-cleanup-failure-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-cleanup-failure-'))
     const rootDir = join(root, 'skills')
     const home = join(root, 'home')
     let backup = ''
@@ -302,7 +302,7 @@ describe('installSkill', () => {
   })
 
   test.each(['version', 'fingerprint', 'ownership', 'targets', 'source'] as const)('inventory CAS scopes %s drift introduced after moving files', async drift => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-cas-drift-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-cas-drift-'))
     const rootDir = join(root, 'skills')
     const home = join(root, 'home')
     const store = new InventoryStore(home)
@@ -346,7 +346,7 @@ describe('installSkill', () => {
   })
 
   test('rejects a stale explicit plan before download but preserves unrelated inventory changes', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-cas-plan-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-cas-plan-'))
     const rootDir = join(root, 'skills')
     const home = join(root, 'home')
     const store = new InventoryStore(home)
@@ -382,7 +382,7 @@ describe('installSkill', () => {
         throw new Error('response lost after rename')
       }
     }
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-commit-outcome-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-commit-outcome-'))
     const rootDir = join(root, 'skills')
     const home = join(root, 'home')
     const options: InstallOptions = { registry: 'http://registry.test', namespace: 'global', slug: 'demo',
@@ -398,7 +398,7 @@ describe('installSkill', () => {
         expect(await readdir(rootDir)).toEqual(['demo'])
       } else {
         await expect(operation).rejects.toMatchObject({ details: { reason: 'INSTALL_COMMIT_UNKNOWN', recovery: 'unknown' } })
-        const backups = (await readdir(rootDir)).filter(name => name.includes('.skillhub-backup-'))
+        const backups = (await readdir(rootDir)).filter(name => name.includes('.dshhub-backup-'))
         expect(backups).toHaveLength(1)
         expect(await readFile(join(rootDir, backups[0]!, 'SKILL.md'), 'utf8')).toBe('# Old')
         expect((await new InventoryStore(home).read()).items[0]?.targets[0]!.version).toBe('unverifiable')
@@ -409,7 +409,7 @@ describe('installSkill', () => {
 
   test('fails when target skill directory already exists without metadata', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# Demo' })
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'local.txt'), 'keep')
@@ -425,9 +425,9 @@ describe('installSkill', () => {
 
   test('preflights all targets before writing when a later target is occupied', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# Demo' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const firstRoot = await mkdtemp(join(tmpdir(), 'skillhub-install-first-root-'))
-    const secondRoot = await mkdtemp(join(tmpdir(), 'skillhub-install-second-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const firstRoot = await mkdtemp(join(tmpdir(), 'dshhub-install-first-root-'))
+    const secondRoot = await mkdtemp(join(tmpdir(), 'dshhub-install-second-root-'))
     const firstSkillDir = join(firstRoot, 'demo')
     const secondSkillDir = join(secondRoot, 'demo')
     await mkdir(secondSkillDir, { recursive: true })
@@ -450,8 +450,8 @@ describe('installSkill', () => {
 
   test('rejects a downloaded fingerprint mismatch before replacing files or inventory', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# Unexpected' }, 'sha256:unexpected')
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     const inventoryPath = join(home, '.skillhub', 'inventory.json')
     await mkdir(skillDir, { recursive: true })
@@ -495,8 +495,8 @@ describe('installSkill', () => {
 
   test('rejects canonical target aliases before writing any installation', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# Demo' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const targetParent = await mkdtemp(join(tmpdir(), 'skillhub-install-targets-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const targetParent = await mkdtemp(join(tmpdir(), 'dshhub-install-targets-'))
     const genericRoot = join(targetParent, 'generic')
     const codexRoot = join(targetParent, 'codex')
     const skillDir = join(genericRoot, 'demo')
@@ -526,8 +526,8 @@ describe('installSkill', () => {
 
   test('migrates a canonical inventory target to its selected path alias without duplication', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# Reinstalled' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const parent = await mkdtemp(join(tmpdir(), 'skillhub-install-alias-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const parent = await mkdtemp(join(tmpdir(), 'dshhub-install-alias-'))
     const realRoot = join(parent, 'real')
     const aliasRoot = join(parent, 'alias')
     const realSkillDir = join(realRoot, 'demo')
@@ -590,8 +590,8 @@ describe('installSkill', () => {
 
   test('force replaces the old skill directory instead of overlaying files', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# New' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'stale.txt'), 'old')
@@ -612,8 +612,8 @@ describe('installSkill', () => {
 
   test('reports lock cleanup failure as a warning after committing the installation', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# Committed' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
 
     const result = await installSkill({
@@ -637,8 +637,8 @@ describe('installSkill', () => {
 
   test('force rejects a different namespace at the same install directory', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# Team Demo' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '# Global Demo')
@@ -679,8 +679,8 @@ describe('installSkill', () => {
 
   test('force rejects metadata explicitly owned by another installer', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# New' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '# Manual')
@@ -698,19 +698,19 @@ describe('installSkill', () => {
       targets: [{ agent: 'codex', rootDir, scope: 'project', source: 'explicit' }],
       force: true,
       home
-    })).rejects.toThrow('cannot verify SkillHub ownership')
+    })).rejects.toThrow('cannot verify DSHHub ownership')
     expect(await readFile(join(skillDir, 'SKILL.md'), 'utf-8')).toBe('# Manual')
     expect(await readFile(metadataPath, 'utf-8')).toBe(metadataBefore)
     expect(await exists(join(home, '.skillhub', 'inventory.json'))).toBe(false)
     const entries = await readdir(rootDir)
-    expect(entries.some(name => name.includes('skillhub-backup'))).toBe(false)
-    expect(entries.some(name => name.includes('skillhub-install.lock'))).toBe(false)
+    expect(entries.some(name => name.includes('dshhub-backup'))).toBe(false)
+    expect(entries.some(name => name.includes('dshhub-install.lock'))).toBe(false)
   })
 
   test('force rejects a directory without installation metadata', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# New' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'local.txt'), 'keep')
@@ -719,15 +719,15 @@ describe('installSkill', () => {
       registry: 'http://registry.test', namespace: 'global', slug: 'demo',
       targets: [{ agent: 'codex', rootDir, scope: 'project', source: 'explicit' }],
       force: true, home
-    })).rejects.toThrow('cannot verify SkillHub ownership')
+    })).rejects.toThrow('cannot verify DSHHub ownership')
     expect(await readFile(join(skillDir, 'local.txt'), 'utf-8')).toBe('keep')
     expect(await exists(join(home, '.skillhub', 'inventory.json'))).toBe(false)
   })
 
   test('force rejects a different slug in installation metadata', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# New' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '# Other')
@@ -745,8 +745,8 @@ describe('installSkill', () => {
   })
 
   test('revalidates ownership after download before replacing the target', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '# Old')
@@ -795,14 +795,14 @@ describe('installSkill', () => {
     expect(await readFile(join(skillDir, 'SKILL.md'), 'utf-8')).toBe('# Replaced during download')
     const metadata = JSON.parse(await readFile(join(skillDir, '.skillhub', 'metadata.json'), 'utf-8'))
     expect(metadata.registry).toBe('http://other-registry.test')
-    expect((await readdir(rootDir)).some(name => name.includes('skillhub-backup'))).toBe(false)
+    expect((await readdir(rootDir)).some(name => name.includes('dshhub-backup'))).toBe(false)
     expect(await exists(await skillTargetLockPath(rootDir, 'demo'))).toBe(false)
     expect(await exists(join(home, '.skillhub', 'inventory.json'))).toBe(false)
   })
 
   test('rolls back every target when a later target changes source before commit', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const parent = await mkdtemp(join(tmpdir(), 'skillhub-install-targets-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const parent = await mkdtemp(join(tmpdir(), 'dshhub-install-targets-'))
     const firstRoot = join(parent, 'a')
     const secondRoot = join(parent, 'b')
     const firstSkillDir = join(firstRoot, 'demo')
@@ -865,15 +865,15 @@ describe('installSkill', () => {
     expect(inventory.records[0].targets).toHaveLength(2)
     for (const rootDir of [firstRoot, secondRoot]) {
       const entries = await readdir(rootDir)
-      expect(entries.some(name => name.includes('skillhub-backup'))).toBe(false)
+      expect(entries.some(name => name.includes('dshhub-backup'))).toBe(false)
       expect(await exists(await skillTargetLockPath(rootDir, 'demo'))).toBe(false)
     }
   })
 
   test('rejects an active target lock and recovers a dead-process lock', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# New' })
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const lockPath = await skillTargetLockPath(rootDir, 'demo')
     await mkdir(lockPath)
 
@@ -899,8 +899,8 @@ describe('installSkill', () => {
 
   test('force keeps old installation and inventory when replacement extraction fails', async () => {
     globalThis.fetch = installFetchWithDownloadResponse(new Response(new TextEncoder().encode('not a zip'), { status: 200 }))
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-install-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-install-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '# Old')
@@ -941,7 +941,7 @@ describe('installSkill', () => {
 
   test('force restores the old installation when inventory persistence fails', async () => {
     globalThis.fetch = installFetch({ 'SKILL.md': '# New' })
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '# Old')
@@ -966,7 +966,7 @@ describe('installSkill', () => {
       status: 200,
       headers: { 'Content-Length': String(100 * 1024 * 1024 + 1) }
     }))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-install-root-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-install-root-'))
 
     await expect(installSkill({
       registry: 'http://registry.test',

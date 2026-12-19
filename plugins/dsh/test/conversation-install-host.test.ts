@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Context } from '@deepseek-ai/cordis';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 import type { ConversationSelections } from '../src/host/conversation-selections.js';
 import type { NativeOperationRequest } from '../src/host/generated/native-contract.js';
 

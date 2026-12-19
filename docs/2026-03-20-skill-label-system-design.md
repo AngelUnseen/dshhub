@@ -6,7 +6,7 @@
 
 ## 1. Overview
 
-为 SkillHub 引入 label 系统，为 skill 提供分类和标记能力。Label 挂在 skill 级别（与版本无关），支持多语言展示和搜索。
+为 DSHHub 引入 label 系统，为 skill 提供分类和标记能力。Label 挂在 skill 级别（与版本无关），支持多语言展示和搜索。
 
 注意：本系统使用 "label" 而非 "tag"，因为 `skill_tag` 已被版本分发通道功能占用。
 
@@ -198,7 +198,7 @@ CREATE INDEX idx_skill_label_label_id ON skill_label(label_id);
 #### 异步批量重建方案
 
 - 使用 Spring `@Async` 执行异步任务
-- 在 `skillhub-app` 层的 application service 中实现 label 相关的搜索同步入口（不放在 `skillhub-search` 模块的 `SearchRebuildService` 中，避免搜索模块对 `skill_label` 表的直接依赖，保持模块边界清晰）
+- 在 `dshhub-app` 层的 application service 中实现 label 相关的搜索同步入口（不放在 `dshhub-search` 模块的 `SearchRebuildService` 中，避免搜索模块对 `skill_label` 表的直接依赖，保持模块边界清晰）
 - 对 `label_translation` 修改、`label_definition` 删除等“影响多个 skill”的变更，在事务内先收集受影响的 `skill_id` 列表，再在 `AFTER_COMMIT` 阶段触发异步任务
 - `label_definition` 删除场景严禁在删除后再通过 `skill_label` 反查，因为 `skill_label` 已被级联删除；必须在删除前快照受影响的 `skill_id`
 - 异步任务分批调用 `SearchRebuildService.rebuildBySkill(Long)`
@@ -240,10 +240,10 @@ public record SearchQuery(
 
 注意：
 - 这不是“零成本追加字段”；当前 controller、application service、query service、测试代码都需要同步修改
-- 实现时应显式梳理以下变更点：HTTP 参数解析、`SkillSearchAppService` 参数透传、`PostgresFullTextQueryService` SQL 条件、相关单元测试/控制器测试
+- 实现时应显式梳理以下变更点：HTTP 参数解析、`SkillSearchAppService` 参数透传、`PostgresSkillFullTextQueryService` SQL 条件、相关单元测试/控制器测试
 - 若后续搜索过滤条件继续增加，应考虑把 `SearchQuery` 从位置参数 record 演进为更可扩展的请求对象
 
-`PostgresFullTextQueryService` 的 SQL 拼接逻辑中，当 `labelSlugs` 非空时追加：
+`PostgresSkillFullTextQueryService` 的 SQL 拼接逻辑中，当 `labelSlugs` 非空时追加：
 ```sql
 AND d.skill_id IN (
     SELECT sl.skill_id FROM skill_label sl
@@ -439,7 +439,7 @@ ClawHub CLI 兼容层的搜索接口 `GET /api/v1/search` 一期不支持 label 
 - 这不是仅靠新增独立 label API 就能完成的能力，skill detail DTO / OpenAPI / 前端类型 / 详情页查询链路都需要增加 labels 字段
 - 建议 skill 详情首屏直接返回 labels，避免详情页再额外发起一次 label 查询导致展示和权限状态碎片化
 - 一期仅要求 `SkillDetailResponse` 增加 `labels: List<SkillLabelDto>`；`SkillSummaryResponse` 暂不增加 labels，保持搜索结果与列表卡片改动最小
-- `SkillLabelDto` 字段固定为 `slug`、`type`、`displayName`
+- `LabelDto` 字段固定为 `slug`、`type`、`displayName`
 
 ### 7.3 管理后台
 
@@ -452,7 +452,7 @@ ClawHub CLI 兼容层的搜索接口 `GET /api/v1/search` 一期不支持 label 
 一期至少补充以下测试：
 - `PostgresSearchRebuildService`：验证原有 keywords 来源与 label translations 的组合结果
 - `PostgresSearchRebuildService`：验证 label 删除/翻译修改后，旧 label 词不会残留
-- `PostgresFullTextQueryService`：验证 `labelSlugs` 过滤 SQL 生效，且 count 查询同步生效
+- `PostgresSkillFullTextQueryService`：验证 `labelSlugs` 过滤 SQL 生效，且 count 查询同步生效
 - `SkillSearchController` / `SkillSearchAppService`：验证 `label` 参数透传
 - promotion 相关测试：验证 source skill 与 target skill 的 labels 独立，不发生隐式复制
 
@@ -463,5 +463,5 @@ ClawHub CLI 兼容层的搜索接口 `GET /api/v1/search` 一期不支持 label 
 - `LABEL_UPDATE`
 - `LABEL_DELETE`
 - `LABEL_SORT_ORDER_UPDATE`
-- `SKILL_LABEL_ATTACH`
-- `SKILL_LABEL_DETACH`
+- `ATTACH_SKILL_LABEL`
+- `DETACH_SKILL_LABEL`

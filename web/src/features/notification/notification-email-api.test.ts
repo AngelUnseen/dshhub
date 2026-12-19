@@ -27,8 +27,8 @@ describe('typed notification email API boundary', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/api/web/notification-email-deliveries/23%2Funsafe?size=20&cursor=100')
   })
   it('honors the runtime API subpath exactly once', async () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
-    try { await notificationEmailApi.preferences(); expect(fetchMock.mock.calls[0][0]).toBe('/skillhub/api/web/notification-email-preferences') } finally { delete window.__SKILLHUB_RUNTIME_CONFIG__ }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/dshhub' }
+    try { await notificationEmailApi.preferences(); expect(fetchMock.mock.calls[0][0]).toBe('/dshhub/api/web/notification-email-preferences') } finally { delete window.__DSHHUB_RUNTIME_CONFIG__ }
   })
   it('preserves server errors and never returns their envelope as successful data', async () => {
     fetchMock.mockResolvedValue(response(null, 403, 403))
@@ -54,12 +54,12 @@ describe('typed notification email API boundary', () => {
     expect(JSON.parse(init.body)).toEqual(settings)
   })
   it('prefixes settings GET and PUT with the runtime base exactly once', async () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skillhub' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/dshhub' }
     try {
       await notificationEmailApi.settings()
       await notificationEmailApi.updateSettings({ enabled: false, digestWindowMinutes: 60, publicBaseUrl: '', version: 1 })
-      for (const call of fetchMock.mock.calls) expect(call[0]).toBe('/skillhub/api/v1/admin/system-config/notification/email')
-    } finally { delete window.__SKILLHUB_RUNTIME_CONFIG__ }
+      for (const call of fetchMock.mock.calls) expect(call[0]).toBe('/dshhub/api/v1/admin/system-config/notification/email')
+    } finally { delete window.__DSHHUB_RUNTIME_CONFIG__ }
   })
 
 })

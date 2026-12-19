@@ -6,7 +6,7 @@ A native DSH plugin for anonymous skill browsing, conversation search and instal
 
 Version `0.2.0` adds source-aware installation status to catalog cards and conversation results, including recorded versions, user/project scopes and abnormal records. Conversation status is a query-time snapshot. No matching record does not exclude manual or other-source installations, and file presence does not prove DSH activation. Matching uses Registry source, namespace and slug; a same-named directory from another source is not claimed.
 
-Version `0.2.1` defaults to `https://skill.xfyun.cn` when `registryUrl` is omitted. An explicit empty or whitespace-only value still disconnects; existing custom addresses are preserved. CLI defaults and credentials are not inherited.
+Version `0.2.1` defaults to `https://skill.xfyun.cn` when `registryUrl` is omitted. An explicit empty or whitespace-only value still disconnects; existing custom addresses are preserved. CLI defaults and credentials are not inherited. The current source defaults to `http://localhost:8080` (same as the CLI default); a public instance still has to be entered and saved in plugin settings.
 
 Version `0.4.0` uses the independent `dsh-v0.4.0` tag. It adds versioned examples and native composer handoff, conversational installation management, and per-location installed versions while retaining the dual-RC compatibility of `0.3.1`. Check npm for public availability; locally built tarballs can be verified independently as described below.
 
@@ -105,12 +105,12 @@ This section targets `0.6.4`. First use `npm view` to confirm that the exact ver
 Query the exact npm version first and install only after confirming availability. Check the DSH/Node minimum requirements and actual Host dependency graph, stop the target Web Profile Host, then install the plugin. A verified local tarball can also be installed using the next section:
 
 ```sh
-npm view @astron-team/skillhub-dsh@0.6.4 version
-dsh plugin --profile skillhub-test add @astron-team/skillhub-dsh@0.6.4 --ignore-scripts
+npm view @scb/dshhub-dsh@0.6.4 version
+dsh plugin --profile skillhub-test add @scb/dshhub-dsh@0.6.4 --ignore-scripts
 dsh --profile skillhub-test --host 127.0.0.1 --port 0 --no-open
 ```
 
-Replace `skillhub-test` with the intended Web Profile; initial creation is documented below. When `registryUrl` is omitted, the plugin uses `https://skill.xfyun.cn`. To use a self-hosted instance, change, test and save the source in plugin settings. Explicitly saving an empty address disconnects. Diagnose npm query/download failures separately from plugin loading errors.
+Replace `skillhub-test` with the intended Web Profile; initial creation is documented below. When `registryUrl` is omitted, the plugin uses `http://localhost:8080` (a local instance, matching the CLI default). To use another instance, change, test and save the source in plugin settings. Explicitly saving an empty address disconnects. Diagnose npm query/download failures separately from plugin loading errors.
 
 ## Upgrade from an older version
 
@@ -145,7 +145,7 @@ The Loader entry ID is `astron-skillhub`; `skillhub` is the Host/Remote service 
 
 ## Configure a Registry
 
-Open DSH **Plugins → @astron-team/skillhub-dsh → SkillHub 设置**.
+Open DSH **Plugins → @scb/dshhub-dsh → SkillHub 设置**.
 
 1. Select, add or edit a source in the **技能来源** card. Use an HTTP(S) instance base address. A deployment subpath is allowed; credentials, query parameters, fragments and API endpoint suffixes are not.
 2. Select **测试连接** (Test connection) to test the current draft URL without saving it. The result reports public catalog or basic-search availability and elapsed time. Requests have a 10-second timeout; failures can be retried. Editing the address clears the previous result. Success does not establish download or all optional-module availability.
@@ -160,7 +160,7 @@ Switching preserves existing installations. Installed skills from other trusted 
 
 | Field | Meaning |
 | --- | --- |
-| `registryUrl` | Registry base URL; defaults to `https://skill.xfyun.cn` when omitted; explicit empty/whitespace disconnects without fallback; custom values are preserved |
+| `registryUrl` | Registry base URL; defaults to `http://localhost:8080` (local instance, same as the CLI) when omitted; explicit empty/whitespace disconnects without fallback; custom values are preserved |
 | `savedRegistries` | Optional named sources `[{ name, url }]`; defaults to an empty list. `registryUrl` remains the sole active source |
 | `detailTabs.versions` | Version history visibility |
 | `detailTabs.securityAudit` | Security audit visibility |
@@ -215,7 +215,7 @@ Rollback uses a retained, verified compatible tarball and the same procedure. Re
 Disable/re-enable the package using its switch in DSH Plugins. To remove it:
 
 ```sh
-dsh plugin --profile skillhub-test remove @astron-team/skillhub-dsh
+dsh plugin --profile skillhub-test remove @scb/dshhub-dsh
 ```
 
 `remove` does not accept `--ignore-scripts`. Package removal does not uninstall skills or delete inventory and operation logs. For an uncertain result, query the original request; use **核验并恢复** when recovery is required.

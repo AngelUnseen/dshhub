@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultSitePresentation } from '@/shared/hooks/use-site-presentation'
 import { fetchJson } from './client'
 import { presentationAssetUrl, sitePresentationApi } from './site-presentation'
-vi.mock('./client', () => ({ ApiError: class extends Error { constructor(message: string, public status: number) { super(message) } }, buildApiUrl: (path: string) => `/skillhub${path}`, fetchJson: vi.fn(), getCsrfHeaders: (initial?: HeadersInit) => { const headers = new Headers(initial); headers.set('X-XSRF-TOKEN', 'local-csrf-regression'); return headers } }))
+vi.mock('./client', () => ({ ApiError: class extends Error { constructor(message: string, public status: number) { super(message) } }, buildApiUrl: (path: string) => `/dshhub${path}`, fetchJson: vi.fn(), getCsrfHeaders: (initial?: HeadersInit) => { const headers = new Headers(initial); headers.set('X-XSRF-TOKEN', 'local-csrf-regression'); return headers } }))
 
 describe('branding resource URLs', () => {
   it('resolves owned assets through the API base for subpath deployments', () => {
-    expect(presentationAssetUrl('/api/v1/site-presentation/assets/1234-abcd')).toBe('/skillhub/api/v1/site-presentation/assets/1234-abcd')
+    expect(presentationAssetUrl('/api/v1/site-presentation/assets/1234-abcd')).toBe('/dshhub/api/v1/site-presentation/assets/1234-abcd')
   })
   it('rejects external, executable, relative, traversal and non-branding locations', () => {
     for (const path of [null, undefined, '', 'https://external.example/logo.png', '//external.example/logo.png', 'data:image/svg+xml,test', '/api/v1/download/private', '/api/v1/site-presentation/assets/../private', '/api/v1/site-presentation/assets/id?path=secret']) expect(presentationAssetUrl(path)).toBeUndefined()

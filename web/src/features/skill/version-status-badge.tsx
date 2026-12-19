@@ -31,14 +31,14 @@ const statusStyles: Record<VersionStatus, string> = {
 }
 
 const i18nKeys: Record<VersionStatus, string> = {
-  DRAFT: 'skillDetail.versionStatusDraft',
-  SCANNING: 'skillDetail.versionStatusScanning',
-  SCAN_FAILED: 'skillDetail.versionStatusScanFailed',
-  UPLOADED: 'skillDetail.versionStatusUploaded',
-  PENDING_REVIEW: 'skillDetail.versionStatusPendingReview',
-  PUBLISHED: 'skillDetail.versionStatusPublished',
-  REJECTED: 'skillDetail.versionStatusRejected',
-  YANKED: 'skillDetail.versionStatusYanked',
+  DRAFT: 'detail.versionStatus.DRAFT',
+  SCANNING: 'detail.versionStatus.SCANNING',
+  SCAN_FAILED: 'detail.versionStatus.SCAN_FAILED',
+  UPLOADED: 'detail.versionStatus.UPLOADED',
+  PENDING_REVIEW: 'detail.versionStatus.PENDING_REVIEW',
+  PUBLISHED: 'detail.versionStatus.PUBLISHED',
+  REJECTED: 'detail.versionStatus.REJECTED',
+  YANKED: 'detail.versionStatus.YANKED',
 }
 
 /** Color-coded row styles (left-border + subtle background) for version cards. */

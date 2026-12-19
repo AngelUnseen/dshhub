@@ -19,7 +19,7 @@ test.describe('Register - Username Validation (Real API)', () => {
   // TC_UN_008 P0
   test('TC_UN_008: shows required error when username is empty', async ({ page }) => {
     await page.getByLabel(/username/i).click()
-    await page.getByLabel(/email/i).click()
+    await page.locator('#register-email').click()
     await expect(page.getByText(/username.*required|required.*username/i)).toBeVisible()
   })
 
@@ -59,19 +59,17 @@ test.describe('Register - Email Validation (Real API)', () => {
     await page.goto('/register')
   })
 
-  // TC_EM_007 P0 - email is required
-  test('TC_EM_007: shows required error when email is empty', async ({ page }) => {
-    const emailField = page.getByLabel(/email/i)
-    if (await emailField.isVisible()) {
-      await emailField.clear()
-      await emailField.blur()
-      await expect(page.getByText(/email.*required|required.*email/i)).toBeVisible()
-    }
+  // TC_EM_007 P0 - email is optional
+  test('TC_EM_007: accepts an empty email', async ({ page }) => {
+    const emailField = page.locator('#register-email')
+    await emailField.clear()
+    await emailField.blur()
+    await expect(page.getByText(/email.*required|required.*email/i)).toHaveCount(0)
   })
 
   // TC_EM_008 P1 - missing @
   test('TC_EM_008: shows error for email missing @ symbol', async ({ page }) => {
-    const emailField = page.getByLabel(/email/i)
+    const emailField = page.locator('#register-email')
     if (await emailField.isVisible()) {
       await emailField.fill('userexample.com')
       await emailField.blur()
@@ -81,7 +79,7 @@ test.describe('Register - Email Validation (Real API)', () => {
 
   // TC_EM_009 P1 - missing domain
   test('TC_EM_009: shows error for email missing domain after @', async ({ page }) => {
-    const emailField = page.getByLabel(/email/i)
+    const emailField = page.locator('#register-email')
     if (await emailField.isVisible()) {
       await emailField.fill('user@')
       await emailField.blur()
@@ -139,7 +137,7 @@ test.describe('Register Flow (Real API)', () => {
     const suffix = Date.now().toString(36)
     const username = `testuser_${suffix}`
     await page.getByLabel(/username/i).fill(username)
-    const emailField = page.getByLabel(/email/i)
+    const emailField = page.locator('#register-email')
     if (await emailField.isVisible()) {
       await emailField.fill(`test_${suffix}@example.test`)
     }
@@ -166,7 +164,7 @@ test.describe('Register Flow (Real API)', () => {
     await page.goto('/register')
     await setEnglishLocale(page)
     await page.getByLabel(/username/i).fill(username)
-    await page.getByLabel(/email/i).fill(`duplicate_${Date.now()}@example.test`)
+    await page.locator('#register-email').fill(`duplicate_${Date.now()}@example.test`)
     await page.getByLabel(/^password/i).fill('Test123!@')
     const main = page.getByRole('main')
     const duplicateUsernameError = main.getByText(DUPLICATE_USERNAME_ERROR).first()
@@ -191,25 +189,25 @@ test.describe('Register Flow (Real API)', () => {
   })
 
   // TC_REG_002 P0 - registration without email
-  test('TC_REG_002: shows required validation when email is missing', async ({ page }) => {
+  test('TC_REG_002: registers successfully when email is omitted', async ({ page }) => {
     await page.goto('/register')
     const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 5)
-    await page.getByLabel(/username/i).fill(`emailrequired_${suffix}`)
+    const username = `emailoptional_${suffix}`
+    await page.getByLabel(/username/i).fill(username)
     await page.getByLabel(/^password/i).fill('Test123!@')
-    await page.getByLabel(/email/i).click()
+    await page.locator('#register-email').click()
     await page.getByLabel(/username/i).click()
     await page.getByRole('button', { name: 'Register & Login' }).click()
-    const emailField = page.getByLabel(/email/i)
-    await expect(emailField).toBeFocused()
-    await expect
-      .poll(async () => emailField.evaluate((input) => (input as HTMLInputElement).validity.valueMissing))
-      .toBe(true)
+
+    await expect(page).toHaveURL('/')
+    // 用页面自身的 cookie jar 验证会话，避免 APIRequestContext 与浏览器 cookie 同步时序造成误判。
+    await expect.poll(() => page.evaluate(async () => (await fetch('/api/v1/auth/me')).status)).toBe(200)
   })
 
   // TC_REG_005 P0 - required fields empty on submit
   test('TC_REG_005: shows validation errors when submitting empty required fields', async ({ page }) => {
     await page.goto('/register')
-    await page.getByLabel(/email/i).fill(`required_fields_${Date.now()}@example.test`)
+    await page.locator('#register-email').fill(`required_fields_${Date.now()}@example.test`)
     await page.getByRole('button', { name: 'Register & Login' }).click()
     await expect(page.getByText(/username.*required|required.*username/i)).toBeVisible()
     await expect(page.getByText(/password.*required|required.*password/i)).toBeVisible()
@@ -238,7 +236,7 @@ test.describe('Login Flow (Real API)', () => {
 
     await page.goto('/register')
     await page.getByLabel(/username/i).fill(username)
-    await page.getByLabel(/email/i).fill(`login_${suffix}@example.test`)
+    await page.locator('#register-email').fill(`login_${suffix}@example.test`)
     await page.getByLabel(/^password/i).fill('Test123!@')
     await page.getByRole('button', { name: 'Register & Login' }).click()
     await expect(page).not.toHaveURL('/register')

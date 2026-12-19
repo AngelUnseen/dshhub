@@ -1,7 +1,7 @@
-# SkillHub Python Examples
+# DSHHub Python Examples
 
 A minimal, dependency-light (`requests`-only) Python client and runnable
-examples for the SkillHub REST API. Use it to **search, inspect, download,
+examples for the DSHHub REST API. Use it to **search, inspect, download,
 and publish** skills from Python — the same operations the ClawHub CLI
 performs, without shelling out to the CLI.
 
@@ -13,7 +13,7 @@ performs, without shelling out to the CLI.
 
 | File | What it is |
 |------|------------|
-| [`skillhub_client.py`](./skillhub_client.py) | A small `SkillHubClient` class wrapping the REST API |
+| [`dshhub_client.py`](./dshhub_client.py) | A small `DSHHubClient` class wrapping the REST API |
 | [`example_usage.py`](./example_usage.py) | Runnable script: search → resolve → download, and publish |
 | [`requirements.txt`](./requirements.txt) | The only dependency: `requests` |
 
@@ -22,21 +22,21 @@ performs, without shelling out to the CLI.
 ```bash
 pip install -r requirements.txt
 
-# Point at your SkillHub instance
-export SKILLHUB_URL=https://skill.example.com
+# Point at your DSHHub instance
+export DSHHUB_URL=https://skill.example.com
 # Only needed for write operations (publish / star / rate)
-export SKILLHUB_TOKEN=<your-api-token>
+export DSHHUB_TOKEN=<your-api-token>
 ```
 
-Generate an API token from the SkillHub web UI (**Settings → API Tokens**) or
+Generate an API token from the DSHHub web UI (**Settings → API Tokens**) or
 via `POST /api/v1/tokens`.
 
 ## Quick start
 
 ```python
-from skillhub_client import SkillHubClient
+from dshhub_client import DSHHubClient
 
-client = SkillHubClient()  # reads SKILLHUB_URL / SKILLHUB_TOKEN from env
+client = DSHHubClient()  # reads DSHHUB_URL / DSHHUB_TOKEN from env
 
 # Search public skills
 results = client.search(keyword="email", size=5)
@@ -74,7 +74,7 @@ python example_usage.py publish ./my-skill.zip my-namespace
 | `rate(namespace, slug, score)` | `POST /api/v1/skills/{ns}/{slug}/rating` | Bearer |
 
 The client unwraps the unified `{code, msg, data}` response envelope
-automatically and raises `SkillHubError` on a non-zero business code.
+automatically and raises `DSHHubError` on a non-zero business code.
 
 ## Notes
 

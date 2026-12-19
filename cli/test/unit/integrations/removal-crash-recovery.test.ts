@@ -26,7 +26,7 @@ test.skipIf(process.platform === 'win32')('killed removal and recovery processes
   }
   try {
     const fixtures = await Promise.all(cases.map(async scenario => {
-      const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-killed-removal-')))
+      const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-killed-removal-')))
       roots.push(root)
       await run(root, scenario.boundary, scenario.mode)
       return { ...scenario, root, fixture: JSON.parse(await readFile(join(root, 'fixture.json'), 'utf8')) as Fixture }

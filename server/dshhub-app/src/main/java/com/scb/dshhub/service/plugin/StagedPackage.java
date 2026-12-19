@@ -1,0 +1,58 @@
+package com.scb.dshhub.service.plugin;
+
+import com.scb.dshhub.domain.plugin.PluginSourceType;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import java.nio.file.Path;
+import java.time.Instant;
+
+/**
+ * 物化结果：暂存 tarball 的本地路径、对象键、sha512 与包元数据。
+ *
+ * <p>{@code tarballPath} 同时用于扫描与（上传型来源的）代发，这是"被扫字节 = 被发字节"
+ * 的物理保证：两处拿到的是同一个文件，不是两次下载。Git 来源额外携带版本指纹（commit +
+ * resolvedAt），供 {@code git+{url}#{commit}} 扫描 spec 使用——分支不记，默认分支的 HEAD 就是唯一入口。
+ */
+public record StagedPackage(Long versionId,
+                            String packageName,
+                            String version,
+                            PluginSourceType sourceType,
+                            PluginSubmitSource submissionSource,
+                            Path tarballPath,
+                            String tarballKey,
+                            long sizeBytes,
+                            String sha512,
+                            String enginesDsh,
+                            String parsedMetadataJson,
+                            byte[] iconBytes,
+                            String iconExtension,
+                            String iconContentType,
+                            String gitUrl,
+                            String gitCommit,
+                            Instant gitResolvedAt) {
+
+    public StagedPackage {
+        boolean anyGit = gitUrl != null || gitCommit != null || gitResolvedAt != null;
+        if (anyGit && (gitUrl == null || gitCommit == null || gitResolvedAt == null)) {
+            throw new IllegalArgumentException("git fingerprint fields must be supplied together");
+        }
+    }
+
+    /** 兼容既有 npm / zip / folder 调用方（无 Git 指纹）。 */
+    public StagedPackage(Long versionId, String packageName, String version,
+                         PluginSourceType sourceType, PluginSubmitSource submissionSource,
+                         Path tarballPath, String tarballKey, long sizeBytes, String sha512,
+                         String enginesDsh, String parsedMetadataJson,
+                         byte[] iconBytes, String iconExtension, String iconContentType) {
+        this(versionId, packageName, version, sourceType, submissionSource, tarballPath,
+                tarballKey, sizeBytes, sha512, enginesDsh, parsedMetadataJson,
+                iconBytes, iconExtension, iconContentType, null, null, null);
+    }
+
+    public boolean hasIcon() {
+        return iconBytes != null && iconBytes.length > 0;
+    }
+
+    public boolean hasGitRef() {
+        return gitCommit != null;
+    }
+}

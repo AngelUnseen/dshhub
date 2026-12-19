@@ -1,8 +1,8 @@
-# skillhub 后端时间字段台账
+# dshhub 后端时间字段台账
 
 ## 1. 扫描范围
 
-本台账基于 `server/skillhub-app`、`server/skillhub-auth`、`server/skillhub-domain`、`server/skillhub-infra`、`server/skillhub-storage` 的当前生产代码与 Flyway migration。
+本台账基于 `server/dshhub-app`、`server/dshhub-auth`、`server/dshhub-domain`、`server/dshhub-infra`、`server/dshhub-storage` 的当前生产代码与 Flyway migration。
 
 目标已经从“摸底问题分布”转为“记录当前真实进展与剩余尾项”。
 

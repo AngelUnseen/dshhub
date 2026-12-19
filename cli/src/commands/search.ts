@@ -1,4 +1,4 @@
-import { SkillHubClient } from '../clients/skillhub-client'
+import { DSHHubClient } from '../clients/dshhub-client'
 import { ConfigStore } from '../stores/config-store'
 import { CredentialsStore } from '../stores/credentials-store'
 import { resolveRegistry, resolveToken } from '../services/registry-service'
@@ -15,7 +15,7 @@ export async function searchCommand(query: string, options: SearchCommandOptions
   const credentialsStore = new CredentialsStore()
   const registry = resolveRegistry(options, process.env, await configStore.read())
   const token = resolveToken(options, process.env, await credentialsStore.getToken(registry))
-  const client = new SkillHubClient(registry, token)
+  const client = new DSHHubClient(registry, token)
   const result = await client.search(query ?? '', options.limit ?? 20)
   if (options.json) {
     return JSON.stringify({ ok: true, items: result.items, total: result.total })

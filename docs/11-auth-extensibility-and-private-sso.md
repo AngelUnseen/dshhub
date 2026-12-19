@@ -10,7 +10,7 @@
 - 用户名密码校验与 Cookie 会话校验都会返回同一稳定 UID
 - 生产部署预期为 `skill.xxx.com` 与 `sso.xxx.com`
 - 私有版可通过后端内部接口/RPC 代调用 SSO 校验用户名密码
-- 首次 SSO 登录自动创建 skillhub 账号
+- 首次 SSO 登录自动创建 dshhub 账号
 - 不做账号合并设计，不依赖 email
 - 登出联动可保留扩展点，但不是近期目标
 
@@ -39,11 +39,11 @@
 
 行为约束：
 
-- 默认关闭，由 `skillhub.auth.session-bootstrap.enabled=false` 控制
+- 默认关闭，由 `dshhub.auth.session-bootstrap.enabled=false` 控制
 - 关闭时返回 `403`
 - provider 不存在时返回 `400`
 - 外部会话校验失败时返回 `401`
-- 成功时建立 skillhub Session，并返回当前用户信息
+- 成功时建立 dshhub Session，并返回当前用户信息
 
 同时新增默认关闭的直连认证兼容接口：
 
@@ -61,10 +61,10 @@
 
 行为约束：
 
-- 默认关闭，由 `skillhub.auth.direct.enabled=false` 控制
+- 默认关闭，由 `dshhub.auth.direct.enabled=false` 控制
 - 关闭时返回 `403`
 - provider 不存在时返回 `400`
-- 成功时建立 skillhub Session，并返回当前用户信息
+- 成功时建立 dshhub Session，并返回当前用户信息
 - 开源版仍保留原始 `/api/v1/auth/local/login`
 
 ### 3.3 代码级扩展点
@@ -101,14 +101,14 @@ public interface DirectAuthProvider {
 - 新增统一会话建立服务 `PlatformSessionService`
 - 新增 `POST /api/v1/auth/session/bootstrap` 协议
 - 新增 `POST /api/v1/auth/direct/login` 协议
-- 新增 `skillhub.auth.direct.enabled` 开关，默认关闭
-- 新增 `skillhub.auth.session-bootstrap.enabled` 开关，默认关闭
+- 新增 `dshhub.auth.direct.enabled` 开关，默认关闭
+- 新增 `dshhub.auth.session-bootstrap.enabled` 开关，默认关闭
 - 前端新增基于运行时配置的账号密码兼容接入层
 - 前端新增基于运行时配置的被动会话兼容入口
 - 前端新增显式按钮和可选自动尝试逻辑，默认都不启用
 - 增加 controller 集成测试，验证：
   - 默认关闭时不会影响现有系统
-  - 启用并提供 authenticator 时可以建立 skillhub Session
+  - 启用并提供 authenticator 时可以建立 dshhub Session
 
 统一会话建立约束：
 
@@ -119,18 +119,18 @@ public interface DirectAuthProvider {
 
 前端运行时配置：
 
-- `SKILLHUB_WEB_AUTH_DIRECT_ENABLED`
-- `SKILLHUB_WEB_AUTH_DIRECT_PROVIDER`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO`
+- `DSHHUB_WEB_AUTH_DIRECT_ENABLED`
+- `DSHHUB_WEB_AUTH_DIRECT_PROVIDER`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO`
 
 使用方式：
 
-1. 若要做密码直连，后端启用 `skillhub.auth.direct.enabled=true`
+1. 若要做密码直连，后端启用 `dshhub.auth.direct.enabled=true`
 2. 私有版提供 `DirectAuthProvider` 实现
-3. 前端设置 `SKILLHUB_WEB_AUTH_DIRECT_*`
-4. 若要做被动会话，后端启用 `skillhub.auth.session-bootstrap.enabled=true`
+3. 前端设置 `DSHHUB_WEB_AUTH_DIRECT_*`
+4. 若要做被动会话，后端启用 `dshhub.auth.session-bootstrap.enabled=true`
 5. 私有版提供 `PassiveSessionAuthenticator` 实现
 6. 前端设置 bootstrap provider 和开关
 7. 登录页显示兼容入口，或在配置允许时自动尝试一次 bootstrap

@@ -37,6 +37,10 @@ vi.mock('@/shared/components/landing-quick-start', () => ({
   LandingQuickStartSection: () => null,
 }))
 
+vi.mock('@/features/client-download/client-download-section', () => ({
+  ClientDownloadSection: () => null,
+}))
+
 vi.mock('@/features/skill/skill-card', () => ({
   SkillCard: () => null,
 }))
@@ -84,7 +88,7 @@ describe('LandingPage', () => {
   it('renders the brand name in the hero section', () => {
     const html = renderToStaticMarkup(<LandingPage />)
 
-    expect(html).toContain('SkillHub')
+    expect(html).toContain('DSHHub')
     expect(html).toContain('landing.experience.heroTitle')
   })
 })

@@ -316,7 +316,7 @@ describe('SuiteEditor', () => {
   })
 
   it('reopens local import after reload when a CREATE operation is stored', () => {
-    window.sessionStorage.setItem('skillhub:suite-bundle-operation:CREATE:new', 'operation-create')
+    window.sessionStorage.setItem('dshhub:suite-bundle-operation:CREATE:new', 'operation-create')
 
     render(<SuiteEditor />)
 
@@ -326,11 +326,11 @@ describe('SuiteEditor', () => {
 
   it('reopens the matching UPDATE import without using another Suite operation', async () => {
     window.sessionStorage.setItem(
-      'skillhub:suite-bundle-operation:UPDATE:@global/starter',
+      'dshhub:suite-bundle-operation:UPDATE:@global/starter',
       'operation-update',
     )
     window.sessionStorage.setItem(
-      'skillhub:suite-bundle-operation:UPDATE:@global/another',
+      'dshhub:suite-bundle-operation:UPDATE:@global/another',
       'operation-other',
     )
     mocks.detail = { data: sourceSuite(['CREATE_VERSION']), isLoading: false, error: null }

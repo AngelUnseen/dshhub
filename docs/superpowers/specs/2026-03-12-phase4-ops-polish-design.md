@@ -375,7 +375,7 @@ POST /api/v1/admin/skills/{id}/unyank/{versionId}
 | 请求方式 | YANKED 版本行为 |
 |----------|----------------|
 | `GET /download`（不带版本号） | 返回最新非 YANKED 的 PUBLISHED 版本 |
-| `GET /versions/{version}/download`（精确版本） | 正常下载，响应头附加 `X-Skillhub-Yanked: true` + `X-Skillhub-Yank-Reason: ...` |
+| `GET /versions/{version}/download`（精确版本） | 正常下载，响应头附加 `X-Dshhub-Yanked: true` + `X-Dshhub-Yank-Reason: ...` |
 | `GET /resolve`（不带版本号） | 返回最新非 YANKED 的 PUBLISHED 版本 |
 | `GET /resolve?version=1.0.0`（精确版本） | 正常解析，响应中标记 `yanked: true` |
 
@@ -457,7 +457,7 @@ management:
       show-details: when_authorized
   metrics:
     tags:
-      application: skillhub
+      application: dshhub
     export:
       prometheus:
         enabled: true
@@ -467,34 +467,34 @@ management:
 
 | 指标名 | 类型 | 标签 | 说明 |
 |--------|------|------|------|
-| `skillhub_skill_publish_total` | Counter | namespace, status | 技能发布计数 |
-| `skillhub_skill_download_total` | Counter | namespace, slug | 技能下载计数 |
-| `skillhub_review_total` | Counter | action(approve/reject), namespace | 审核操作计数 |
-| `skillhub_auth_login_total` | Counter | method(oauth/local), result(success/fail) | 登录计数 |
-| `skillhub_auth_lockout_total` | Counter | — | 账号锁定计数 |
-| `skillhub_search_duration_seconds` | Histogram | — | 搜索耗时分布 |
-| `skillhub_active_sessions` | Gauge | — | 活跃 Session 数 |
+| `dshhub_skill_publish_total` | Counter | namespace, status | 技能发布计数 |
+| `dshhub_skill_download_total` | Counter | namespace, slug | 技能下载计数 |
+| `dshhub_review_total` | Counter | action(approve/reject), namespace | 审核操作计数 |
+| `dshhub_auth_login_total` | Counter | method(oauth/local), result(success/fail) | 登录计数 |
+| `dshhub_auth_lockout_total` | Counter | — | 账号锁定计数 |
+| `dshhub_search_duration_seconds` | Histogram | — | 搜索耗时分布 |
+| `dshhub_active_sessions` | Gauge | — | 活跃 Session 数 |
 
 ### 6.3 实现方式
 
 ```java
 @Component
 @RequiredArgsConstructor
-public class SkillhubMetrics {
+public class DshhubMetrics {
     private final MeterRegistry registry;
 
     public void recordPublish(String namespace, String status) {
-        registry.counter("skillhub_skill_publish_total",
+        registry.counter("dshhub_skill_publish_total",
             "namespace", namespace, "status", status).increment();
     }
 
     public void recordDownload(String namespace, String slug) {
-        registry.counter("skillhub_skill_download_total",
+        registry.counter("dshhub_skill_download_total",
             "namespace", namespace, "slug", slug).increment();
     }
 
     public void recordLogin(String method, String result) {
-        registry.counter("skillhub_auth_login_total",
+        registry.counter("dshhub_auth_login_total",
             "method", method, "result", result).increment();
     }
 }
@@ -655,9 +655,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: skillhub
-      POSTGRES_USER: skillhub
-      POSTGRES_PASSWORD: skillhub
+      POSTGRES_DB: dshhub
+      POSTGRES_USER: dshhub
+      POSTGRES_PASSWORD: dshhub
     ports:
       - "5432:5432"
     volumes:
@@ -691,14 +691,14 @@ services:
       - minio
     environment:
       SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillhub
-      SPRING_DATASOURCE_USERNAME: skillhub
-      SPRING_DATASOURCE_PASSWORD: skillhub
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dshhub
+      SPRING_DATASOURCE_USERNAME: dshhub
+      SPRING_DATASOURCE_PASSWORD: dshhub
       SPRING_DATA_REDIS_HOST: redis
-      SKILLHUB_STORAGE_TYPE: s3
-      SKILLHUB_STORAGE_S3_ENDPOINT: http://minio:9000
-      SKILLHUB_STORAGE_S3_ACCESS_KEY: minioadmin
-      SKILLHUB_STORAGE_S3_SECRET_KEY: minioadmin
+      DSHHUB_STORAGE_TYPE: s3
+      DSHHUB_STORAGE_S3_ENDPOINT: http://minio:9000
+      DSHHUB_STORAGE_S3_ACCESS_KEY: minioadmin
+      DSHHUB_STORAGE_S3_SECRET_KEY: minioadmin
     ports:
       - "8080:8080"
 
@@ -724,7 +724,7 @@ volumes:
 FROM eclipse-temurin:21-jdk-alpine AS backend-build
 WORKDIR /app
 COPY pom.xml .
-COPY skillhub-*/pom.xml ./
+COPY dshhub-*/pom.xml ./
 # Maven 依赖缓存层
 RUN mvn dependency:go-offline -B
 COPY . .
@@ -732,7 +732,7 @@ RUN mvn package -DskipTests -B
 
 FROM eclipse-temurin:21-jre-alpine AS backend
 WORKDIR /app
-COPY --from=backend-build /app/skillhub-app/target/*.jar app.jar
+COPY --from=backend-build /app/dshhub-app/target/*.jar app.jar
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
 
@@ -772,7 +772,7 @@ public class SeedDataRunner implements ApplicationRunner {
         // 创建管理员账号（密码已 BCrypt 哈希）
         var admin = new UserAccount();
         admin.setDisplayName("Admin");
-        admin.setEmail("admin@skillhub.dev");
+        admin.setEmail("admin@dshhub.dev");
         admin.setStatus(UserStatus.ACTIVE);
         userRepo.save(admin);
 
@@ -871,25 +871,25 @@ server {
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: skillhub-backend
+  name: dshhub-backend
   labels:
-    app: skillhub
+    app: dshhub
     component: backend
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: skillhub
+      app: dshhub
       component: backend
   template:
     metadata:
       labels:
-        app: skillhub
+        app: dshhub
         component: backend
     spec:
       containers:
         - name: backend
-          image: skillhub/backend:latest
+          image: dshhub/backend:latest
           ports:
             - containerPort: 8080
           env:
@@ -898,22 +898,22 @@ spec:
             - name: SPRING_DATASOURCE_URL
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-db
+                  name: dshhub-db
                   key: url
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-db
+                  name: dshhub-db
                   key: username
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-db
+                  name: dshhub-db
                   key: password
             - name: SPRING_DATA_REDIS_HOST
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: redis-host
           readinessProbe:
             httpGet:
@@ -943,25 +943,25 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: skillhub-frontend
+  name: dshhub-frontend
   labels:
-    app: skillhub
+    app: dshhub
     component: frontend
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: skillhub
+      app: dshhub
       component: frontend
   template:
     metadata:
       labels:
-        app: skillhub
+        app: dshhub
         component: frontend
     spec:
       containers:
         - name: frontend
-          image: skillhub/frontend:latest
+          image: dshhub/frontend:latest
           ports:
             - containerPort: 80
           resources:
@@ -980,10 +980,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: skillhub-backend
+  name: dshhub-backend
 spec:
   selector:
-    app: skillhub
+    app: dshhub
     component: backend
   ports:
     - port: 8080
@@ -993,10 +993,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: skillhub-frontend
+  name: dshhub-frontend
 spec:
   selector:
-    app: skillhub
+    app: dshhub
     component: frontend
   ports:
     - port: 80
@@ -1011,62 +1011,62 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: skillhub-ingress
+  name: dshhub-ingress
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: "50m"
     nginx.ingress.kubernetes.io/limit-rps: "30"
 spec:
   ingressClassName: nginx
   rules:
-    - host: skillhub.example.com
+    - host: dshhub.example.com
       http:
         paths:
           - path: /api
             pathType: Prefix
             backend:
               service:
-                name: skillhub-backend
+                name: dshhub-backend
                 port:
                   number: 8080
           - path: /oauth2
             pathType: Prefix
             backend:
               service:
-                name: skillhub-backend
+                name: dshhub-backend
                 port:
                   number: 8080
           - path: /login/oauth2
             pathType: Prefix
             backend:
               service:
-                name: skillhub-backend
+                name: dshhub-backend
                 port:
                   number: 8080
           - path: /actuator/prometheus
             pathType: Exact
             backend:
               service:
-                name: skillhub-backend
+                name: dshhub-backend
                 port:
                   number: 8080
           - path: /.well-known
             pathType: Prefix
             backend:
               service:
-                name: skillhub-backend
+                name: dshhub-backend
                 port:
                   number: 8080
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: skillhub-frontend
+                name: dshhub-frontend
                 port:
                   number: 80
   tls:
     - hosts:
-        - skillhub.example.com
-      secretName: skillhub-tls
+        - dshhub.example.com
+      secretName: dshhub-tls
 ```
 
 ### 10.5 ConfigMap & Secret 模板
@@ -1076,7 +1076,7 @@ spec:
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: skillhub-config
+  name: dshhub-config
 data:
   redis-host: "redis-service"
   storage-type: "s3"
@@ -1086,11 +1086,11 @@ data:
 apiVersion: v1
 kind: Secret
 metadata:
-  name: skillhub-db
+  name: dshhub-db
 type: Opaque
 stringData:
-  url: "jdbc:postgresql://postgres-service:5432/skillhub"
-  username: "skillhub"
+  url: "jdbc:postgresql://postgres-service:5432/dshhub"
+  username: "dshhub"
   password: "CHANGE_ME"
 ```
 
@@ -1101,7 +1101,7 @@ stringData:
 ### 11.1 README.md
 
 ```markdown
-# skillhub
+# dshhub
 
 企业级技能注册中心，支持技能发布、版本管理、审核流程和 CLI 工具链。
 
@@ -1128,8 +1128,8 @@ stringData:
 ### 一键启动
 
 \```bash
-git clone https://github.com/your-org/skillhub.git
-cd skillhub
+git clone https://github.com/your-org/dshhub.git
+cd dshhub
 docker compose up -d
 \```
 
@@ -1147,7 +1147,7 @@ docker compose up -d
 docker compose up -d postgres redis minio
 
 # 后端（需要 JDK 21 + Maven）
-cd skillhub-app
+cd dshhub-app
 mvn spring-boot:run -Dspring-boot.run.profiles=local
 
 # 前端（需要 Node.js 20+）
@@ -1169,13 +1169,13 @@ npm run dev
 ## 项目结构
 
 \```
-skillhub/
-├── skillhub-app/          # Spring Boot 启动模块
-├── skillhub-core/         # 领域模型 + 服务
-├── skillhub-infra/        # 基础设施（存储、缓存）
-├── skillhub-security/     # 认证授权
-├── skillhub-api/          # REST Controller
-├── skillhub-common/       # 公共工具
+dshhub/
+├── dshhub-app/          # Spring Boot 启动模块
+├── dshhub-core/         # 领域模型 + 服务
+├── dshhub-infra/        # 基础设施（存储、缓存）
+├── dshhub-security/     # 认证授权
+├── dshhub-api/          # REST Controller
+├── dshhub-common/       # 公共工具
 ├── web/                   # React 前端
 ├── deploy/                # 部署配置（Nginx、K8s）
 └── docs/                  # 设计文档
@@ -1204,7 +1204,7 @@ skillhub/
 ```markdown
 # 贡献指南
 
-感谢你对 skillhub 的关注！以下是参与贡献的流程。
+感谢你对 dshhub 的关注！以下是参与贡献的流程。
 
 ## 开发环境
 
@@ -1278,7 +1278,7 @@ labels: bug
 **环境信息**
 - OS:
 - Browser:
-- skillhub 版本:
+- dshhub 版本:
 - 部署方式（Docker / K8s / 本地开发）:
 
 **截图/日志**
@@ -1407,7 +1407,7 @@ deploy/k8s/secret.yaml
 3. `AdminSkillController`：`/api/v1/admin/skills/{id}/hide|unhide|yank`
 4. `AuditLogQueryService`：多条件查询
 5. `AuditLogController`：`GET /api/v1/admin/audit-logs`
-6. `SkillhubMetrics`：Prometheus 自定义指标
+6. `DshhubMetrics`：Prometheus 自定义指标
 7. Actuator + Micrometer 配置
 
 **前端任务：**

@@ -1,8 +1,8 @@
-# Contributing to SkillHub
+# Contributing to DSHHub
 
 ## Scope
 
-SkillHub is a self-hosted registry for agent skills. Contributions should
+DSHHub is a self-hosted registry for agent skills. Contributions should
 preserve the existing architecture and product direction documented in
 [`docs/`](./docs).
 
@@ -40,7 +40,7 @@ without optional setup.
 
 ### Shared design resources
 
-The [SkillHub design core](design-system/skillhub/README.md) ships with this repository under Apache-2.0, with third-party icon notices retained. Read the relevant theme, component contracts and design rules alongside the frontend engineering conventions. The reader defaults to this versioned core; no private library, editor plugin or local cache is required.
+The [DSHHub design core](design-system/dshhub/README.md) ships with this repository under Apache-2.0, with third-party icon notices retained. Read the relevant theme, component contracts and design rules alongside the frontend engineering conventions. The reader defaults to this versioned core; no private library, editor plugin or local cache is required.
 
 ## Before You Start
 
@@ -143,7 +143,7 @@ privately to the maintainers.
 The **Migration Preflight** workflow reads file metadata for all open PRs on PR
 changes, every six hours, or via **Actions → Migration Preflight → Run workflow**.
 See its Actions run summary for migration numbers introduced by more than one PR.
-It checks `server/skillhub-app/src/main/resources/db/migration/V<n>__*.sql` additions,
+It checks `server/dshhub-app/src/main/resources/db/migration/V<n>__*.sql` additions,
 including renames that introduce a different migration number. Pure renames with
 the same number, modified/deleted migrations and conflicts with migrations already
 merged into the base branch are outside this advisory's scope.

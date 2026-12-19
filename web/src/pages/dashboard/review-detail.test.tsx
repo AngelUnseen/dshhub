@@ -32,8 +32,10 @@ vi.mock('react-i18next', async () => {
   }
 })
 
+const useQueryMock = vi.fn((_options: unknown) => ({ data: undefined, isLoading: false, error: null }))
+
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: undefined, isLoading: false, error: null }),
+  useQuery: (options: unknown) => useQueryMock(options),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
@@ -71,6 +73,7 @@ const useReviewDetailMock = vi.fn<() => unknown>(() => ({
   isLoading: false,
 }))
 
+const useReviewPluginDetailMock = vi.fn<(...args: unknown[]) => unknown>(() => ({}))
 const useReviewSkillDetailMock = vi.fn<(...args: unknown[]) => unknown>(() => ({
   data: {
     skill: {
@@ -140,6 +143,7 @@ vi.mock('@/shared/components/confirm-dialog', () => ({
 
 vi.mock('@/features/review/use-review-detail', () => ({
   useReviewDetail: () => useReviewDetailMock(),
+  useReviewPluginDetail: (...args: unknown[]) => useReviewPluginDetailMock(...args),
   useReviewSkillDetail: (...args: unknown[]) => useReviewSkillDetailMock(...args),
   useReviewAttempts: () => useReviewAttemptsMock(),
   useGithubSyncReviewSource: () => ({ data: undefined, isLoading: false, isError: false }),
@@ -167,6 +171,10 @@ vi.mock('@/features/review/use-review-file', () => ({
 vi.mock('@/api/client', () => ({
   buildApiUrl: (path: string) => path,
   WEB_API_PREFIX: '/api/web',
+  ApiError: class extends Error {
+    constructor(message: string, public status: number) { super(message) }
+  },
+  pluginFilesApi: { reviewContent: vi.fn() },
 }))
 
 import { NamespaceReviewDetailPage, ReviewDetailPage } from './review-detail'
@@ -183,6 +191,7 @@ describe('ReviewDetailPage', () => {
     reviewFileMock.mockReset().mockReturnValue({ data: null, isLoading: false, error: null })
     userMock.platformRoles = ['SKILL_ADMIN']
     useReviewDetailMock.mockReset()
+    useReviewPluginDetailMock.mockReset().mockReturnValue({})
     useReviewSkillDetailMock.mockReset()
     useReviewAttemptsMock.mockReset()
     useSuiteDetailMock.mockReset()
@@ -263,6 +272,161 @@ describe('ReviewDetailPage', () => {
   })
 
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  it('shows the plugin version facts and uses the server decision permission', () => {
+    const data = {
+      id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
+      reviewKind: 'FIRST_PUBLISH',
+      version: '1.2.0', subjectVersionId: 42, status: 'PENDING', canReview: true,
+      submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
+    }
+    useReviewPluginDetailMock.mockReturnValue({ data: {
+      plugin: { id: 21, namespace: 'global', slug: 'demo-plugin', packageName: '@example/demo-plugin',
+        displayName: 'Demo plugin', summary: 'Plugin summary', visibility: 'PUBLIC', avatarUrl: null },
+      versionId: 42, version: '1.2.0', versionStatus: 'PENDING_REVIEW',
+      presentation: { displayName: 'Demo plugin', summary: 'Plugin summary', overview: null, overviewSource: 'NONE' },
+      build: { sourceFingerprint: 'sha256:source-fingerprint', builderImageDigest: null, packageManager: null },
+      visibilityChange: null, comparison: null,
+    } })
+    useReviewDetailMock.mockReturnValue({ data, isLoading: false })
+    const { rerender } = render(<ReviewDetailPage />)
+    expect(useReviewPluginDetailMock).toHaveBeenCalledWith(13, true)
+    expect(screen.getByText('plugin.review.notListed')).toBeTruthy()
+    expect(screen.getByText('@example/demo-plugin')).toBeTruthy()
+    expect(screen.getByText('sha256:source-fingerprint')).toBeTruthy()
+    // 包内文件与技能页同一副骨架：默认收起，展开后才取清单；标签页只剩技能/插件共用的一组。
+    expect(screen.queryByRole('tab', { name: 'plugin.review.files.title' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'review.tabSourceSecurity' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'reviewWorkbench.browseFiles' }))
+    // 清单随审核详情内联下发（与技能侧 files 同位），不再单独请求文件清单。
+    expect(screen.getByRole('heading', { name: 'plugin.review.files.title' })).toBeTruthy()
+    expect(useQueryMock).not.toHaveBeenCalledWith(expect.objectContaining({
+      queryKey: ['plugin-review-files', 42],
+    }))
+    expect(useReviewSkillDetailMock.mock.calls.every(([, enabled]) => enabled === false)).toBe(true)
+    expect((screen.getByRole('button', { name: 'reviewWorkbench.approve.publish' }) as HTMLButtonElement).disabled).toBe(false)
+    useQueryMock.mockClear()
+    useReviewDetailMock.mockReturnValue({ data: { ...data, canReview: false }, isLoading: false })
+    rerender(<ReviewDetailPage />)
+    expect(screen.getByText('reviewWorkbench.viewOnly')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'reviewWorkbench.approve.publish' })).toBeNull()
+    expect(useQueryMock).not.toHaveBeenCalledWith(expect.objectContaining({
+      queryKey: ['plugin-review-files', 42],
+    }))
+    useReviewDetailMock.mockReturnValue({ data: { ...data, status: 'APPROVED' }, isLoading: false })
+    rerender(<ReviewDetailPage />)
+    expect(screen.queryByRole('button', { name: 'reviewWorkbench.approve.publish' })).toBeNull()
+  })
+
+  it('lays the plugin content tab out with the same sections as a skill task', () => {
+    useReviewPluginDetailMock.mockReturnValue({ data: {
+      plugin: { id: 21, namespace: 'global', slug: 'demo-plugin', packageName: '@example/demo-plugin',
+        displayName: 'Demo plugin', summary: 'Plugin summary', visibility: 'PUBLIC',
+        avatarUrl: 'https://cdn.example/avatar.png' },
+      versionId: 42, version: '1.2.0', versionStatus: 'PENDING_REVIEW',
+      presentation: { displayName: 'Demo plugin', summary: 'Plugin summary', overview: '## Overview', overviewSource: 'WEB' },
+      documentationPath: 'README.md', documentationContent: '# Readme',
+      downloadUrl: '/api/v1/reviews/13/download',
+      build: null, visibilityChange: null, comparison: null,
+    } })
+    useReviewDetailMock.mockReturnValue({ data: {
+      id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
+      displayName: 'Demo plugin', summary: 'Plugin summary', version: '1.2.0', subjectVersionId: 42,
+      status: 'PENDING', canReview: true, submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
+    }, isLoading: false })
+    render(<ReviewDetailPage />)
+    // 页头两页同形：版本、可见范围都来自版本详情，不是插件任务就留空。
+    expect(screen.getByText('skillVisibility.PUBLIC')).toBeTruthy()
+    expect(screen.getByText('skillVisibility.title')).toBeTruthy()
+    // 与技能页逐段同构：展示内容页头（含下载包）→ 简要描述 → 可展开包内文件 → 详细概述 → 版本事实。
+    expect(screen.getByRole('heading', { name: 'reviewWorkbench.displayContent' })).toBeTruthy()
+    expect(screen.getByText('reviewWorkbench.boundContent')).toBeTruthy()
+    const download = screen.getByRole('link', { name: 'plugin.review.downloadPackage' }) as HTMLAnchorElement
+    expect(download.getAttribute('href')).toContain('/api/v1/reviews/13/download')
+    expect(screen.getByRole('heading', { name: 'reviewWorkbench.summary' })).toBeTruthy()
+    expect(screen.getByText('Plugin summary')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'reviewWorkbench.overview' })).toBeTruthy()
+    expect(screen.getByText('Overview')).toBeTruthy()
+    const browse = screen.getByRole('button', { name: 'reviewWorkbench.browseFiles' })
+    expect(browse.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByRole('heading', { name: 'plugin.review.versionFacts' })).toBeTruthy()
+    fireEvent.click(browse)
+    expect(browse.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('heading', { name: 'plugin.review.files.title' })).toBeTruthy()
+    // 文件区右侧与技能页一样是说明文档卡，不是「选中文件内容」。
+    expect(screen.getByRole('heading', { name: 'plugin.review.documentationTitle' })).toBeTruthy()
+    expect(screen.getByText('README.md')).toBeTruthy()
+  })
+
+  it('shows the changes tab for a plugin update with recorded baseline facts', () => {
+    useReviewPluginDetailMock.mockReturnValue({ data: {
+      plugin: { id: 21, namespace: 'global', slug: 'demo-plugin', packageName: '@example/demo-plugin',
+        displayName: 'Demo plugin', summary: 'Plugin summary', visibility: 'PUBLIC', avatarUrl: null },
+      versionId: 42, version: '1.2.0', versionStatus: 'PENDING_REVIEW',
+      presentation: { displayName: 'Demo plugin', summary: 'Plugin summary', overview: null, overviewSource: 'NONE' },
+      build: null, visibilityChange: null,
+      comparison: {
+        baseVersion: '1.1.0',
+        baseline: { displayName: 'Demo plugin', summary: 'Old summary', overview: null, overviewSource: 'NONE' },
+        current: { displayName: 'Demo plugin', summary: 'Plugin summary', overview: null, overviewSource: 'NONE' },
+        files: [{ path: 'src/entry.ts', changeType: 'ADDED' }],
+        baselineStats: { fileCount: 12, totalSize: 4096, changelog: null },
+        currentStats: { fileCount: 13, totalSize: 5120, changelog: '新增 src/entry.ts' },
+      },
+    } })
+    useReviewDetailMock.mockReturnValue({ data: {
+      id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
+      displayName: 'Demo plugin', summary: 'Plugin summary', version: '1.2.0', subjectVersionId: 42,
+      reviewKind: 'VERSION_UPDATE', status: 'PENDING', canReview: true,
+      submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
+    }, isLoading: false })
+    render(<ReviewDetailPage />)
+    // 插件有了对照就不再是「只有内容页」：变更页签与技能页同一块面板、同一组版本事实。
+    fireEvent.click(screen.getByRole('tab', { name: 'review.tabChanges' }))
+    expect(screen.getByText('1.1.0')).toBeTruthy()
+    expect(screen.getByText('4.0 KB')).toBeTruthy()
+    expect(screen.getByText('5.0 KB')).toBeTruthy()
+    expect(screen.getAllByText('detail.fileCount')).toHaveLength(2)
+    expect(screen.getByText('reviewWorkbench.fileADDED')).toBeTruthy()
+    expect(screen.getByText('suite.changelog').parentElement?.textContent).toContain('新增 src/entry.ts')
+  })
+
+  it('uses the shared approval wording for a plugin task without a recorded review kind', () => {
+    useReviewPluginDetailMock.mockReturnValue({ data: {
+      plugin: { id: 21, namespace: 'global', slug: 'demo-plugin', packageName: '@example/demo-plugin',
+        displayName: 'Demo plugin', summary: null, visibility: 'PUBLIC', avatarUrl: null },
+      versionId: 42, version: '1.2.0', versionStatus: 'PENDING_REVIEW',
+      presentation: null, build: null, visibilityChange: null, comparison: null,
+    } })
+    useReviewDetailMock.mockReturnValue({ data: {
+      id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
+      version: '1.2.0', subjectVersionId: 42, status: 'PENDING', canReview: true,
+      submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
+    }, isLoading: false })
+    render(<ReviewDetailPage />)
+    expect(screen.getByRole('button', { name: 'reviewWorkbench.approve.plugin' })).toBeTruthy()
+  })
+
+  it('keeps the review task visible and retries when the plugin evidence fails to load', () => {
+    const refetch = vi.fn()
+    const data = {
+      id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
+      displayName: 'Demo plugin', version: '1.2.0', status: 'PENDING', canReview: true,
+      submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
+    }
+    useReviewDetailMock.mockReturnValue({ data, isLoading: false })
+    useReviewPluginDetailMock.mockReturnValue({ isLoading: true, refetch })
+    const { rerender } = render(<ReviewDetailPage />)
+    // 与技能页同形：加载中是一块骨架，不另外写一行「加载中」文案。
+    expect((screen.getByRole('button', { name: 'reviewWorkbench.approve.plugin' }) as HTMLButtonElement).disabled).toBe(true)
+    useReviewPluginDetailMock.mockReturnValue({ isError: true, refetch })
+    rerender(<ReviewDetailPage />)
+    expect(screen.getByText('Demo plugin')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toContain('plugin.review.detailError')
+    expect((screen.getByRole('button', { name: 'reviewWorkbench.approve.plugin' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'reviewWorkbench.retry' }))
+    expect(refetch).toHaveBeenCalledOnce()
+  })
 
   it('clears comment, reject form and confirmation when the route switches to another review', () => {
     const view = render(<ReviewDetailPage />)

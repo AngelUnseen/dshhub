@@ -11,7 +11,7 @@ import { currentPageType } from './app/analytics-page-type'
 import type { AnalyticsAPI } from './features/analytics/types'
 
 declare global {
-  interface Window { skillhubAnalytics?: AnalyticsAPI }
+  interface Window { dshhubAnalytics?: AnalyticsAPI }
 }
 
 initializeTheme()
@@ -28,8 +28,8 @@ async function loadRuntimeConfig() {
 }
 
 function ensureRuntimeConfigFallback() {
-  if (!window.__SKILLHUB_RUNTIME_CONFIG__) {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = {
+  if (!window.__DSHHUB_RUNTIME_CONFIG__) {
+    window.__DSHHUB_RUNTIME_CONFIG__ = {
       apiBaseUrl: '',
       appBaseUrl: '',
       authDirectEnabled: 'false',
@@ -53,6 +53,6 @@ void (async () => {
   const { router } = await import('./app/router')
   const root = document.getElementById('root')
   if (root) afterAppMount(root, () => {
-    window.skillhubAnalytics = installAnalyticsLoader(() => window.__SKILLHUB_RUNTIME_CONFIG__?.analytics, undefined, { currentPageType: () => currentPageType(router) })
+    window.dshhubAnalytics = installAnalyticsLoader(() => window.__DSHHUB_RUNTIME_CONFIG__?.analytics, undefined, { currentPageType: () => currentPageType(router) })
   })
 })()

@@ -89,7 +89,7 @@ finish() {
   [[ "$FAIL" -eq 0 ]]
 }
 
-echo "=== SkillHub Smoke Test ==="
+echo "=== DSHHub Smoke Test ==="
 echo "API target: $BASE_URL"
 echo "Actuator target: $ACTUATOR_BASE_URL"
 echo

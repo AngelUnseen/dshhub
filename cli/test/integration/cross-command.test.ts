@@ -466,7 +466,7 @@ describe('cross-command — metadata.json drift', () => {
 // ---------------------------------------------------------------------------
 
 describe('cross-command — registry priority end-to-end', () => {
-  test('search uses --registry over SKILLHUB_REGISTRY env over default', async () => {
+  test('search uses --registry over DSHHUB_REGISTRY env over default', async () => {
     registry = await startFakeRegistry({
       searchItems: [{ namespace: 'global', slug: 'wins', latestVersion: '1.0.0', summary: 'right one' }]
     })
@@ -476,7 +476,7 @@ describe('cross-command — registry priority end-to-end', () => {
 
     const result = await runCli(
       ['search', '', '--registry', registry.url, '--json'],
-      { SKILLHUB_REGISTRY: registryB.url }
+      { DSHHUB_REGISTRY: registryB.url }
     )
     expect(result.exitCode).toBe(0)
     const items = JSON.parse(result.stdout).items as Array<{ slug: string }>

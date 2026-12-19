@@ -33,9 +33,9 @@ describe('auth commands', () => {
   test('login and logout preserve compatible third-party state', async () => {
     const env = await createTempHome()
     registry = await startFakeRegistry({ token: 'sk_ok', user: { handle: 'u1', displayName: 'User One' } })
-    const thirdPartyUser = { token: 'third-party-token', host: 'https://api.skillhub.cn' }
+    const thirdPartyUser = { token: 'third-party-token', host: 'https://api.dshhub.cn' }
     await Bun.write(`${env.home}/.skillhub/config.json`, JSON.stringify({
-      self_update_url: 'https://skillhub.example.com/version.json',
+      self_update_url: 'https://dshhub.example.com/version.json',
       auto_self_upgrade: false
     }))
     await Bun.write(`${env.home}/.skillhub/credentials.json`, JSON.stringify({ user: thirdPartyUser }))
@@ -46,7 +46,7 @@ describe('auth commands', () => {
     })
     expect(login.exitCode).toBe(0)
     expect(await Bun.file(`${env.home}/.skillhub/config.json`).json()).toEqual({
-      self_update_url: 'https://skillhub.example.com/version.json',
+      self_update_url: 'https://dshhub.example.com/version.json',
       auto_self_upgrade: false,
       registry: registry.url
     })

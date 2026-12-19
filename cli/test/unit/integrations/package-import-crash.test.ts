@@ -10,7 +10,7 @@ test.skipIf(process.platform === 'win32')('killed local import restores private 
   const roots: string[]=[]
   try {
     const cases = await Promise.all(['prepared','after-install'].map(async boundary=>{
-      const root=await realpath(await mkdtemp(join(tmpdir(),'skillhub-import-kill-')));roots.push(root)
+      const root=await realpath(await mkdtemp(join(tmpdir(),'dshhub-import-kill-')));roots.push(root)
       const child=Bun.spawn([process.execPath,fileURLToPath(new URL('../../fixtures/package-import-crash-child.ts',import.meta.url)),root,boundary],{stdout:'pipe',stderr:'pipe'})
       expect(await child.exited).not.toBe(0)
       expect(await new Response(child.stderr).text()).toBe('')

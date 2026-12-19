@@ -1,0 +1,285 @@
+package com.scb.dshhub.service.plugin;
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.namespace.Namespace;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginFile;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
+import com.scb.dshhub.domain.security.SecurityAuditRepository;
+import com.scb.dshhub.dto.PluginFileResponse;
+import com.scb.dshhub.dto.ReviewSkillDetailResponse;
+import com.scb.dshhub.domain.review.ReviewKind;
+import com.scb.dshhub.domain.review.ReviewPermissionChecker;
+import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.review.ReviewTask;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.service.ReviewPluginDetailAppService;
+import com.scb.dshhub.storage.ObjectStorageService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Collections;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/**
+ * 审核详情与暂存包浏览：只认版本，不再有提交单分支。
+ *
+ * <p>文件读取的三层防护（可读性 → 路径语法 → 白名单命中）都在读对象之前，
+ * 字节一致性校验在返回任何内容之前。
+ */
+class ReviewPluginDetailAppServiceTest {
+    private static final Long VERSION_ID = 12L;
+    private static final Long PLUGIN_ID = 14L;
+    private static final Long NAMESPACE_ID = 13L;
+    private static final Long REVIEW_ID = 91L;
+    private static final String VERSION_KEY = "plugin/staging/12/package.tgz";
+    private static final String PATH = "README.md";
+    private static final byte[] ARCHIVE = "staged archive".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
+    private static final String ADMIN_ID = "admin";
+    private static final Map<Long, NamespaceRole> ADMIN_ROLES = Map.of(NAMESPACE_ID, NamespaceRole.ADMIN);
+
+    private final PluginRepository plugins = mock(PluginRepository.class);
+    private final SecurityAuditRepository audits = mock(SecurityAuditRepository.class);
+    private final ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
+    private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
+    private final ReviewPermissionChecker reviewPermissions = mock(ReviewPermissionChecker.class);
+    private final RbacService rbac = mock(RbacService.class);
+    private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
+    private final com.scb.dshhub.domain.plugin.PluginFileRepository files =
+            mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class);
+    private final PluginVersion version = mock(PluginVersion.class);
+    private final Plugin plugin = mock(Plugin.class);
+    private final ObjectStorageService storage = mock(ObjectStorageService.class);
+    private final PluginQueryService pluginQueryService = mock(PluginQueryService.class);
+    private final ObjectMapper mapper = new ObjectMapper();
+    private ReviewPluginDetailAppService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new ReviewPluginDetailAppService(versions, files, reviewTasks, plugins,
+                namespaces, reviewPermissions, rbac, storage, pluginQueryService,
+                mapper,
+                mock(SecurityAuditRepository.class));
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(version.getId()).thenReturn(VERSION_ID);
+        when(version.getPluginId()).thenReturn(PLUGIN_ID);
+        when(version.getVersion()).thenReturn("1.0.0");
+        when(version.getCreatedBy()).thenReturn("author");
+        when(version.getTarballKey()).thenReturn(VERSION_KEY);
+        when(version.getSha512()).thenReturn(sha512(ARCHIVE));
+        when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugin.getId()).thenReturn(PLUGIN_ID);
+        when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
+        when(plugin.getPackageName()).thenReturn("@example/plugin");
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(new Namespace("team", "Team", "owner")));
+        when(storage.exists(VERSION_KEY)).thenReturn(true);
+        when(pluginQueryService.listFiles(version)).thenReturn(List.of(
+                new PluginFile(VERSION_ID, PATH, (long) TEXT.length, "text/plain", sha256(TEXT), "plugins/12/" + PATH)));
+    }
+
+    @Test
+    void assemblesPluginDetailsWithoutInliningScanEvidence() {
+        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author",
+                ReviewKind.FIRST_PUBLISH);
+        when(version.getSha512()).thenReturn(sha512(ARCHIVE));
+
+        var namespace = new Namespace("team", "Team", "owner");
+        var platformRoles = Set.of("SKILL_ADMIN");
+        when(reviewTasks.findById(REVIEW_ID)).thenReturn(Optional.of(task));
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(rbac.getUserRoleCodes("reviewer")).thenReturn(platformRoles);
+        when(reviewPermissions.canViewReview(task, "reviewer", namespace.getType(), Map.of(), platformRoles))
+                .thenReturn(true);
+
+        var detail = service.getReviewPluginDetail(REVIEW_ID, "reviewer", null);
+
+        assertThat(detail.plugin().packageName()).isEqualTo("@example/plugin");
+        assertThat(detail.version()).isEqualTo("1.0.0");
+        assertThat(detail.versionId()).isEqualTo(VERSION_ID);
+        // 扫描证据只有审计接口一个出口；普通版本审核不带任何扫描字段。
+        assertThat(detail.visibilityChange()).isNull();
+        // 内容段与技能侧同一组字段：展示三段带来源，版本信息里没有产物指纹这一格。
+        assertThat(detail.presentation()).isNotNull();
+        // 包内文件清单与技能侧 files 同位内联：审核页不再单独拉清单。
+        assertThat(detail.files())
+                .extracting(entry -> entry.filePath()).containsExactly(PATH);
+        assertThat(detail.comparison()).isNull();
+    }
+
+    @Test
+    void derivesOverviewSourceFromPortalThenPackageThenReadme() {
+        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author",
+                ReviewKind.FIRST_PUBLISH);
+        var namespace = new Namespace("team", "Team", "owner");
+        when(reviewTasks.findById(REVIEW_ID)).thenReturn(Optional.of(task));
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(reviewPermissions.canViewReview(eq(task), eq("reviewer"), eq(namespace.getType()), any(), any()))
+                .thenReturn(true);
+
+        // 门户覆盖 → WEB：审核员据此判断这条概述是发布页填的，不是包里带的。
+        when(version.getParsedMetadataJson()).thenReturn(PluginMetadataJson.toJson(
+                new PluginMetadata("@example/plugin", "summary", "1.0.0", "# Readme", Map.of())
+                        .withPresentation("portal summary", "# Portal overview", null)));
+        var portal = service.getReviewPluginDetail(REVIEW_ID, "reviewer", null);
+        assertThat(portal.presentation().overviewSource()).isEqualTo("WEB");
+        assertThat(portal.presentation().overview()).isEqualTo("# Portal overview");
+        assertThat(portal.presentation().summary()).isEqualTo("portal summary");
+
+        // 包内 dsh.overview → PACKAGE。
+        when(version.getParsedMetadataJson()).thenReturn(PluginMetadataJson.toJson(
+                new PluginMetadata("@example/plugin", "summary", "1.0.0", "# Readme",
+                        Map.of("dsh", Map.of("overview", "# Package overview")))));
+        var packaged = service.getReviewPluginDetail(REVIEW_ID, "reviewer", null);
+        assertThat(packaged.presentation().overviewSource()).isEqualTo("PACKAGE");
+        assertThat(packaged.presentation().overview()).isEqualTo("# Package overview");
+
+        // 只有 README 正文 → README，概述就是正文。
+        when(version.getParsedMetadataJson()).thenReturn(PluginMetadataJson.toJson(
+                new PluginMetadata("@example/plugin", "summary", "1.0.0", "# Readme", Map.of())));
+        var readme = service.getReviewPluginDetail(REVIEW_ID, "reviewer", null);
+        assertThat(readme.presentation().overviewSource()).isEqualTo("README");
+        assertThat(readme.presentation().overview()).isEqualTo("# Readme");
+    }
+
+    @Test
+    void comparesPresentationAndFilesAgainstTheLatestPublishedVersion() {
+        long baselineId = 43L;
+        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author",
+                ReviewKind.VERSION_UPDATE);
+        var namespace = new Namespace("team", "Team", "owner");
+        when(reviewTasks.findById(REVIEW_ID)).thenReturn(Optional.of(task));
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(reviewPermissions.canViewReview(eq(task), eq("reviewer"), eq(namespace.getType()), any(), any()))
+                .thenReturn(true);
+        when(version.getParsedMetadataJson()).thenReturn(PluginMetadataJson.toJson(
+                new PluginMetadata("@example/plugin", "new summary", "1.0.0", "# New readme", Map.of())));
+        var baseline = mock(PluginVersion.class);
+        when(baseline.getVersion()).thenReturn("0.9.0");
+        when(baseline.getFileCount()).thenReturn(2);
+        when(baseline.getTotalSize()).thenReturn(15L);
+        when(baseline.getChangelog()).thenReturn("previous release");
+        when(version.getFileCount()).thenReturn(7);
+        when(version.getTotalSize()).thenReturn(2048L);
+        when(version.getChangelog()).thenReturn("adds added.txt");
+        when(baseline.getParsedMetadataJson()).thenReturn(PluginMetadataJson.toJson(
+                new PluginMetadata("@example/plugin", "old summary", "0.9.0", "# Old readme", Map.of())));
+        when(plugin.getLatestVersionId()).thenReturn(baselineId);
+        when(versions.findById(baselineId)).thenReturn(Optional.of(baseline));
+        when(files.findByVersionId(baselineId)).thenReturn(List.of(
+                new PluginFile(baselineId, "package.json", 10L, "application/json", "sha-old", "k1"),
+                new PluginFile(baselineId, "gone.txt", 5L, "text/plain", "sha-gone", "k2")));
+        when(files.findByVersionId(VERSION_ID)).thenReturn(List.of(
+                new PluginFile(VERSION_ID, "package.json", 12L, "application/json", "sha-new", "k3"),
+                new PluginFile(VERSION_ID, "added.txt", 8L, "text/plain", "sha-added", "k4")));
+
+        var detail = service.getReviewPluginDetail(REVIEW_ID, "reviewer", null);
+
+        assertThat(detail.comparison()).isNotNull();
+        assertThat(detail.comparison().baseVersion()).isEqualTo("0.9.0");
+        assertThat(detail.comparison().baseline().summary()).isEqualTo("old summary");
+        assertThat(detail.comparison().current().summary()).isEqualTo("new summary");
+        // 文件级增删改按路径对齐，内容用 sha256 判定。
+        assertThat(detail.comparison().files())
+                .extracting(ReviewSkillDetailResponse.FileChange::path, ReviewSkillDetailResponse.FileChange::changeType)
+                .containsExactly(
+                        tuple("added.txt", "ADDED"),
+                        tuple("gone.txt", "REMOVED"),
+                        tuple("package.json", "MODIFIED"));
+        // 版本事实随对照一起给出：两侧条目数 / 体积，外加本次提交填的变更说明。
+        assertThat(detail.comparison().baselineStats())
+                .isEqualTo(new ReviewSkillDetailResponse.VersionStats(2, 15L, "previous release"));
+        assertThat(detail.comparison().currentStats())
+                .isEqualTo(new ReviewSkillDetailResponse.VersionStats(7, 2048L, "adds added.txt"));
+    }
+
+    @Test
+    void pluginDetailChecksViewAccessBeforeReadingEvidence() {
+        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author",
+                ReviewKind.FIRST_PUBLISH);
+        var namespace = new Namespace("team", "Team", "owner");
+        when(reviewTasks.findById(REVIEW_ID)).thenReturn(Optional.of(task));
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(rbac.getUserRoleCodes("outsider")).thenReturn(Set.of());
+
+        assertThrows(DomainForbiddenException.class,
+                () -> service.getReviewPluginDetail(REVIEW_ID, "outsider", Map.of()));
+        verifyNoInteractions(plugins, audits);
+    }
+
+    @Test
+    void pluginDetailRejectsOtherReviewSubjectsLikeSkillSide() {
+        var task = ReviewTask.forSuiteVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author");
+        var namespace = new Namespace("team", "Team", "owner");
+        when(reviewTasks.findById(REVIEW_ID)).thenReturn(Optional.of(task));
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(rbac.getUserRoleCodes("author")).thenReturn(Set.of());
+        when(reviewPermissions.canViewReview(task, "author", namespace.getType(), Map.of(), Set.of()))
+                .thenReturn(true);
+
+        assertStatus(400, () -> service.getReviewPluginDetail(REVIEW_ID, "author", Map.of()));
+        verifyNoInteractions(plugins, audits);
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static String sha512(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-512").digest(bytes));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static void assertStatus(int status, Runnable operation) {
+        assertThat(assertThrows(LocalizedDomainException.class, operation::run).statusCode()).isEqualTo(status);
+    }
+
+
+}

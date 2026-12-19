@@ -19,7 +19,7 @@ trap cleanup EXIT
 if [[ -n "${SCANNER_IMAGE:-}" ]]; then
   IMAGE="$SCANNER_IMAGE"
 else
-  IMAGE="skillhub-scanner-contract-test:$(date +%s)"
+  IMAGE="dshhub-scanner-contract-test:$(date +%s)"
   docker build -t "$IMAGE" "$REPO_ROOT/scanner"
 fi
 
@@ -131,7 +131,7 @@ import uuid
 from pathlib import Path
 
 url, archive_path, output_path = sys.argv[1:]
-boundary = "----skillhub-" + uuid.uuid4().hex
+boundary = "----dshhub-" + uuid.uuid4().hex
 archive = Path(archive_path).read_bytes()
 prefix = (
     f"--{boundary}\r\n"
@@ -180,7 +180,7 @@ if not any(finding.get("category") == "hardcoded_secrets" for finding in payload
 PY
 }
 
-MAIN_CONTAINER="skillhub-scanner-contract-main-$$"
+MAIN_CONTAINER="dshhub-scanner-contract-main-$$"
 start_scanner "$MAIN_CONTAINER"
 MAIN_PORT="$SCANNER_PORT"
 MAIN_URL="http://127.0.0.1:$MAIN_PORT"
@@ -193,8 +193,8 @@ from fastapi import APIRouter, FastAPI, Response
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from skill_scanner.core.analyzers.llm_analyzer import LLMProvider
-import skillhub_scanner_app as scanner_app
-from skillhub_scanner_app import _redact_supported_tokens
+import dshhub_scanner_app as scanner_app
+from dshhub_scanner_app import _redact_supported_tokens
 
 canaries = {
     "aws": "AKIA1234567890ABCDEF",
@@ -274,13 +274,13 @@ finally:
 PY
 
 docker exec "$MAIN_CONTAINER" python -c \
-  'from pathlib import Path; Path("/tmp/skillhub-scanner-runtime/stale-after-timeout").write_text("stale")'
+  'from pathlib import Path; Path("/tmp/dshhub-scanner-runtime/stale-after-timeout").write_text("stale")'
 docker restart "$MAIN_CONTAINER" >/dev/null
 MAIN_PORT="$(docker port "$MAIN_CONTAINER" 8000/tcp | awk -F: 'END {print $NF}')"
 MAIN_URL="http://127.0.0.1:$MAIN_PORT"
 wait_for_health "$MAIN_URL"
 docker exec "$MAIN_CONTAINER" python -c \
-  'from pathlib import Path; assert not Path("/tmp/skillhub-scanner-runtime/stale-after-timeout").exists()'
+  'from pathlib import Path; assert not Path("/tmp/dshhub-scanner-runtime/stale-after-timeout").exists()'
 
 post_zip "$MAIN_URL" "$TMP_DIR/safe.zip" "$TMP_DIR/safe.json"
 post_zip "$MAIN_URL" "$TMP_DIR/javascript-secret.zip" "$TMP_DIR/javascript-secret.json"
@@ -342,10 +342,10 @@ for path in [*root.glob("*.json"), root / "main-container.log"]:
             )
 PY
 
-LOCAL_CONTAINER="skillhub-scanner-contract-local-$$"
+LOCAL_CONTAINER="dshhub-scanner-contract-local-$$"
 start_scanner "$LOCAL_CONTAINER" \
-  -e SKILL_SCANNER_ALLOWED_ROOTS=/tmp/skillhub-scans \
-  -v "$TMP_DIR/local-scan:/tmp/skillhub-scans:ro"
+  -e SKILL_SCANNER_ALLOWED_ROOTS=/tmp/dshhub-scans \
+  -v "$TMP_DIR/local-scan:/tmp/dshhub-scans:ro"
 LOCAL_PORT="$SCANNER_PORT"
 LOCAL_URL="http://127.0.0.1:$LOCAL_PORT"
 wait_for_health "$LOCAL_URL"
@@ -373,7 +373,7 @@ def scan(path):
         return error.code, json.loads(error.read())
 
 
-inside_status, inside = scan("/tmp/skillhub-scans/contract-skill")
+inside_status, inside = scan("/tmp/dshhub-scans/contract-skill")
 if inside_status != 200 or not isinstance(inside, dict):
     raise SystemExit(f"allowed local scan failed: HTTP {inside_status}: {inside!r}")
 outside_status, outside = scan("/etc")

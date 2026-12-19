@@ -11,4 +11,4 @@
 
 按需读：[API](../backend/api-contracts.md)、[事务并发](../backend/transactions-and-concurrency.md)、[请求](../frontend/hook-guidelines.md)、[测试](../testing/index.md)、[部署](../deployment/index.md)。业务状态与权限引用正式 docs/OpenSpec。
 
-经验写回所属专题，包含触发、原因、预防、测试锚点。上游 Trellis 平台模板、文档站和升级实现不是 SkillHub 项目规则。
+经验写回所属专题，包含触发、原因、预防、测试锚点。上游 Trellis 平台模板、文档站和升级实现不是 DSHHub 项目规则。

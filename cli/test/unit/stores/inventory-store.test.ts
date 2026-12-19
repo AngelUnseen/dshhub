@@ -8,7 +8,7 @@ import type { Inventory } from '../../../src/stores/inventory-store'
 import { InventoryStore } from '../../../src/stores/inventory-store'
 
 function makeTempHome() {
-  return mkdtemp(join(tmpdir(), 'skillhub-store-test-'))
+  return mkdtemp(join(tmpdir(), 'dshhub-store-test-'))
 }
 
 function makeTarget(slug: string) {

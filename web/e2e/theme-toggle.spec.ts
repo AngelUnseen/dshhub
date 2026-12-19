@@ -76,7 +76,7 @@ test.describe('Light and dark theme', () => {
       })
       observer.observe(document, { childList: true, subtree: true })
       if (!window.sessionStorage.getItem('theme-test-initialized')) {
-        window.localStorage.removeItem('skillhub-theme')
+        window.localStorage.removeItem('dshhub-theme')
         window.sessionStorage.setItem('theme-test-initialized', 'true')
       }
     })
@@ -104,7 +104,7 @@ test.describe('Light and dark theme', () => {
               eventType: 'REVIEW_SUBMITTED',
               title: 'Theme notification fixture',
               bodyJson: JSON.stringify({ skillName: 'Theme preview', version: '1.0.0' }),
-              targetRoute: '/search',
+              targetRoute: '/skills',
               status: 'UNREAD',
               createdAt: '2026-09-01T00:00:00Z',
             }],
@@ -130,7 +130,7 @@ test.describe('Light and dark theme', () => {
     await expect(themeSwitch).toHaveAttribute('aria-checked', 'true')
     await expect.poll(() => header.evaluate((element) => getComputedStyle(element).backgroundColor))
       .not.toBe(lightHeaderBackground)
-    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('skillhub-theme'))).toBe('dark')
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('dshhub-theme'))).toBe('dark')
     const destructiveContrast = await page.evaluate(() => {
       const probe = document.createElement('button')
       probe.className = 'bg-destructive text-destructive-foreground'
@@ -168,7 +168,7 @@ test.describe('Light and dark theme', () => {
     ).__themeAtFirstReactContent)).toBe(true)
 
     await page.getByRole('link', { name: 'Skill Marketplace', exact: true }).first().click()
-    await expect(page).toHaveURL(/\/search(?:\?|$)/)
+    await expect(page).toHaveURL(/\/skills(?:\?|$)/)
     await expect(page.locator('html')).toHaveClass(/dark/)
     await expect(getSearchInput(page)).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

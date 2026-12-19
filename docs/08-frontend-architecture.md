@@ -1,4 +1,4 @@
-# skillhub 前端架构设计
+# dshhub 前端架构设计
 
 ## 1 技术栈
 
@@ -27,8 +27,8 @@
 | 页面 | 路径 | 说明 |
 |------|------|------|
 | 首页 | `/` | 精选/热门/最新、搜索入口 |
-| 搜索页 | `/search` | 关键词搜索 + 过滤 + 排序 |
-| 技能套件市场 | `/suites` | 浏览和搜索已发布的技能套件 |
+| 技能市场 | `/skills` | 关键词搜索 + 过滤 + 排序；页内两个 Tab：SkillHub（技能）与套件（`?tab=suites`） |
+| 技能套件市场 | `/skills?tab=suites` | 技能市场页的「套件」Tab，浏览和搜索已发布的技能套件；旧地址 `/suites` 跳转至此 |
 | 技能套件详情 | `/suite/{namespace}/{slug}` | 套件说明、成员技能和安装计划 |
 | 命名空间主页 | `/@{namespace}` | 空间介绍 + 技能列表 |
 | 技能详情页 | `/@{namespace}/{slug}` | README 渲染、版本、评分、收藏、下载 |
@@ -42,7 +42,7 @@
 |------|------|------|
 | 我的技能 | `/dashboard/skills` | 我发布的技能 + 统一生命周期状态 |
 | 我的技能套件 | `/dashboard/suites` | 创建和管理我维护的技能套件 |
-| 发布技能 | `/dashboard/publish` | zip 上传 + 预览 + 提交审核 |
+| 发布技能 | `/dashboard/skills/publish` | zip 上传 + 预览 + 提交审核 |
 | 我的收藏 | `/dashboard/stars` | 收藏列表 |
 | Token 管理 | `/dashboard/tokens` | 创建/查看/吊销 |
 | 我的命名空间 | `/dashboard/namespaces` | 参与的命名空间 |
@@ -131,7 +131,7 @@ window.location.href = "/oauth2/authorization/github"
 
 - `POST /api/v1/auth/session/bootstrap`
 
-该接口在开源版默认关闭；私有版启用后，前端可在检测到用户未登录时主动调用一次，以尝试将外部 SSO Cookie 换成 skillhub Session。该流程必须保持显式触发，不默认依赖全局透明拦截器。
+该接口在开源版默认关闭；私有版启用后，前端可在检测到用户未登录时主动调用一次，以尝试将外部 SSO Cookie 换成 dshhub Session。该流程必须保持显式触发，不默认依赖全局透明拦截器。
 
 前端兼容接入层约束如下：
 
@@ -145,11 +145,11 @@ window.location.href = "/oauth2/authorization/github"
 
 前端运行时配置项：
 
-- `SKILLHUB_WEB_AUTH_DIRECT_ENABLED`
-- `SKILLHUB_WEB_AUTH_DIRECT_PROVIDER`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO`
+- `DSHHUB_WEB_AUTH_DIRECT_ENABLED`
+- `DSHHUB_WEB_AUTH_DIRECT_PROVIDER`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO`
 
 推荐策略：
 
@@ -189,7 +189,7 @@ window.location.href = "/oauth2/authorization/github"
 
 ## 7 关键交互
 
-**技能详情页**：SKILL.md Markdown 渲染、右侧信息栏（版本/下载量/评分/收藏/标签/空间）、版本切换、安装命令一键复制（同时展示 skillhub CLI 格式 `install @namespace/slug` 和 ClawHub CLI 格式 `install canonical-slug`）。匿名用户可浏览和下载，收藏/评分按钮提示登录。
+**技能详情页**：SKILL.md Markdown 渲染、右侧信息栏（版本/下载量/评分/收藏/标签/空间）、版本切换、安装命令一键复制（同时展示 dshhub CLI 格式 `install @namespace/slug` 和 ClawHub CLI 格式 `install canonical-slug`）。匿名用户可浏览和下载，收藏/评分按钮提示登录。
 
 **搜索页**：实时搜索（debounce 300ms）、技能卡片、排序（相关度/下载量/评分/最新）、命名空间过滤。匿名用户可搜索 PUBLIC 技能。注意：一期搜索仅基于 latest 版本内容，不支持按 tag/version 搜索（详见 `04-search-architecture.md` 5.1 节）。
 

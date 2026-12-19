@@ -23,7 +23,9 @@ export function FindingItem({ finding, compact = false }: FindingItemProps) {
         )}
       </div>
 
-      <p className="text-sm text-foreground">{finding.title}</p>
+      {finding.title && finding.title !== finding.ruleId && (
+        <p className="text-sm text-foreground">{finding.title}</p>
+      )}
 
       {finding.message && (
         <p className="text-sm text-muted-foreground">{finding.message}</p>

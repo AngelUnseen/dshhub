@@ -53,7 +53,7 @@
   - `SkillPublishService.java`（375-388、472-480、575-617、705-726、820-826、852、868、1020-1024、1058、1254、1312-1326）
   - `SkillLifecycleProjectionService.java:196`
   - `NamespaceService.java:56`：**保留** `"github"` 保留 slug 逻辑判断，仅确认无编译依赖后按需清理
-- [x] 3.12 改 `skillhub-search` 3 个文件：`SkillSearchSource.java`（删 `GITHUB`）、`PostgresFullTextQueryService.java`（128-130）、`PostgresFullTextQueryServiceTest.java`（48-51）
+- [x] 3.12 改 `skillhub-search` 3 个文件：`SkillSearchSource.java`（删 `GITHUB`）、`PostgresSkillFullTextQueryService.java`（128-130）、`PostgresSkillFullTextQueryServiceTest.java`（48-51）
 - [x] 3.13 改 `skillhub-auth/.../RouteSecurityPolicyRegistry.java`：移除 138-142、315-316、343-345 的 github-repositories 路由策略。**`GitHubClaimsExtractor` 保留不动**
 - [x] 3.14 改写 `GithubMainUpgradeCompatibilityTest.java`
   - 删除 45 行 `github_sync_managed` 断言、51 行 `namespace.slug='github'` 断言

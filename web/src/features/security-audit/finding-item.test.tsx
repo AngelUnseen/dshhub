@@ -75,6 +75,14 @@ describe('FindingItem', () => {
     )
   })
 
+  it('omits the title paragraph when title duplicates ruleId', () => {
+    const html = renderToStaticMarkup(
+      <FindingItem finding={createFinding({ ruleId: 'network', title: 'network' })} />
+    )
+
+    expect(html.match(/network/g)).toHaveLength(1)
+  })
+
   it('renders the message when present', () => {
     const finding = createFinding({ message: 'Use parameterized queries' })
     const html = renderToStaticMarkup(<FindingItem finding={finding} />)

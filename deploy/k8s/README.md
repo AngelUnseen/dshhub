@@ -1,6 +1,6 @@
 # Kubernetes 部署指南
 
-本文档说明如何在 Kubernetes 集群中部署 SkillHub。
+本文档说明如何在 Kubernetes 集群中部署 DSHHub。
 
 ## 前置条件
 
@@ -38,7 +38,7 @@ deploy/k8s/
 ### 1. 创建命名空间
 
 ```bash
-kubectl create namespace skillhub
+kubectl create namespace dshhub
 ```
 
 ### 2. 配置 Secret
@@ -94,11 +94,11 @@ redis-port: "6379"
 ```yaml
 redis-cluster-nodes: "redis-0.example.com:6379,redis-1.example.com:6379,redis-2.example.com:6379"
 redis-cluster-max-redirects: "5"
-redis-username: "skillhub"
+redis-username: "dshhub"
 redis-ssl-enabled: "true"
 redis-connect-timeout: "5s"
 redis-timeout: "3s"
-redis-client-name: "skillhub"
+redis-client-name: "dshhub"
 ```
 
 所有 Cluster 节点通告的地址都必须能从 Server Pod 访问。Redis Cluster 只支持
@@ -108,7 +108,7 @@ redis-client-name: "skillhub"
 Cluster 和单机 host/port：
 
 ```yaml
-redis-username: "skillhub"
+redis-username: "dshhub"
 redis-sentinel-master: "mymaster"
 redis-sentinel-nodes: "sentinel-0.example.com:26379,sentinel-1.example.com:26379,sentinel-2.example.com:26379"
 redis-sentinel-username: "sentinel-user"
@@ -117,7 +117,7 @@ redis-sentinel-check-list: "true"
 
 2. 修改 `base/secret.yaml` 中的数据库和 Redis 凭据：
 ```yaml
-spring-datasource-url: jdbc:postgresql://your-postgres-host:5432/skillhub
+spring-datasource-url: jdbc:postgresql://your-postgres-host:5432/dshhub
 redis-password: your-redis-password
 redis-sentinel-password: your-sentinel-password
 ```
@@ -131,10 +131,10 @@ kubectl apply -k overlays/external/
 
 ```bash
 # 检查 Pod 状态
-kubectl get pods -n skillhub
+kubectl get pods -n dshhub
 
 # 等待所有 Pod 就绪
-kubectl wait --for=condition=ready pod --all -n skillhub --timeout=300s
+kubectl wait --for=condition=ready pod --all -n dshhub --timeout=300s
 ```
 
 ### 5. 访问服务
@@ -143,10 +143,10 @@ kubectl wait --for=condition=ready pod --all -n skillhub --timeout=300s
 
 ```bash
 # 前端
-kubectl port-forward svc/skillhub-web -n skillhub 8080:80
+kubectl port-forward svc/dshhub-web -n dshhub 8080:80
 
 # 后端 API
-kubectl port-forward svc/skillhub-server -n skillhub 8081:8080
+kubectl port-forward svc/dshhub-server -n dshhub 8081:8080
 ```
 
 访问 http://localhost:8080
@@ -168,10 +168,10 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                        skillhub namespace                    │
+│                        dshhub namespace                    │
 ├─────────────────────────────────────────────────────────────┤
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐  │
-│  │ skillhub-web│  │skillhub-    │  │ skillhub-scanner    │  │
+│  │ dshhub-web│  │dshhub-    │  │ dshhub-scanner    │  │
 │  │   (前端)    │  │  server     │  │    (扫描器)         │  │
 │  │   :80       │  │  (后端)     │  │     :8000           │  │
 │  └─────────────┘  │   :8080     │  └─────────────────────┘  │
@@ -187,7 +187,7 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 │                                                              │
 │  ┌─────────────────────────────────────────────────────────┐ │
 │  │              PersistentVolumeClaims                      │ │
-│  │  - skillhub-storage-pvc (10Gi)                          │ │
+│  │  - dshhub-storage-pvc (10Gi)                          │ │
 │  │  - postgres-data-0 (10Gi) - with-infra only             │ │
 │  │  - redis-data-0 (5Gi) - with-infra only                 │ │
 │  └─────────────────────────────────────────────────────────┘ │
@@ -213,10 +213,10 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 | redis-connect-timeout | 未设置 | Redis 建连超时 |
 | redis-timeout | 未设置 | Redis 命令超时 |
 | redis-client-name | 未设置 | Redis 客户端名称 |
-| storage-base-path | /var/lib/skillhub/storage | 技能存储路径 |
-| skillhub-storage-provider | local | 存储类型（local/s3） |
+| storage-base-path | /var/lib/dshhub/storage | 技能存储路径 |
+| dshhub-storage-provider | local | 存储类型（local/s3） |
 | skill-scanner-enabled | true | 是否启用扫描器 |
-| skill-scanner-url | http://skillhub-scanner:8000 | 扫描器地址 |
+| skill-scanner-url | http://dshhub-scanner:8000 | 扫描器地址 |
 | skill-scanner-mode | upload | 扫描模式 |
 | bootstrap-admin-enabled | true | 是否创建默认管理员 |
 | bootstrap-admin-user-id | docker-admin | 管理员用户 ID |
@@ -245,7 +245,7 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 
 **本地存储（默认）**
 
-默认使用本地文件存储，数据保存在 PVC `skillhub-storage-pvc` 中。
+默认使用本地文件存储，数据保存在 PVC `dshhub-storage-pvc` 中。
 
 **S3/OSS 存储**
 
@@ -253,22 +253,22 @@ kubectl apply -k overlays/with-infra/  # 或 overlays/external/
 
 1. 修改 ConfigMap：
 ```yaml
-skillhub-storage-provider: s3
+dshhub-storage-provider: s3
 ```
 
 2. 在 Secret 中添加：
 ```yaml
-skillhub-storage-s3-access-key: your-access-key
-skillhub-storage-s3-secret-key: your-secret-key
+dshhub-storage-s3-access-key: your-access-key
+dshhub-storage-s3-secret-key: your-secret-key
 ```
 
 3. 在 backend-deployment.yaml 中添加环境变量：
 ```yaml
-- name: SKILLHUB_STORAGE_S3_ENDPOINT
+- name: DSHHUB_STORAGE_S3_ENDPOINT
   value: https://oss-cn-shanghai.aliyuncs.com
-- name: SKILLHUB_STORAGE_S3_BUCKET
-  value: skillhub-prod
-- name: SKILLHUB_STORAGE_S3_REGION
+- name: DSHHUB_STORAGE_S3_BUCKET
+  value: dshhub-prod
+- name: DSHHUB_STORAGE_S3_REGION
   value: cn-shanghai
 ```
 
@@ -276,7 +276,7 @@ skillhub-storage-s3-secret-key: your-secret-key
 
 | PVC | 大小 | 说明 |
 |-----|------|------|
-| skillhub-storage-pvc | 10Gi | 技能文件存储 |
+| dshhub-storage-pvc | 10Gi | 技能文件存储 |
 | postgres-data-0 | 10Gi | PostgreSQL 数据（with-infra only） |
 | redis-data-0 | 5Gi | Redis 数据（with-infra only） |
 
@@ -290,9 +290,9 @@ skillhub-storage-s3-secret-key: your-secret-key
 
 | 组件 | 镜像 |
 |---|---|
-| 后端服务 | ghcr.io/iflytek/skillhub-server:latest |
-| 前端服务 | ghcr.io/iflytek/skillhub-web:latest |
-| 扫描器 | ghcr.io/iflytek/skillhub-scanner:latest |
+| 后端服务 | ghcr.io/iflytek/dshhub-server:latest |
+| 前端服务 | ghcr.io/iflytek/dshhub-web:latest |
+| 扫描器 | ghcr.io/iflytek/dshhub-scanner:latest |
 | PostgreSQL | postgres:16-alpine |
 | Redis | redis:7-alpine |
 
@@ -311,7 +311,7 @@ skillhub-storage-s3-secret-key: your-secret-key
 
 ```bash
 # 检查 PVC 是否绑定
-kubectl get pvc -n skillhub
+kubectl get pvc -n dshhub
 
 # 检查节点资源
 kubectl describe node <node-name>
@@ -326,30 +326,30 @@ kubectl create secret docker-registry ghcr-secret \
   --docker-server=ghcr.io \
   --docker-username=<GitHub用户名> \
   --docker-password=<GitHub Token> \
-  -n skillhub
+  -n dshhub
 ```
 
 ### 数据库连接失败
 
 ```bash
 # 检查 PostgreSQL 是否就绪
-kubectl logs postgres-0 -n skillhub
+kubectl logs postgres-0 -n dshhub
 
 # 检查 Secret 配置
-kubectl get secret skillhub-secret -n skillhub -o yaml
+kubectl get secret dshhub-secret -n dshhub -o yaml
 ```
 
 ### 查看日志
 
 ```bash
 # 后端日志
-kubectl logs -l app.kubernetes.io/name=skillhub-server -n skillhub -f
+kubectl logs -l app.kubernetes.io/name=dshhub-server -n dshhub -f
 
 # 前端日志
-kubectl logs -l app.kubernetes.io/name=skillhub-web -n skillhub -f
+kubectl logs -l app.kubernetes.io/name=dshhub-web -n dshhub -f
 
 # 扫描器日志
-kubectl logs -l app.kubernetes.io/name=skillhub-scanner -n skillhub -f
+kubectl logs -l app.kubernetes.io/name=dshhub-scanner -n dshhub -f
 ```
 
 ## 清理
@@ -359,5 +359,5 @@ kubectl logs -l app.kubernetes.io/name=skillhub-scanner -n skillhub -f
 kubectl delete -k overlays/with-infra/  # 或 overlays/external/
 
 # 删除命名空间
-kubectl delete namespace skillhub
+kubectl delete namespace dshhub
 ```

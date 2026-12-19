@@ -11,7 +11,7 @@ interface BrandMarkProps {
 }
 
 /**
- * 统一展示 SkillHub 项目头像，复用 public/favicon.svg 避免首页、页脚重复绘制字母占位图标。
+ * 统一展示 DSHHub 项目头像，复用 public/favicon.svg 避免首页、页脚重复绘制字母占位图标。
  */
 export function BrandMark({ className, imageClassName, alt }: BrandMarkProps) {
   const { settings } = useSitePresentation()
@@ -23,7 +23,7 @@ export function BrandMark({ className, imageClassName, alt }: BrandMarkProps) {
       <img
         src={src}
         onError={() => setFailedUrl(configured)}
-        alt={alt ?? settings.siteName ?? 'SkillHub'}
+        alt={alt ?? settings.siteName ?? 'DSHHub'}
         className={cn('h-full w-full object-contain', imageClassName)}
       />
     </span>

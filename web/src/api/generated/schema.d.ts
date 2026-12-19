@@ -266,6 +266,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/labels/{labelSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["attachLabel_2"];
+        post?: never;
+        delete: operations["detachLabel_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/labels/{labelSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["attachLabel_3"];
+        post?: never;
+        delete: operations["detachLabel_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/{id}/read": {
         parameters: {
             query?: never;
@@ -719,6 +751,38 @@ export interface paths {
         put: operations["updateSortOrder"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-downloads/releases/{releaseId}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["setPublication"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-downloads/platforms/{platformId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["updatePlatform"];
+        post?: never;
+        delete: operations["deletePlatform"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2230,6 +2294,486 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/visibility/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/visibility/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["yankVersion_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["yankVersion_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/withdraw-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawReview_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/withdraw-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawReview_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryPublish_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/rerelease": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rereleaseVersion_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/rerelease": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rereleaseVersion_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unarchivePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unarchivePlugin_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitForReview_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitForReview_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/prompt-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordPromptCopy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/prompt-copies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordPromptCopy_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/confirm-publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmPublish_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/confirm-publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmPublish_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["save"];
+        delete: operations["delete_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["save_1"];
+        delete: operations["delete_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archivePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archivePlugin_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publish_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publish_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespaceSlug}/{slug}/versions/{version}/security-audit/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retrySecurityScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespaceSlug}/{slug}/versions/{version}/security-audit/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retrySecurityScan_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/package-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewPackage_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/package-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewPackage_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/avatar-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upload_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/avatar-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upload_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notification-email-contact/verify": {
         parameters: {
             query?: never;
@@ -2873,7 +3417,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["retrySecurityScan"];
+        post: operations["retrySecurityScan_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2905,7 +3449,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["publish_2"];
+        post: operations["publish_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3072,6 +3616,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listUsers"];
+        put?: never;
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{userId}/password-reset": {
         parameters: {
             query?: never;
@@ -3179,7 +3739,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Upload a public branding image (PNG or JPEG, up to 2 MiB and 1024 pixels per side) */
-        post: operations["upload_2"];
+        post: operations["upload_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3227,7 +3787,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["yankVersion_2"];
+        post: operations["yankVersion_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3340,6 +3900,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["approve_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plugins/{pluginId}/unhide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unhidePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plugins/{pluginId}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hidePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plugins/versions/{versionId}/yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["yankVersion_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3482,9 +4090,57 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels_2"];
+        get: operations["listLabels_4"];
         put?: never;
         post: operations["createLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-downloads/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-downloads/platforms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createPlatform"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-downloads/platforms/{platformId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["movePlatform"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3564,7 +4220,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["publish_3"];
+        post: operations["publish_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3587,6 +4243,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/plugins/{namespace}/{slug}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["changePluginVisibility"];
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["state_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["changePluginVisibility_1"];
+        trace?: never;
+    };
     "/api/v1/user/profile": {
         parameters: {
             query?: never;
@@ -3601,6 +4289,86 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateProfile"];
+        trace?: never;
+    };
+    "/dsh/install/{namespace}/{slug}/{version}.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installDoc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/install/{namespace}/{slug}.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installDocLatest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/install/index.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installIndexDoc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/index.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/icons/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["icon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/web/suites/{namespace}/{slug}/versions": {
@@ -4497,6 +5265,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/{id}/plugin-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReviewPluginDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/reviews/{id}/plugin-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReviewPluginDetail_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/reviews/{id}/file": {
         parameters: {
             query?: never;
@@ -5045,6 +5845,310 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/presentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["presentation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/presentation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["presentation_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFiles_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFiles_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPluginFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPluginFile_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listVersions_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listVersions_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLabels_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLabels_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPluginDetail"];
+        put?: never;
+        post?: never;
+        delete: operations["deletePlugin_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPluginDetail_1"];
+        put?: never;
+        post?: never;
+        delete: operations["deletePlugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespaceSlug}/{slug}/versions/{version}/security-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSecurityAudits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespaceSlug}/{slug}/versions/{version}/security-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSecurityAudits_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/avatar-uploads/{uploadId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/avatar-uploads/{uploadId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/notifications/unread-count": {
         parameters: {
             query?: never;
@@ -5393,6 +6497,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listMySkills_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/me/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyPlugins_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5886,7 +7022,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["getSecurityAudits"];
+        get: operations["getSecurityAudits_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6123,6 +7259,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/client-downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["catalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/client-downloads/{releaseId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -6179,22 +7347,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["capabilities"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listUsers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6308,6 +7460,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["searchMemberCandidates_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6510,6 +7678,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteVersion_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteVersion_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/id/{pluginId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deletePluginById"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/{id}": {
         parameters: {
             query?: never;
@@ -6606,6 +7822,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/id/{pluginId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deletePluginById_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/namespaces/{slug}/members/{userId}": {
         parameters: {
             query?: never;
@@ -6617,6 +7849,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["removeMember_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/client-downloads/releases/{releaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteRelease"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6672,6 +7920,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteMemberResponse: {
             /** Format: int64 */
@@ -6719,18 +7970,21 @@ export interface components {
             available?: boolean;
             members?: components["schemas"]["SkillSuiteMemberResponse"][];
         };
-        ApiResponseSkillLabelDto: {
+        ApiResponseLabelDto: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillLabelDto"];
+            data?: components["schemas"]["LabelDto"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
-        SkillLabelDto: {
+        LabelDto: {
             slug?: string;
             type?: string;
             displayName?: string;
@@ -6745,6 +7999,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillReviewRequest: {
             /** Format: int32 */
@@ -6761,6 +8018,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillReviewMeResponse: {
             rated?: boolean;
@@ -6795,6 +8055,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         TagResponse: {
             /** Format: int64 */
@@ -6817,6 +8080,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationPreferenceUpdateRequest: {
             preferences?: components["schemas"]["PreferenceItem"][];
@@ -6836,6 +8102,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationPreferenceResponse: {
             category?: string;
@@ -6859,6 +8128,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         TeamAutoPublicationRequest: {
             granted: boolean;
@@ -6873,6 +8145,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MemberResponse: {
             /** Format: int64 */
@@ -6909,6 +8184,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NamespaceResponse: {
             /** Format: int64 */
@@ -6946,6 +8224,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         DraftFileResponse: {
             /** Format: int64 */
@@ -7003,6 +8284,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         TokenSummaryResponse: {
             /** Format: int64 */
@@ -7033,6 +8317,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AdminUserRoleUpdateRequest: {
             role: string;
@@ -7052,6 +8339,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ExternalRoleGrantRuleResponse: {
             /** Format: int64 */
@@ -7098,6 +8388,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ComplianceEvidenceResponse: {
             type?: string;
@@ -7169,7 +8462,7 @@ export interface components {
             ownerPreviewVersion?: components["schemas"]["SkillLifecycleVersionResponse"];
             resolutionMode?: string;
             complianceSnapshot?: components["schemas"]["ComplianceSnapshotResponse"];
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
             avatarUrl?: string;
             managementState?: components["schemas"]["ManagementState"];
             hasVisibleSuites?: boolean;
@@ -7212,6 +8505,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SitePresentationResponse: {
             settings: components["schemas"]["SitePresentationSettings"];
@@ -7236,6 +8532,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailSettingsResponse: {
             enabled?: boolean;
@@ -7262,6 +8561,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AvatarReviewSettingsResponse: {
             machineEnabled?: boolean;
@@ -7287,6 +8589,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SystemAuthSettingsResponse: {
             passwordLoginEnabled?: boolean;
@@ -7318,6 +8623,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         LabelDefinitionResponse: {
             slug?: string;
@@ -7351,6 +8659,72 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        ClientReleasePublicationRequest: {
+            published: boolean;
+        };
+        ApiResponseClientReleaseMutationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ClientReleaseMutationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        ClientReleaseMutationResponse: {
+            release?: components["schemas"]["ClientReleaseResponse"];
+            replacedVersion?: string;
+        };
+        ClientReleaseResponse: {
+            /** Format: int64 */
+            id?: number;
+            platformId?: string;
+            version?: string;
+            fileName?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            sha256?: string;
+            /** Format: date */
+            releasedAt?: string;
+            releaseNotes?: string;
+            published?: boolean;
+            /** Format: int64 */
+            downloadCount?: number;
+            downloadUrl?: string;
+        };
+        ClientPlatformUpdateRequest: {
+            label: string;
+            requirement: string;
+        };
+        ApiResponseClientPlatformResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ClientPlatformResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        ClientPlatformResponse: {
+            id?: string;
+            label?: string;
+            requirement?: string;
+            /** Format: int32 */
+            sortOrder?: number;
         };
         SkillSuiteReasonRequest: {
             reason: string;
@@ -7365,6 +8739,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MessageResponse: {
             message?: string;
@@ -7379,6 +8756,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteInstallMemberResponse: {
             /** Format: int64 */
@@ -7418,6 +8798,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteBundleOperationResponse: {
             operationId?: string;
@@ -7434,6 +8817,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PreviewMember: {
             coordinate?: string;
@@ -7507,6 +8893,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         Result: {
             /** @enum {string} */
@@ -7519,20 +8908,23 @@ export interface components {
         AdminSkillActionRequest: {
             reason?: string;
         };
-        ApiResponseSkillLifecycleMutationResponse: {
+        ApiResponseLifecycleMutationResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillLifecycleMutationResponse"];
+            data?: components["schemas"]["LifecycleMutationResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
-        SkillLifecycleMutationResponse: {
+        LifecycleMutationResponse: {
             /** Format: int64 */
-            skillId?: number;
+            resourceId?: number;
             /** Format: int64 */
             versionId?: number;
             action?: string;
@@ -7560,6 +8952,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillReportMutationResponse: {
             /** Format: int64 */
@@ -7582,6 +8977,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillAvatarStatusResponse: {
             avatarUrl?: string;
@@ -7611,6 +9009,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PublishResponse: {
             /** Format: int64 */
@@ -7634,6 +9035,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillPackagePreviewResponse: {
             name?: string;
@@ -7657,6 +9061,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillAvatarUploadResponse: {
             uploadId: string;
@@ -7667,16 +9074,18 @@ export interface components {
         ReviewActionRequest: {
             comment?: string;
         };
-        ApiResponseReviewTaskResponse: {
+        PluginReviewStatus: {
+            status?: string;
+        };
+        /** @description Review decision envelope. Plugin version decisions expose only the status in data. */
+        ReviewDecisionResponseSchema: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["ReviewTaskResponse"];
+            data?: components["schemas"]["ReviewTaskResponse"] | components["schemas"]["PluginReviewStatus"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
         };
         ReviewTaskResponse: {
             /** Format: int64 */
@@ -7732,6 +9141,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         BatchReviewItem: {
             /** Format: int64 */
@@ -7747,6 +9159,20 @@ export interface components {
             /** Format: int64 */
             skillVersionId?: number;
         };
+        ApiResponseReviewTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ReviewTaskResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
         PromotionActionRequest: {
             comment?: string;
         };
@@ -7760,6 +9186,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PromotionResponseDto: {
             /** Format: int64 */
@@ -7818,6 +9247,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PromotionRevocationResponse: {
             /** Format: int64 */
@@ -7848,6 +9280,110 @@ export interface components {
             sourceSkillId?: number;
             reason?: string;
         };
+        ApiResponseVisibilityResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["VisibilityResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        VisibilityResponse: {
+            /** @enum {string} */
+            visibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** @enum {string} */
+            requestedVisibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** Format: int64 */
+            reviewTaskId?: number;
+        };
+        AdminPluginActionRequest: {
+            reason?: string;
+        };
+        PluginVersionRereleaseRequest: {
+            targetVersion: string;
+            confirmWarnings?: boolean;
+        };
+        PluginSubmitReviewRequest: {
+            version: string;
+            targetVisibility: string;
+        };
+        PluginConfirmPublishRequest: {
+            version: string;
+        };
+        PluginAvatarSubmitRequest: {
+            uploadId: string;
+        };
+        ApiResponsePluginSubmissionAcceptedResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginSubmissionAcceptedResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginSubmissionAcceptedResponse: {
+            /** Format: int64 */
+            versionId?: number;
+            status?: string;
+            /** Format: int64 */
+            pollAfterMs?: number;
+            guidance?: string;
+        };
+        ApiResponsePluginPackagePreviewResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginPackagePreviewResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginPackagePreviewResponse: {
+            name?: string;
+            displayName?: string;
+            description?: string;
+            shortDescription?: string;
+            overview?: string;
+            version?: string;
+            buildRequired?: boolean;
+        };
+        ApiResponsePluginAvatarUploadResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginAvatarUploadResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginAvatarUploadResponse: {
+            uploadId: string;
+            previewUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         VerifyRequest: {
             code?: string;
         };
@@ -7861,6 +9397,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailContactResponse: {
             email?: string | null;
@@ -7895,6 +9434,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         BatchMemberResponse: {
             /** Format: int32 */
@@ -7924,6 +9466,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         Created: {
             token?: string;
@@ -7947,6 +9492,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         Preview: {
             namespaceSlug?: string;
@@ -7972,6 +9520,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseGovernanceNotificationResponse: {
             /** Format: int32 */
@@ -7983,6 +9534,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         GovernanceNotificationResponse: {
             /** Format: int64 */
@@ -8007,6 +9561,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ValidationRunResponse: {
             /** Format: int64 */
@@ -8049,6 +9606,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailRetryRequest: {
             confirmDuplicateRisk?: boolean;
@@ -8068,6 +9628,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         TokenCreateResponse: {
             token?: string;
@@ -8110,6 +9673,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AuthMeResponse: {
             userId?: string;
@@ -8123,7 +9689,7 @@ export interface components {
         LocalRegisterRequest: {
             username: string;
             password: string;
-            email: string;
+            email?: string;
         };
         PasswordResetRequestDto: {
             email: string;
@@ -8159,6 +9725,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         DeviceTokenResponse: {
             accessToken?: string;
@@ -8175,6 +9744,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         DeviceCodeResponse: {
             deviceCode?: string;
@@ -8184,6 +9756,11 @@ export interface components {
             expiresIn?: number;
             /** Format: int32 */
             interval?: number;
+        };
+        AdminUserCreateRequest: {
+            username: string;
+            password: string;
+            email?: string;
         };
         ExternalRoleGrantCreateRequest: {
             providerCode: string;
@@ -8204,28 +9781,12 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SitePresentationAssetResponse: {
             url: string;
-        };
-        AdminSkillMutationResponse: {
-            /** Format: int64 */
-            skillId?: number;
-            /** Format: int64 */
-            versionId?: number;
-            action?: string;
-            status?: string;
-        };
-        ApiResponseAdminSkillMutationResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["AdminSkillMutationResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
         };
         ApiResponseSkillReviewResponse: {
             /** Format: int32 */
@@ -8237,6 +9798,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillReviewResponse: {
             /** Format: int64 */
@@ -8275,6 +9839,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ProfileReviewMutationResponse: {
             /** Format: int64 */
@@ -8296,6 +9863,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         OrganizationCreateResponse: {
             id?: string;
@@ -8353,6 +9923,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AdminLabelCreateRequest: {
             slug: string;
@@ -8362,6 +9935,28 @@ export interface components {
             /** Format: int32 */
             sortOrder?: number;
             translations: components["schemas"]["LabelTranslationItemRequest"][];
+        };
+        ClientPlatformCreateRequest: {
+            id: string;
+            label: string;
+            requirement: string;
+        };
+        ClientPlatformMoveRequest: {
+            direction: string;
+        };
+        ApiResponseListClientPlatformResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ClientPlatformResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MergeVerifyRequest: {
             /** Format: int64 */
@@ -8380,6 +9975,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MergeInitiateResponse: {
             /** Format: int64 */
@@ -8405,6 +10003,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliPublishResponse: {
             namespace?: string;
@@ -8422,6 +10023,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliDryRunResponse: {
             valid?: boolean;
@@ -8429,6 +10033,11 @@ export interface components {
             warnings?: string[];
             resolvedSlug?: string;
             resolvedVersion?: string;
+        };
+        VisibilityRequest: {
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            reasonCode?: string;
         };
         UpdateProfileRequest: {
             displayName?: string;
@@ -8443,6 +10052,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         UpdateProfileResponse: {
             /** @enum {string} */
@@ -8465,6 +10077,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteVersionSummaryResponse: {
             /** Format: int64 */
@@ -8483,16 +10098,19 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        ApiResponseListSkillLabelDto: {
+        ApiResponseListLabelDto: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillLabelDto"][];
+            data?: components["schemas"]["LabelDto"][];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseListSkillSuiteMemberCandidateResponse: {
             /** Format: int32 */
@@ -8504,6 +10122,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteMemberCandidateResponse: {
             /** Format: int64 */
@@ -8528,6 +10149,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         OperationMember: {
             /** Format: int32 */
@@ -8589,6 +10213,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteBundleOperationPageResponse: {
             items?: components["schemas"]["SkillSuiteBundleOperationSummaryResponse"][];
@@ -8629,6 +10256,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillSuiteBundleOperationSummaryResponse: {
             items?: components["schemas"]["SkillSuiteBundleOperationSummaryResponse"][];
@@ -8649,6 +10279,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SearchResponse: {
             items?: components["schemas"]["SkillSummaryResponse"][];
@@ -8669,6 +10302,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponseSkillReviewResponse: {
             /** Format: int32 */
@@ -8680,6 +10316,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillReviewResponse: {
             items?: components["schemas"]["SkillReviewResponse"][];
@@ -8700,6 +10339,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillRatingStatusResponse: {
             /** Format: int32 */
@@ -8716,6 +10358,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillFileResponse: {
             /** Format: int64 */
@@ -8736,6 +10381,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillVersionDetailResponse: {
             /** Format: int64 */
@@ -8763,6 +10411,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillVersionCompareFileResponse: {
             path?: string;
@@ -8824,6 +10475,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillVersionResponse: {
             items?: components["schemas"]["SkillVersionResponse"][];
@@ -8859,6 +10513,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponseSkillSuiteReferenceResponse: {
             /** Format: int32 */
@@ -8870,6 +10527,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillSuiteReferenceResponse: {
             items?: components["schemas"]["SkillSuiteReferenceResponse"][];
@@ -8916,6 +10576,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ResolveVersionResponse: {
             /** Format: int64 */
@@ -8939,6 +10602,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillDetailResponse: {
             /** Format: int64 */
@@ -8961,7 +10627,7 @@ export interface components {
             ratingCount?: number;
             hidden?: boolean;
             namespace?: string;
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
             canManageLifecycle?: boolean;
             canSubmitPromotion?: boolean;
             canInteract?: boolean;
@@ -8991,6 +10657,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AvatarChange: {
             /** Format: int64 */
@@ -9007,6 +10676,8 @@ export interface components {
             baseline?: components["schemas"]["ReviewPresentation"];
             current?: components["schemas"]["ReviewPresentation"];
             files?: components["schemas"]["ReviewFileChange"][];
+            baselineStats?: components["schemas"]["ReviewVersionStats"];
+            currentStats?: components["schemas"]["ReviewVersionStats"];
         };
         ReviewFileChange: {
             path?: string;
@@ -9031,11 +10702,73 @@ export interface components {
             presentation?: components["schemas"]["ReviewPresentation"];
             comparison?: components["schemas"]["ReviewComparison"];
         };
+        ReviewVersionStats: {
+            /** Format: int32 */
+            fileCount?: number;
+            /** Format: int64 */
+            totalSize?: number;
+            changelog?: string;
+        };
         VisibilityChange: {
             previousVisibility?: string;
             requestedVisibility?: string;
             scanStatus?: string;
             readyForApproval?: boolean;
+        };
+        ApiResponseReviewPluginDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ReviewPluginDetailResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        Build: {
+            sourceFingerprint?: string;
+            builderImageDigest?: string;
+            packageManager?: string;
+        };
+        PluginFileResponse: {
+            /** Format: int64 */
+            id?: number;
+            filePath?: string;
+            /** Format: int64 */
+            fileSize?: number;
+            contentType?: string;
+            sha256?: string;
+            binary?: boolean;
+        };
+        PluginProfile: {
+            /** Format: int64 */
+            id?: number;
+            namespace?: string;
+            slug?: string;
+            packageName?: string;
+            displayName?: string;
+            summary?: string;
+            visibility?: string;
+            avatarUrl?: string;
+        };
+        ReviewPluginDetailResponse: {
+            plugin?: components["schemas"]["PluginProfile"];
+            version?: string;
+            /** Format: int64 */
+            versionId?: number;
+            versionStatus?: string;
+            presentation?: components["schemas"]["ReviewPresentation"];
+            files?: components["schemas"]["PluginFileResponse"][];
+            documentationPath?: string;
+            documentationContent?: string;
+            downloadUrl?: string;
+            visibilityChange?: components["schemas"]["VisibilityChange"];
+            build?: components["schemas"]["Build"];
+            comparison?: components["schemas"]["ReviewComparison"];
         };
         ApiResponseListReviewTaskResponse: {
             /** Format: int32 */
@@ -9047,6 +10780,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseListReviewScopeResponse: {
             /** Format: int32 */
@@ -9058,6 +10794,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ReviewScopeResponse: {
             /** Format: int64 */
@@ -9075,6 +10814,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseReviewTaskResponse: {
             items?: components["schemas"]["ReviewTaskResponse"][];
@@ -9095,6 +10837,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ReviewProgressPageResponse: {
             items?: components["schemas"]["ReviewProgressResponse"][];
@@ -9147,6 +10892,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ResourceSearchResponse: {
             items?: components["schemas"]["ResourceSummaryResponse"][];
@@ -9173,7 +10921,7 @@ export interface components {
             available?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
         };
         ApiResponsePromotionState: {
             /** Format: int32 */
@@ -9185,6 +10933,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PromotionState: {
             requestKind?: string;
@@ -9204,6 +10955,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponsePromotionResponseDto: {
             items?: components["schemas"]["PromotionResponseDto"][];
@@ -9224,6 +10978,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponsePromotionRevocationResponse: {
             /** Format: int32 */
@@ -9235,6 +10992,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponsePromotionRevocationResponse: {
             items?: components["schemas"]["PromotionRevocationResponse"][];
@@ -9244,6 +11004,248 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        ApiResponsePluginSearchResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginSearchResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginLifecycleVersionResponse: {
+            /** Format: int64 */
+            id?: number;
+            version?: string;
+            status?: string;
+            displayName?: string;
+            summary?: string;
+            /** Format: int32 */
+            publishAttempt?: number;
+            publishError?: string;
+        };
+        PluginManagementState: {
+            requestedVisibility?: string;
+            /** Format: int64 */
+            reviewTaskId?: number;
+            ownerReadOnly?: boolean;
+        };
+        PluginSearchResponse: {
+            items?: components["schemas"]["PluginSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        PluginSummaryResponse: {
+            /** Format: int64 */
+            id: number;
+            namespace?: string;
+            slug?: string;
+            packageName?: string;
+            displayName?: string;
+            summary?: string;
+            avatarUrl?: string;
+            author?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "ARCHIVED";
+            publishedVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            /** Format: int64 */
+            promptCopyCount?: number;
+            visibility?: string;
+            namespaceIsPublic?: boolean;
+            statusKey?: string;
+            noticeKey?: string;
+            labels?: components["schemas"]["LabelDto"][];
+            awaitingPublishVersion?: string;
+            publishError?: string;
+            hidden?: boolean;
+            managementState?: components["schemas"]["PluginManagementState"];
+            headlineVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            ownerPreviewVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            resolutionMode?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        ApiResponsePluginPresentationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginPresentationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginPresentationResponse: {
+            shortDescription?: string;
+            overview?: string;
+        };
+        ApiResponseListPluginFileResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginFileResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        ApiResponsePageResponsePluginVersionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponsePluginVersionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PageResponsePluginVersionResponse: {
+            items?: components["schemas"]["PluginVersionResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        PluginVersionResponse: {
+            /** Format: int64 */
+            id?: number;
+            version?: string;
+            status?: string;
+            changelog?: string | null;
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** Format: int64 */
+            totalSize?: number | null;
+            /** Format: int32 */
+            fileCount?: number | null;
+            enginesDsh?: string | null;
+            sourceType?: string | null;
+        };
+        ApiResponsePluginDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginDetailResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginDetailResponse: {
+            /** Format: int64 */
+            id: number;
+            slug?: string;
+            displayName?: string;
+            ownerId?: string;
+            ownerDisplayName?: string;
+            summary?: string;
+            visibility?: string;
+            status?: string;
+            /** Format: int64 */
+            promptCopyCount?: number;
+            hidden?: boolean;
+            namespace?: string;
+            labels?: components["schemas"]["LabelDto"][];
+            canManageLifecycle?: boolean;
+            headlineVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            publishedVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            ownerPreviewVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            ownerPreviewReviewComment?: string;
+            resolutionMode?: string;
+            /**
+             * Format: uri
+             * @description Absolute icon URL, or null when the plugin has no icon
+             */
+            avatarUrl?: string | null;
+            ownerReadOnly?: boolean;
+            packageName?: string;
+            npmRegistry?: string;
+            gitUrl?: string;
+            gitCommit?: string;
+            manualInstallCommand?: string;
+            /**
+             * Format: uri
+             * @description Absolute public plugin page URL, or null when no trusted public website is configured
+             */
+            webUrl?: string | null;
+        };
+        ApiResponseListSecurityAuditResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SecurityAuditResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        SecurityAuditResponse: {
+            /** Format: int64 */
+            id?: number;
+            scanId?: string;
+            scannerType?: string;
+            /** @enum {string} */
+            verdict?: "SAFE" | "SUSPICIOUS" | "DANGEROUS" | "BLOCKED";
+            isSafe?: boolean;
+            maxSeverity?: string;
+            /** Format: int32 */
+            findingsCount?: number;
+            findings?: components["schemas"]["SecurityFinding"][];
+            /** Format: double */
+            scanDurationSeconds?: number;
+            failureReason?: string;
+            /** Format: date-time */
+            scannedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        SecurityFinding: {
+            ruleId?: string;
+            severity?: string;
+            category?: string;
+            title?: string;
+            message?: string;
+            filePath?: string;
+            /** Format: int32 */
+            lineNumber?: number;
+            codeSnippet?: string;
+            remediation?: string;
+            analyzer?: string;
+            metadata?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseMapStringLong: {
             /** Format: int32 */
@@ -9257,6 +11259,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponseNotificationResponse: {
             /** Format: int32 */
@@ -9268,6 +11273,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationResponse: {
             /** Format: int64 */
@@ -9306,6 +11314,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailDeliveryDetailResponse: {
             /** Format: int64 */
@@ -9353,6 +11364,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseMemberResponse: {
             items?: components["schemas"]["MemberResponse"][];
@@ -9373,6 +11387,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NamespaceCandidateUserResponse: {
             userId?: string;
@@ -9390,6 +11407,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         InvitationHistoryItem: {
             invitationId?: string;
@@ -9429,6 +11449,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         InvitationStatus: {
             active?: boolean;
@@ -9443,6 +11466,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseNamespaceResponse: {
             items?: components["schemas"]["NamespaceResponse"][];
@@ -9463,6 +11489,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         Item: {
             /** Format: int64 */
@@ -9502,6 +11531,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MySkillSuiteSummaryResponse: {
             /** Format: int64 */
@@ -9539,9 +11571,35 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillSummaryResponse: {
             items?: components["schemas"]["SkillSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponsePageResponsePluginSummaryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponsePluginSummaryResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PageResponsePluginSummaryResponse: {
+            items?: components["schemas"]["PluginSummaryResponse"][];
             /** Format: int64 */
             total?: number;
             /** Format: int32 */
@@ -9559,6 +11617,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MyNamespaceResponse: {
             /** Format: int64 */
@@ -9604,6 +11665,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseGovernanceSummaryResponse: {
             /** Format: int32 */
@@ -9615,6 +11679,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         GovernanceSummaryResponse: {
             /** Format: int64 */
@@ -9636,6 +11703,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseGovernanceNotificationResponse: {
             items?: components["schemas"]["GovernanceNotificationResponse"][];
@@ -9656,6 +11726,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         GovernanceInboxItemResponse: {
             type?: string;
@@ -9688,6 +11761,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         GovernanceActivityItemResponse: {
             /** Format: int64 */
@@ -9719,6 +11795,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         FilePatch: {
             filePath?: string;
@@ -9762,6 +11841,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ValidationEventResponse: {
             /** Format: int64 */
@@ -9788,6 +11870,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseDraftFileContentResponse: {
             /** Format: int32 */
@@ -9799,6 +11884,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         DraftFileContentResponse: {
             path?: string;
@@ -9819,6 +11907,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseListDraftResponse: {
             /** Format: int32 */
@@ -9830,6 +11921,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseNotificationEmailDeliveryAdminPageResponse: {
             /** Format: int32 */
@@ -9841,6 +11935,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailDeliveryAdminPageResponse: {
             items?: components["schemas"]["NotificationEmailDeliveryAdminResponse"][];
@@ -9887,6 +11984,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         FieldPolicyResponse: {
             editable?: boolean;
@@ -9920,6 +12020,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseTokenSummaryResponse: {
             items?: components["schemas"]["TokenSummaryResponse"][];
@@ -9952,54 +12055,7 @@ export interface components {
             /** Format: int64 */
             updatedAt?: number;
             latestVersion?: components["schemas"]["LatestVersion"];
-            labels?: components["schemas"]["SkillLabelDto"][];
-        };
-        ApiResponseListSecurityAuditResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["SecurityAuditResponse"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        SecurityAuditResponse: {
-            /** Format: int64 */
-            id?: number;
-            scanId?: string;
-            scannerType?: string;
-            /** @enum {string} */
-            verdict?: "SAFE" | "SUSPICIOUS" | "DANGEROUS" | "BLOCKED";
-            isSafe?: boolean;
-            maxSeverity?: string;
-            /** Format: int32 */
-            findingsCount?: number;
-            findings?: components["schemas"]["SecurityFinding"][];
-            /** Format: double */
-            scanDurationSeconds?: number;
-            failureReason?: string;
-            /** Format: date-time */
-            scannedAt?: string;
-            /** Format: date-time */
-            createdAt?: string;
-        };
-        SecurityFinding: {
-            ruleId?: string;
-            severity?: string;
-            category?: string;
-            title?: string;
-            message?: string;
-            filePath?: string;
-            /** Format: int32 */
-            lineNumber?: number;
-            codeSnippet?: string;
-            remediation?: string;
-            analyzer?: string;
-            metadata?: {
-                [key: string]: Record<string, never>;
-            };
+            labels?: components["schemas"]["LabelDto"][];
         };
         ClawHubSkillResponse: {
             skill?: components["schemas"]["SkillInfo"];
@@ -10050,6 +12106,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         RecommendationPublicResponse: {
             topics: components["schemas"]["RecommendationTopicResponse"][];
@@ -10076,6 +12135,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ClawHubSearchResponse: {
             results?: components["schemas"]["ClawHubSearchResult"][];
@@ -10104,6 +12166,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         OrganizationPermissionsResponse: {
             canViewManagement?: boolean;
@@ -10152,6 +12217,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         OrganizationDetailResponse: {
             id?: string;
@@ -10182,6 +12250,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         LoginConnectionSummaryResponse: {
             id?: string;
@@ -10207,6 +12278,27 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
+        ApiResponseClientDownloadCatalogueResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ClientDownloadCatalogueResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        ClientDownloadCatalogueResponse: {
+            downloads?: components["schemas"]["ClientPlatformDownloadResponse"][];
+        };
+        ClientPlatformDownloadResponse: {
+            platform?: components["schemas"]["ClientPlatformResponse"];
+            release?: components["schemas"]["ClientReleaseResponse"];
+        };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
             code?: number;
@@ -10217,6 +12309,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AuthProviderResponse: {
             id?: string;
@@ -10233,6 +12328,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AuthMethodResponse: {
             id?: string;
@@ -10251,6 +12349,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         LocalAuthCapabilitiesResponse: {
             passwordLoginEnabled?: boolean;
@@ -10276,6 +12377,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseAdminUserSummaryResponse: {
             items?: components["schemas"]["AdminUserSummaryResponse"][];
@@ -10296,6 +12400,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PlatformRoleResponse: {
             code?: string;
@@ -10311,6 +12418,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AdminSkillReportSummaryResponse: {
             /** Format: int64 */
@@ -10341,6 +12451,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseAdminSkillReportSummaryResponse: {
             items?: components["schemas"]["AdminSkillReportSummaryResponse"][];
@@ -10361,6 +12474,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseProfileReviewSummaryResponse: {
             items?: components["schemas"]["ProfileReviewSummaryResponse"][];
@@ -10435,6 +12551,27 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        AdminClientDownloadsResponse: {
+            platforms?: components["schemas"]["ClientPlatformResponse"][];
+            releases?: components["schemas"]["ClientReleaseResponse"][];
+        };
+        ApiResponseAdminClientDownloadsResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["AdminClientDownloadsResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponseAuditLogItemResponse: {
             /** Format: int32 */
@@ -10446,6 +12583,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AuditLogItemResponse: {
             /** Format: int64 */
@@ -10480,6 +12620,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MergeApprovalDetailsResponse: {
             /** Format: int64 */
@@ -10498,6 +12641,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliResolveResponse: {
             namespace: string;
@@ -10518,6 +12664,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliSearchItemResponse: {
             namespace?: string;
@@ -10542,6 +12691,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliNamespaceSyncItemResponse: {
             namespace?: string;
@@ -10569,6 +12721,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliWhoAmIResponse: {
             handle?: string;
@@ -10589,10 +12744,34 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillDeleteResponse: {
             /** Format: int64 */
             skillId?: number;
+            namespace?: string;
+            slug?: string;
+            deleted?: boolean;
+        };
+        ApiResponsePluginDeleteResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginDeleteResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginDeleteResponse: {
+            /** Format: int64 */
+            pluginId?: number;
             namespace?: string;
             slug?: string;
             deleted?: boolean;
@@ -10612,6 +12791,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliDeleteResponse: {
             ok?: boolean;
@@ -10702,7 +12884,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -10750,7 +12932,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -11402,7 +13584,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -11450,12 +13632,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
     };
     detachLabel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    attachLabel_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
+                };
+            };
+        };
+    };
+    detachLabel_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    attachLabel_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
+                };
+            };
+        };
+    };
+    detachLabel_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -12580,6 +14858,80 @@ export interface operations {
             };
         };
     };
+    setPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientReleasePublicationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseClientReleaseMutationResponse"];
+                };
+            };
+        };
+    };
+    updatePlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientPlatformUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseClientPlatformResponse"];
+                };
+            };
+        };
+    };
+    deletePlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
     yankSkillSuiteVersion: {
         parameters: {
             query?: never;
@@ -13527,7 +15879,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13555,7 +15907,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13579,7 +15931,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13603,7 +15955,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13631,7 +15983,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13659,7 +16011,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13682,7 +16034,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13705,7 +16057,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13732,7 +16084,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13759,7 +16111,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13840,7 +16192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -13867,7 +16219,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -14198,7 +16550,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -14225,7 +16577,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -14475,13 +16827,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -14501,13 +16853,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -14527,13 +16879,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -14553,13 +16905,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -15170,6 +17522,856 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePromotionRevocationResponse"];
+                };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    withdraw_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    yankVersion_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    yankVersion_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    withdrawReview_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    withdrawReview_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    retryPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    retryPublish_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    rereleaseVersion_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginVersionRereleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    rereleaseVersion_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginVersionRereleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    unarchivePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    unarchivePlugin_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    submitForReview_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginSubmitReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    submitForReview_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginSubmitReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    recordPromptCopy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    recordPromptCopy_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    confirmPublish_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginConfirmPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    confirmPublish_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginConfirmPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginAvatarSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    delete_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    save_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginAvatarSubmitRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    delete_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    archivePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    archivePlugin_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    publish_2: {
+        parameters: {
+            query: {
+                sourceType: string;
+                gitUrl?: string;
+                visibility: string;
+                confirmWarnings?: string[];
+                displayName?: string;
+                shortDescription?: string;
+                overview?: string;
+                avatarAction?: string;
+                avatarUploadId?: string;
+                expectedSlug?: string;
+                expectedPackageName?: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    package?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSubmissionAcceptedResponse"];
+                };
+            };
+        };
+    };
+    publish_3: {
+        parameters: {
+            query: {
+                sourceType: string;
+                gitUrl?: string;
+                visibility: string;
+                confirmWarnings?: string[];
+                displayName?: string;
+                shortDescription?: string;
+                overview?: string;
+                avatarAction?: string;
+                avatarUploadId?: string;
+                expectedSlug?: string;
+                expectedPackageName?: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    package?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSubmissionAcceptedResponse"];
+                };
+            };
+        };
+    };
+    retrySecurityScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceSlug: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    retrySecurityScan_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceSlug: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    previewPackage_2: {
+        parameters: {
+            query?: {
+                gitUrl?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPackagePreviewResponse"];
+                };
+            };
+        };
+    };
+    previewPackage_3: {
+        parameters: {
+            query?: {
+                gitUrl?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPackagePreviewResponse"];
+                };
+            };
+        };
+    };
+    upload_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginAvatarUploadResponse"];
+                };
+            };
+        };
+    };
+    upload_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginAvatarUploadResponse"];
                 };
             };
         };
@@ -16453,7 +19655,7 @@ export interface operations {
             };
         };
     };
-    retrySecurityScan: {
+    retrySecurityScan_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -16471,7 +19673,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -16498,7 +19700,7 @@ export interface operations {
             };
         };
     };
-    publish_2: {
+    publish_4: {
         parameters: {
             query: {
                 namespace: string;
@@ -16764,6 +19966,55 @@ export interface operations {
             };
         };
     };
+    listUsers: {
+        parameters: {
+            query?: {
+                search?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponseAdminUserSummaryResponse"];
+                };
+            };
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminUserCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminUserMutationResponse"];
+                };
+            };
+        };
+    };
     triggerPasswordReset: {
         parameters: {
             query?: never;
@@ -16920,7 +20171,7 @@ export interface operations {
             };
         };
     };
-    upload_2: {
+    upload_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -16964,7 +20215,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAdminSkillMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -16990,12 +20241,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAdminSkillMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
     };
-    yankVersion_2: {
+    yankVersion_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -17016,7 +20267,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAdminSkillMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17185,6 +20436,80 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseProfileReviewMutationResponse"];
+                };
+            };
+        };
+    };
+    unhidePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    hidePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    yankVersion_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17412,7 +20737,7 @@ export interface operations {
             };
         };
     };
-    listLabels_2: {
+    listLabels_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -17452,6 +20777,88 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLabelDefinitionResponse"];
+                };
+            };
+        };
+    };
+    uploadRelease: {
+        parameters: {
+            query: {
+                platformId: string;
+                version: string;
+                releaseNotes?: string;
+                published?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseClientReleaseMutationResponse"];
+                };
+            };
+        };
+    };
+    createPlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientPlatformCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseClientPlatformResponse"];
+                };
+            };
+        };
+    };
+    movePlatform: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platformId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientPlatformMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListClientPlatformResponse"];
                 };
             };
         };
@@ -17552,7 +20959,7 @@ export interface operations {
             };
         };
     };
-    publish_3: {
+    publish_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -17612,6 +21019,106 @@ export interface operations {
             };
         };
     };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    changePluginVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    state_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    changePluginVisibility_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
     getProfile: {
         parameters: {
             query?: never;
@@ -17652,6 +21159,117 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUpdateProfileResponse"];
+                };
+            };
+        };
+    };
+    installDoc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    installDocLatest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    installIndexDoc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    index: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    icon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -17720,7 +21338,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -17743,7 +21361,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -18270,7 +21888,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -18318,7 +21936,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -18747,7 +22365,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -18770,7 +22388,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -19105,6 +22723,50 @@ export interface operations {
             };
         };
     };
+    getReviewPluginDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReviewPluginDetailResponse"];
+                };
+            };
+        };
+    };
+    getReviewPluginDetail_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReviewPluginDetailResponse"];
+                };
+            };
+        };
+    };
     getReviewFile: {
         parameters: {
             query: {
@@ -19120,13 +22782,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Raw review file content; plugin binary previews return metadata */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/octet-stream": string;
                 };
             };
         };
@@ -19146,13 +22808,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description OK */
+            /** @description Raw review file content; plugin binary previews return metadata */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": string;
+                    "application/octet-stream": string;
                 };
             };
         };
@@ -19883,6 +23545,513 @@ export interface operations {
             };
         };
     };
+    searchPlugins: {
+        parameters: {
+            query?: {
+                q?: string;
+                namespace?: string;
+                label?: string[];
+                /** @description Optional response expansions. Supported value: labels */
+                include?: string[];
+                sortBy?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSearchResponse"];
+                };
+            };
+        };
+    };
+    presentation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPresentationResponse"];
+                };
+            };
+        };
+    };
+    presentation_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPresentationResponse"];
+                };
+            };
+        };
+    };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPresentationResponse"];
+                };
+            };
+        };
+    };
+    overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPresentationResponse"];
+                };
+            };
+        };
+    };
+    listFiles_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListPluginFileResponse"];
+                };
+            };
+        };
+    };
+    listFiles_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListPluginFileResponse"];
+                };
+            };
+        };
+    };
+    getPluginFile: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Raw package file content; text is UTF-8 and binary files are returned as bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    getPluginFile_1: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Raw package file content; text is UTF-8 and binary files are returned as bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    listVersions_2: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionResponse"];
+                };
+            };
+        };
+    };
+    listVersions_3: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionResponse"];
+                };
+            };
+        };
+    };
+    listLabels_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
+                };
+            };
+        };
+    };
+    listLabels_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
+                };
+            };
+        };
+    };
+    getPluginDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDetailResponse"];
+                };
+            };
+        };
+    };
+    deletePlugin_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDeleteResponse"];
+                };
+            };
+        };
+    };
+    getPluginDetail_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDetailResponse"];
+                };
+            };
+        };
+    };
+    deletePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDeleteResponse"];
+                };
+            };
+        };
+    };
+    getSecurityAudits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceSlug: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListSecurityAuditResponse"];
+                };
+            };
+        };
+    };
+    getSecurityAudits_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespaceSlug: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListSecurityAuditResponse"];
+                };
+            };
+        };
+    };
+    preview_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    preview_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     unreadCount: {
         parameters: {
             query?: never;
@@ -20403,6 +24572,58 @@ export interface operations {
             };
         };
     };
+    listMyPlugins: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                filter?: string;
+                q?: string;
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginSummaryResponse"];
+                };
+            };
+        };
+    };
+    listMyPlugins_1: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                filter?: string;
+                q?: string;
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginSummaryResponse"];
+                };
+            };
+        };
+    };
     listMyNamespacesPage: {
         parameters: {
             query: {
@@ -20502,7 +24723,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -20522,7 +24743,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -21099,7 +25320,7 @@ export interface operations {
             };
         };
     };
-    getSecurityAudits: {
+    getSecurityAudits_2: {
         parameters: {
             query?: {
                 scannerType?: string;
@@ -21457,6 +25678,48 @@ export interface operations {
             };
         };
     };
+    catalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseClientDownloadCatalogueResponse"];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
     providers: {
         parameters: {
             query?: {
@@ -21537,31 +25800,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLocalAuthCapabilitiesResponse"];
-                };
-            };
-        };
-    };
-    listUsers: {
-        parameters: {
-            query?: {
-                search?: string;
-                status?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseAdminUserSummaryResponse"];
                 };
             };
         };
@@ -21729,6 +25967,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListNamespaceCandidateUserResponse"];
+                };
+            };
+        };
+    };
+    overview_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminClientDownloadsResponse"];
                 };
             };
         };
@@ -22014,6 +26272,76 @@ export interface operations {
             };
         };
     };
+    deleteVersion_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    deleteVersion_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    deletePluginById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDeleteResponse"];
+                };
+            };
+        };
+    };
     deleteRead: {
         parameters: {
             query?: never;
@@ -22146,6 +26474,28 @@ export interface operations {
             };
         };
     };
+    deletePluginById_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDeleteResponse"];
+                };
+            };
+        };
+    };
     removeMember_2: {
         parameters: {
             query?: never;
@@ -22153,6 +26503,28 @@ export interface operations {
             path: {
                 slug: string;
                 userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    deleteRelease: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                releaseId: number;
             };
             cookie?: never;
         };

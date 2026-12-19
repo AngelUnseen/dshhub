@@ -1,6 +1,6 @@
-# SkillHub — Agent Entry
+# DSHHub — Agent Entry
 
-SkillHub includes a Java backend, React web UI, CLI and security-scanning integration.
+DSHHub includes a Java backend, React web UI, CLI and security-scanning integration.
 Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for contributions.
 
 ## Read before changing code
@@ -34,6 +34,8 @@ Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for c
 
 - Controllers handle transport and trusted identity extraction; application
   services orchestrate use cases; domain services own business rules.
+- Controllers must not inject or call repositories. Delegate queries and writes
+  to services.
 - Put complex joins and presentation projections in app query repositories.
   Domain services return domain objects, not app DTOs.
 - Domain repository interfaces belong in domain; persistence adapters belong
@@ -44,6 +46,10 @@ Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for c
   This does not imply that every resource ID is String.
 - Use existing localized domain exceptions and request-tracing facilities.
 - Store API tokens using the existing secure hashing mechanism, never plaintext.
+- Never execute author code inside the backend process. The platform does not
+  build packages: uploads must already be built artifacts, and source trees are
+  rejected by the build gate; see
+  [build gate](./.trellis/spec/backend/plugin-build.md).
 
 ## Frontend essentials
 

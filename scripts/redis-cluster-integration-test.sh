@@ -16,6 +16,6 @@ export REDIS_CLUSTER_TEST_SSL_ENABLED="${REDIS_CLUSTER_TEST_SSL_ENABLED:-${SPRIN
 
 cd "$REPO_ROOT/server"
 JDK_JAVA_OPTIONS="${JDK_JAVA_OPTIONS:-} -XX:+EnableDynamicAgentLoading" \
-  ./mvnw -pl skillhub-app -am test \
+  ./mvnw -pl dshhub-app -am test \
   -Dtest=RedisClusterIntegrationTest \
   -Dsurefire.failIfNoSpecifiedTests=false

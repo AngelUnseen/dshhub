@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 
 test('update check revalidates local identity and only resolves remote metadata', async () => {
   const installed = { registry: 'https://registry.example', namespace: 'demo', slug: 'writer', version: '1.0.0', fingerprint: 'original', state: 'present' };

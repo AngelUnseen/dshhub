@@ -28,7 +28,7 @@ function dispatchPointer(target: EventTarget, type: 'pointerdown' | 'pointerup')
  * which is often ignored because `isTrusted === false`.
  *
  * Call only on pathname changes (not search debounce) to avoid closing UI while
- * typing on /search.
+ * typing on /skills.
  */
 export function dismissOpenOverlays(): void {
   if (typeof document === 'undefined') {

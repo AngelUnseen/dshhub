@@ -9,7 +9,8 @@ export const SITE_PRESENTATION_QUERY_KEY = ['site-presentation'] as const
 
 export function defaultSitePresentation(): SitePresentationSettings {
   return { siteName: null, logoUrl: null, faviconUrl: null, sections: {
-    hero: { enabled: true, texts: {}, items: {} }, curated: { enabled: true, texts: {}, items: {} }, capabilities: { enabled: true, texts: {}, items: {} },
+    hero: { enabled: true, texts: {}, items: {} }, clientDownload: { enabled: true, texts: {}, items: {} },
+    curated: { enabled: true, texts: {}, items: {} }, capabilities: { enabled: true, texts: {}, items: {} },
     quickStart: { enabled: true, texts: {}, items: {} }, popular: { enabled: true, texts: {}, items: {} },
     latest: { enabled: true, texts: {}, items: {} }, enterprise: { enabled: true, texts: {}, items: {} },
     cta: { enabled: true, texts: {}, items: {} }, footer: { enabled: true, texts: {}, items: {} },
@@ -34,6 +35,6 @@ export function presentationText(settings: SitePresentationSettings, section: Pr
   const defaults: Record<string, string> = PRESENTATION_CONTENT[section]
   const fallback = defaults[slot]
   if (!fallback) return ''
-  if (section === 'enterprise' && slot === 'registryLabel') return `${settings.siteName ?? 'SkillHub'}\nRegistry`
+  if (section === 'enterprise' && slot === 'registryLabel') return `${settings.siteName ?? 'DSHHub'}\nRegistry`
   return fallback.startsWith('=') ? fallback.slice(1) : translate(fallback)
 }

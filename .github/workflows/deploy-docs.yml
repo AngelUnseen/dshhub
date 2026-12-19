@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'docs/skillhub/**'
+      - 'docs/dshhub/**'
       - 'weekly/**'
       - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
@@ -31,24 +31,24 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: docs/skillhub/package-lock.json
+          cache-dependency-path: docs/dshhub/package-lock.json
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Install dependencies
-        run: cd docs/skillhub && npm ci
+        run: cd docs/dshhub && npm ci
       - name: Build with VitePress
-        run: cd docs/skillhub && npm run build
+        run: cd docs/dshhub && npm run build
       - name: Build and validate weekly reports
         run: |
           python3 weekly/scripts/build_site.py \
             --source weekly/site \
-            --output docs/skillhub/.vitepress/dist/weekly
+            --output docs/dshhub/.vitepress/dist/weekly
           python3 weekly/scripts/validate_site.py \
-            docs/skillhub/.vitepress/dist/weekly
+            docs/dshhub/.vitepress/dist/weekly
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/skillhub/.vitepress/dist
+          path: docs/dshhub/.vitepress/dist
 
   deploy:
     environment:

@@ -357,7 +357,7 @@ async function run(ctx, root, signal) {
 
 
     const profileRequire = createRequire(join(root, 'home/profiles/skillhub-m0/package.json'));
-    const core = await import(new URL('./local-core.js', pathToFileURL(profileRequire.resolve('@astron-team/skillhub-dsh'))).href);
+    const core = await import(new URL('./local-core.js', pathToFileURL(profileRequire.resolve('@scb/dshhub-dsh'))).href);
     const recoveryProject = join(root, 'recovery-' + randomUUID());
     await mkdir(recoveryProject);
     const recoverySession = await optionsFor(recoveryProject);

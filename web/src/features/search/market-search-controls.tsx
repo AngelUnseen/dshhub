@@ -26,10 +26,51 @@ interface MarketSearchControlsProps {
   onNamespaceClear: () => void
   resultCount: number
   isUpdating: boolean
+  /**
+   * 哪一套市场：决定文案键、排序项与「仅看收藏」开关是否出现。
+   *
+   * <p>两个市场共用同一份面板实现，避免插件侧再维护一份精简副本后又漂移；
+   * 插件没有收藏与命名空间过滤，因此这两块在该形态下不渲染。
+   */
+  surface?: MarketSurface
+}
+
+export type MarketSurface = 'skills' | 'plugins'
+
+interface MarketSurfaceCopy {
+  filterLabel: string
+  srOnlyTitle: string
+  placeholder: string
+  resultCount: string
+  sortLabel: string
+  labelHelp: string
+}
+
+/** 技能侧是历史形态，未显式传 `surface` 时保持原样。 */
+const SURFACE_COPY: Record<MarketSurface, MarketSurfaceCopy> = {
+  skills: {
+    filterLabel: 'search.market.filters',
+    srOnlyTitle: 'nav.marketplace',
+    placeholder: 'search.market.placeholder',
+    resultCount: 'search.results',
+    sortLabel: 'search.market.sort',
+    labelHelp: 'search.market.labelHelp',
+  },
+  plugins: {
+    filterLabel: 'plugin.pages.filterLabel',
+    srOnlyTitle: 'plugin.pages.market',
+    placeholder: 'plugin.pages.searchPlaceholder',
+    resultCount: 'plugin.pages.results',
+    sortLabel: 'plugin.pages.sort',
+    labelHelp: 'plugin.pages.labelHelp',
+  },
 }
 
 export function MarketSearchControls(props: MarketSearchControlsProps) {
   const { t } = useTranslation()
+  const surface = props.surface ?? 'skills'
+  const copy = SURFACE_COPY[surface]
+  const showStarred = surface === 'skills'
   const [desktopOpen, setDesktopOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [labelSearch, setLabelSearch] = useState('')
@@ -49,7 +90,7 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
 
   const favoritesToggle = (mobile: boolean) => (
     <Button size="sm" variant="outline" aria-pressed={props.starredOnly}
-      data-analytics-id="search.starred.filter" title={t('search.market.onlyFavorites')} onClick={props.onStarredToggle}
+      data-analytics-id="skill.starred.filter" title={t('search.market.onlyFavorites')} onClick={props.onStarredToggle}
       className={cn(
         'shrink-0 gap-1.5 rounded-full px-3 font-normal text-[hsl(var(--text-secondary))] hover:bg-accent/50',
         mobile ? 'absolute right-0 top-1/2 h-7 w-[84px] -translate-y-1/2 text-xs sm:hidden' : 'ml-auto hidden h-8 w-28 text-[13px] sm:inline-flex',
@@ -85,27 +126,29 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <section aria-label={t('search.market.filters')} className="rounded-lg border border-border bg-card p-4 sm:p-6">
-        <h1 className="sr-only">{t('nav.marketplace')}</h1>
-        <SearchBar variant="market" analyticsId="search.query.submit" value={props.query} onChange={props.onQueryChange} onSearch={props.onSearch}
-          placeholder={t('search.market.placeholder')} isSearching={props.isUpdating} />
+      <section aria-label={t(copy.filterLabel)} className="rounded-lg border border-border bg-card p-4 sm:p-6">
+        <h1 className="sr-only">{t(copy.srOnlyTitle)}</h1>
+        <SearchBar variant="market" analyticsId={surface === 'plugins' ? 'plugin.query.submit' : 'skill.query.submit'} value={props.query} onChange={props.onQueryChange} onSearch={props.onSearch}
+          placeholder={t(copy.placeholder)} isSearching={props.isUpdating} />
 
-        <div className="mt-7 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
-          {props.starredOnly && <span className="flex min-h-16 items-center text-sm text-muted-foreground sm:min-h-10">{t('search.market.favoriteScope')}</span>}
-          {favoritesToggle(false)}
-        </div>
+        {showStarred && (
+          <div className="mt-7 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
+            {props.starredOnly && <span className="flex min-h-16 items-center text-sm text-muted-foreground sm:min-h-10">{t('search.market.favoriteScope')}</span>}
+            {favoritesToggle(false)}
+          </div>
+        )}
 
         <div className="mt-3.5 flex flex-col gap-3 border-t border-border pt-2.5 sm:flex-row sm:items-center sm:gap-5">
           <div className="relative flex h-4 items-center justify-between sm:h-auto">
             <span className="text-xs text-muted-foreground">{t('search.market.labels')}</span>
-            {favoritesToggle(true)}
+            {showStarred && favoritesToggle(true)}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button size="sm" variant={!props.selectedLabel ? 'soft' : 'outline'} aria-pressed={!props.selectedLabel} disabled={props.starredOnly} onClick={() => props.onLabelChange('')}>{t('search.market.all')}</Button>
             {!props.starredOnly && props.labels.slice(0, 6).map((label, index) => (
               <Button key={label.slug} size="sm" variant={props.selectedLabel === label.slug ? 'soft' : 'outline'}
                 className={cn('max-w-40', index > 0 && 'hidden sm:inline-flex')}
-                data-analytics-id="search.label.filter" aria-pressed={props.selectedLabel === label.slug}
+                data-analytics-id={surface === 'plugins' ? undefined : 'skill.label.filter'} aria-pressed={props.selectedLabel === label.slug}
                 title={label.displayName} onClick={() => props.onLabelChange(label.slug)}>
                 <span className="truncate">{label.displayName}</span>
               </Button>
@@ -135,7 +178,7 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
                 </DialogTrigger>
                 <DialogContent className="bottom-0 left-0 top-auto max-h-[85dvh] w-full translate-x-0 translate-y-0 gap-4 rounded-b-none rounded-t-2xl p-4 sm:max-w-md">
                   <DialogTitle>{t('search.market.allLabels')}</DialogTitle>
-                  <DialogDescription>{t('search.market.labelHelp')}</DialogDescription>
+                  <DialogDescription>{t(copy.labelHelp)}</DialogDescription>
                   {labelOptions(true)}
                   <div className="flex justify-end gap-2 border-t border-border pt-4">
                     <DialogClose asChild><Button variant="outline">{t('search.market.cancel')}</Button></DialogClose>
@@ -146,22 +189,31 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
             </>}
           </div>
         </div>
-        {props.namespace && <Button size="sm" variant="soft" className="mt-3 max-w-full" data-analytics-id="search.namespace.clear" onClick={props.onNamespaceClear}><span className="truncate">{t('search.namespaceFilter', { namespace: props.namespace })}</span></Button>}
+        {props.namespace && <Button size="sm" variant="soft" className="mt-3 max-w-full" data-analytics-id="skill.namespace.clear" onClick={props.onNamespaceClear}><span className="truncate">{t('search.namespaceFilter', { namespace: props.namespace })}</span></Button>}
       </section>
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <span className="text-base font-semibold">{t('search.results', { count: props.resultCount })}</span>
-          <span className="hidden text-xs text-muted-foreground sm:inline">{props.starredOnly ? t('search.market.favoriteScope') : t('search.market.currentSource')}</span>
+          <span className="text-base font-semibold" aria-live="polite">{t(copy.resultCount, { count: props.resultCount })}</span>
+          {props.starredOnly && <span className="hidden text-xs text-muted-foreground sm:inline">{t('search.market.favoriteScope')}</span>}
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground">{t('search.market.sort')}</span>
+          <span className="text-xs text-muted-foreground">{t(copy.sortLabel)}</span>
           <Select value={props.sort} onValueChange={props.onSortChange}>
             <SelectTrigger className="h-8 w-32 text-sm" aria-label={t('search.sort.label')}><SelectValue /></SelectTrigger>
             <SelectContent density="compact" align="end" sideOffset={6} className="w-[var(--radix-select-trigger-width)] min-w-0 [&_[role=option]]:pl-9 [&_[role=option]>span:first-child]:left-2.5">
-              <SelectItem value="relevance" data-analytics-id="search.sort.relevance">{t('search.sort.relevance')}</SelectItem>
-              <SelectItem value="downloads" data-analytics-id="search.sort.downloads">{t('search.sort.downloads')}</SelectItem>
-              <SelectItem value="newest" data-analytics-id="search.sort.newest">{t('search.sort.newest')}</SelectItem>
+              {surface === 'plugins' ? (
+                <>
+                  <SelectItem value="newest" data-analytics-id="plugin.sort.newest">{t('plugin.pages.latest')}</SelectItem>
+                  <SelectItem value="copyCount" data-analytics-id="plugin.sort.popular">{t('plugin.pages.popular')}</SelectItem>
+                </>
+              ) : (
+                <>
+                  <SelectItem value="relevance" data-analytics-id="skill.sort.relevance">{t('search.sort.relevance')}</SelectItem>
+                  <SelectItem value="downloads" data-analytics-id="skill.sort.downloads">{t('search.sort.downloads')}</SelectItem>
+                  <SelectItem value="newest" data-analytics-id="skill.sort.newest">{t('search.sort.newest')}</SelectItem>
+                </>
+              )}
             </SelectContent>
           </Select>
         </div>

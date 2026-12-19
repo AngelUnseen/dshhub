@@ -1,22 +1,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: skillhub-scanner
+  name: dshhub-scanner
   labels:
-    app.kubernetes.io/name: skillhub-scanner
+    app.kubernetes.io/name: dshhub-scanner
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: skillhub-scanner
+      app.kubernetes.io/name: dshhub-scanner
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: skillhub-scanner
+        app.kubernetes.io/name: dshhub-scanner
     spec:
       containers:
         - name: scanner
-          image: ghcr.io/iflytek/skillhub-scanner:edge
+          image: ghcr.io/iflytek/dshhub-scanner:edge
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -25,35 +25,35 @@ spec:
             - name: SKILL_SCANNER_LLM_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: skill-scanner-llm-api-key
                   optional: true
             - name: SKILL_SCANNER_LLM_BASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: skill-scanner-llm-base-url
                   optional: true
             - name: SKILL_SCANNER_LLM_MODEL
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: skill-scanner-llm-model
                   optional: true
-            - name: SKILLHUB_SCANNER_MAX_CONCURRENT_SCANS
+            - name: DSHHUB_SCANNER_MAX_CONCURRENT_SCANS
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: skill-scanner-max-concurrent-scans
-            - name: SKILLHUB_SCANNER_HARD_TIMEOUT_SECONDS
+            - name: DSHHUB_SCANNER_HARD_TIMEOUT_SECONDS
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: skill-scanner-hard-timeout-seconds
-            - name: SKILLHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES
+            - name: DSHHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES
               valueFrom:
                 configMapKeyRef:
-                  name: skillhub-config
+                  name: dshhub-config
                   key: skill-scanner-max-upload-size-bytes
           readinessProbe:
             httpGet:

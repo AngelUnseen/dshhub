@@ -44,7 +44,7 @@ describe('upgrade command', () => {
     const env = await createTempHome()
     const skill = {
       namespace: 'global',
-      slug: 'skillhub-registry',
+      slug: 'dshhub-registry',
       version: '1.0.0',
       versionId: 1,
       ...makeSkill('# v1')
@@ -55,7 +55,7 @@ describe('upgrade command', () => {
     await mkdir(rootDir, { recursive: true })
 
     const installed = await runCli([
-      'install', '@global/skillhub-registry', '--dir', rootDir, '--registry', registry.url
+      'install', '@global/dshhub-registry', '--dir', rootDir, '--registry', registry.url
     ], { HOME: env.home, USERPROFILE: env.home })
     expect(installed.exitCode).toBe(0)
 
@@ -64,32 +64,32 @@ describe('upgrade command', () => {
     Object.assign(skill, makeSkill('# v2'))
 
     const inventoryPath = join(env.home, '.skillhub', 'inventory.json')
-    const metadataPath = join(rootDir, 'skillhub-registry', '.skillhub', 'metadata.json')
+    const metadataPath = join(rootDir, 'dshhub-registry', '.skillhub', 'metadata.json')
     const inventoryBeforeCheck = await readFile(inventoryPath, 'utf-8')
     const metadataBeforeCheck = await readFile(metadataPath, 'utf-8')
     const checked = await runCli([
-      'upgrade', '@global/skillhub-registry', '--registry', registry.url, '--dir', rootDir, '--check', '--json'
+      'upgrade', '@global/dshhub-registry', '--registry', registry.url, '--dir', rootDir, '--check', '--json'
     ], { HOME: env.home, USERPROFILE: env.home })
     expect(checked.exitCode).toBe(0)
     expect(JSON.parse(checked.stdout).items[0]).toMatchObject({
-      coordinate: '@global/skillhub-registry',
+      coordinate: '@global/dshhub-registry',
       currentVersion: '1.0.0',
       remoteVersion: '1.1.0',
       change: 'minor',
       action: 'upgrade'
     })
     const checkedText = await runCli([
-      'upgrade', '@global/skillhub-registry', '--registry', registry.url, '--dir', rootDir, '--check'
+      'upgrade', '@global/dshhub-registry', '--registry', registry.url, '--dir', rootDir, '--check'
     ], { HOME: env.home, USERPROFILE: env.home })
     expect(checkedText.exitCode).toBe(0)
-    expect(checkedText.stdout).toContain('upgrade    @global/skillhub-registry 1.0.0 -> 1.1.0 [minor]')
-    expect(await readFile(join(rootDir, 'skillhub-registry', 'SKILL.md'), 'utf-8')).toBe('# v1')
+    expect(checkedText.stdout).toContain('upgrade    @global/dshhub-registry 1.0.0 -> 1.1.0 [minor]')
+    expect(await readFile(join(rootDir, 'dshhub-registry', 'SKILL.md'), 'utf-8')).toBe('# v1')
     expect(registry.received.downloads).toBe(1)
     expect(await readFile(inventoryPath, 'utf-8')).toBe(inventoryBeforeCheck)
     expect(await readFile(metadataPath, 'utf-8')).toBe(metadataBeforeCheck)
 
     const checkedAgain = await runCli([
-      'upgrade', '@global/skillhub-registry', '--registry', registry.url, '--dir', rootDir, '--check', '--json'
+      'upgrade', '@global/dshhub-registry', '--registry', registry.url, '--dir', rootDir, '--check', '--json'
     ], { HOME: env.home, USERPROFILE: env.home })
     expect(checkedAgain.exitCode).toBe(0)
     expect(checkedAgain.stdout).toBe(checked.stdout)
@@ -98,11 +98,11 @@ describe('upgrade command', () => {
     expect(registry.received.downloads).toBe(1)
 
     const upgraded = await runCli([
-      'upgrade', '@global/skillhub-registry', '--registry', registry.url, '--json'
+      'upgrade', '@global/dshhub-registry', '--registry', registry.url, '--json'
     ], { HOME: env.home, USERPROFILE: env.home })
     expect(upgraded.exitCode).toBe(0)
     expect(JSON.parse(upgraded.stdout).items[0].action).toBe('upgraded')
-    expect(await readFile(join(rootDir, 'skillhub-registry', 'SKILL.md'), 'utf-8')).toBe('# v2')
+    expect(await readFile(join(rootDir, 'dshhub-registry', 'SKILL.md'), 'utf-8')).toBe('# v2')
     expect(registry.received.downloads).toBe(2)
 
     const metadata = JSON.parse(await readFile(metadataPath, 'utf-8'))
@@ -680,7 +680,7 @@ describe('upgrade command', () => {
       USERPROFILE: env.home
     })
     expect(missing.exitCode).toBe(5)
-    expect(missing.stderr).toContain('use skillhub install')
+    expect(missing.stderr).toContain('use dshhub install')
 
     const empty = await runCli(['upgrade'], { HOME: env.home, USERPROFILE: env.home })
     expect(empty.exitCode).toBe(5)
@@ -717,7 +717,7 @@ describe('upgrade command', () => {
         slug: skill.slug,
         version: skill.version,
         fingerprint: skill.fingerprint,
-        source: 'skillhub'
+        source: 'dshhub'
       }))
       items.push({
         registry: registry.url,

@@ -178,7 +178,7 @@ DROP FUNCTION IF EXISTS refresh_github_sync_run_status();                       
 | `CASCADE` 掩盖遗漏依赖 | 按 L1→L11 顺序执行，`CASCADE` 仅作兜底；`GithubSyncRemovalMigrationTest` 断言最终对象集合为空 |
 | 守卫测试被放宽成空壳 | 改造后仍需断言"无重复版本""命名合规""低位段连续"三条 |
 | `schema.d.ts` 手改 | 强制走 `make generate-api`，`tasks.md` 中列为独立步骤并附校验 |
-| 删列后 `PostgresFullTextQueryService` 未同步 | 阶段 2/3 同 PR；`PostgresFullTextQueryServiceTest` 改写后断言 SQL 不含 `github_sync_managed` |
+| 删列后 `PostgresSkillFullTextQueryService` 未同步 | 阶段 2/3 同 PR；`PostgresSkillFullTextQueryServiceTest` 改写后断言 SQL 不含 `github_sync_managed` |
 | OpenSpec 归档后失去 5 个参考规格 | 归档保留全部原文于 `openspec/changes/archive/`，可回溯 |
 
 ## Migration Plan

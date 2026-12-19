@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Context } from '@deepseek-ai/cordis';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 import { RegistryAdapter } from '../src/host/registry-adapter.ts';
 import { MAX_SKILL_PREVIEW_BYTES } from '../src/host/skill-files.ts';
 import type { SkillHubConfig } from '../src/host/types.ts';

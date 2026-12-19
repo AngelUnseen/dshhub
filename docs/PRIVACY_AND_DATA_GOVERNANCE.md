@@ -4,19 +4,19 @@ Last updated: August 18, 2026
 
 ## Purpose and scope
 
-SkillHub is open-source software for publishing, reviewing, discovering, and
+DSHHub is open-source software for publishing, reviewing, discovering, and
 installing reusable agent skill packages. This document describes the project's
 privacy and data-governance expectations and the controls available to people who
-operate SkillHub instances.
+operate DSHHub instances.
 
-The SkillHub maintainers publish source code and project infrastructure. They do
+The DSHHub maintainers publish source code and project infrastructure. They do
 not operate or control every independently hosted instance. The organization or
 person operating an instance determines why and how personal data is processed in
 that environment and is responsible for publishing an instance-specific privacy
 notice, selecting lawful processing grounds, handling data-subject requests, and
 complying with applicable law.
 
-The public SkillHub service also publishes an in-product
+The public DSHHub service also publishes an in-product
 [privacy notice](https://skill.xfyun.cn/privacy). This project document supplements
 that notice for source-code reviewers and self-hosted operators. It is not legal
 advice and does not certify that every deployment is automatically compliant with
@@ -43,7 +43,7 @@ do not replace an operator's legal analysis or operational responsibilities.
 ## Data the software can process
 
 The exact data depends on the authentication, storage, email, observability,
-scanner, and deployment options selected by the operator. A SkillHub instance can
+scanner, and deployment options selected by the operator. A DSHHub instance can
 process:
 
 - account and identity data, such as username, email address, avatar, OAuth
@@ -74,7 +74,7 @@ Publishers and namespace administrators are responsible for the content they upl
 and the access decisions they make. External identity, storage, email, monitoring,
 and scanner providers may process data under their own terms and assigned roles.
 
-The upstream SkillHub maintainers generally cannot access, correct, export, or
+The upstream DSHHub maintainers generally cannot access, correct, export, or
 delete data held by an independently operated instance. Requests concerning an
 instance must go to the operator identified in that instance's privacy notice.
 
@@ -98,7 +98,7 @@ Operators, administrators, and publishers should:
 
 ## Storage, access, and isolation
 
-SkillHub supports authenticated access, platform and namespace RBAC, public,
+DSHHub supports authenticated access, platform and namespace RBAC, public,
 namespace-only and private visibility, audit logs, hashed API tokens, PostgreSQL,
 Redis, and local or S3-compatible object storage. These capabilities are building
 blocks, not a secure deployment by themselves.
@@ -122,7 +122,7 @@ Operators are responsible for:
 ## External services and international transfers
 
 OAuth providers, S3-compatible storage, email services, monitoring systems,
-mirrors, and optional scanner integrations can receive data from a SkillHub
+mirrors, and optional scanner integrations can receive data from a DSHHub
 instance. An operator that enables an external service must assess its privacy and
 security terms, hosting locations, retention, subprocessors, training-data rules,
 and cross-border transfer mechanism.
@@ -130,7 +130,7 @@ and cross-border transfer mechanism.
 The optional scanner can process uploaded skill archives and findings. If an
 operator enables an external or LLM-backed scanner, that disclosure must be covered
 by the instance's privacy notice and data-flow review. A service does not become
-private merely because SkillHub can integrate with it.
+private merely because DSHHub can integrate with it.
 
 ## Retention, deletion, and portability
 

@@ -1,15 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: Official default with explicit source control
-The plugin SHALL default an omitted registryUrl to https://skill.xfyun.cn using its Host configuration schema. An explicitly empty or whitespace-only value SHALL disconnect without fallback. Existing custom addresses SHALL remain selected. The plugin SHALL NOT inherit CLI source configuration or credentials, and initialization or reading source configuration alone SHALL NOT initiate Registry requests.
+The plugin SHALL default an omitted registryUrl to its documented default instance using its Host configuration schema: `http://localhost:8080` in the current source and the CLI default, while `0.2.x` releases shipped `https://skill.xfyun.cn`. An explicitly empty or whitespace-only value SHALL disconnect without fallback. Existing custom addresses SHALL remain selected. The plugin SHALL NOT inherit CLI source configuration or credentials, and initialization or reading source configuration alone SHALL NOT initiate Registry requests.
 
 #### Scenario: First installation or empty configuration object
 - **WHEN** the plugin starts without configuration or with an empty configuration object
-- **THEN** the selected Registry is https://skill.xfyun.cn and requests begin only through existing explicit read or user interface flows
+- **THEN** the selected Registry is the documented default instance and requests begin only through existing explicit read or user interface flows
 
 #### Scenario: Explicitly disconnected installation
 - **WHEN** a new or existing configuration contains an empty or whitespace-only registryUrl
-- **THEN** the source remains unconfigured and search is refused without contacting the official default
+- **THEN** the source remains unconfigured and search is refused without contacting the default instance
 
 #### Scenario: Existing custom source
 - **WHEN** an existing configuration contains a custom Registry address

@@ -1,6 +1,6 @@
 # 主题、组件与设计规范
 
-可见 UI 修改默认对照仓库中的[SkillHub核心设计系统](../../../design-system/skillhub/README.md)，无需用户点名 Skill。
+可见 UI 修改默认对照仓库中的[DSHHub核心设计系统](../../../design-system/dshhub/README.md)，无需用户点名 Skill。
 主题、44份完整组件契约、规范与组件预览随分支提供，不依赖私人目录或缓存。
 用户指定其他设计目标时记录实际来源；纯类型、请求逻辑或文案小修按影响选读。
 
@@ -24,8 +24,8 @@
 
 | 内容 | 工程来源 | 检查重点 |
 |---|---|---|
-| 主题 | `design-system/skillhub/colors_and_type.css`、`tokens.full.json`；产品映射在 `web/src/index.css`、`web/tailwind.config.ts` | 明暗语义色、字体、密度、尺寸与圆角 |
-| 组件 | `design-system/skillhub/components/index.json` 的完整 contractData；再核对 `web/src/shared/ui/`、调用方和测试 | 真实 props、变体、受控状态、键盘与焦点 |
+| 主题 | `design-system/dshhub/colors_and_type.css`、`tokens.full.json`；产品映射在 `web/src/index.css`、`web/tailwind.config.ts` | 明暗语义色、字体、密度、尺寸与圆角 |
+| 组件 | `design-system/dshhub/components/index.json` 的完整 contractData；再核对 `web/src/shared/ui/`、调用方和测试 | 真实 props、变体、受控状态、键盘与焦点 |
 | 页面与质量 | [页面模式](./page-patterns.md)、视觉及组件专题 | 页面组合、加载、空态、错误、响应式与无障碍 |
 
 规范描述目标，源码描述实际能力；有差异时记录，不将当前源码自动视作正确标准。

@@ -1,9 +1,9 @@
-window.__SKILLHUB_RUNTIME_CONFIG__ = {
-  apiBaseUrl: "${SKILLHUB_WEB_API_BASE_URL}",
-  appBaseUrl: "${SKILLHUB_PUBLIC_BASE_URL}",
-  authDirectEnabled: "${SKILLHUB_WEB_AUTH_DIRECT_ENABLED}",
-  authDirectProvider: "${SKILLHUB_WEB_AUTH_DIRECT_PROVIDER}",
-  authSessionBootstrapEnabled: "${SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED}",
-  authSessionBootstrapProvider: "${SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER}",
-  authSessionBootstrapAuto: "${SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO}"
+window.__DSHHUB_RUNTIME_CONFIG__ = {
+  apiBaseUrl: "${DSHHUB_WEB_API_BASE_URL}",
+  appBaseUrl: "${DSHHUB_PUBLIC_BASE_URL}",
+  authDirectEnabled: "${DSHHUB_WEB_AUTH_DIRECT_ENABLED}",
+  authDirectProvider: "${DSHHUB_WEB_AUTH_DIRECT_PROVIDER}",
+  authSessionBootstrapEnabled: "${DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED}",
+  authSessionBootstrapProvider: "${DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER}",
+  authSessionBootstrapAuto: "${DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO}"
 };

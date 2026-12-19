@@ -11,7 +11,7 @@ import unittest
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
-LIBRARY = ROOT / 'design-system/skillhub'
+LIBRARY = ROOT / 'design-system/dshhub'
 
 
 class PublishedDesignCoreTests(unittest.TestCase):
@@ -22,13 +22,13 @@ class PublishedDesignCoreTests(unittest.TestCase):
             scripts.mkdir()
             for name in ['read-design-system.py', 'context_pages.py', 'design_tokens.py']:
                 shutil.copy2(ROOT / 'scripts' / name, scripts / name)
-            shutil.copytree(LIBRARY, export / 'design-system/skillhub')
+            shutil.copytree(LIBRARY, export / 'design-system/dshhub')
             command = [sys.executable, str(scripts / 'read-design-system.py'), 'check']
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertEqual(44, json.loads(result.stdout)['components'])
             # A broken shipped source must fail, even if this machine has a valid cache.
-            projection = export / 'design-system/skillhub/tokens.full.json'
+            projection = export / 'design-system/dshhub/tokens.full.json'
             data = json.loads(projection.read_text())
             data['control']['md']['height'] = '999px'
             projection.write_text(json.dumps(data))

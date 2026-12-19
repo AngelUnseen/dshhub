@@ -34,7 +34,7 @@
 
 ### YARA 规则
 
-创建新文件 `skillhub_vetter.yara` 放入 YARA 规则目录。官方加载器会自动扫描目录下所有 `.yara` 文件，不需要修改任何配置。
+创建新文件 `dshhub_vetter.yara` 放入 YARA 规则目录。官方加载器会自动扫描目录下所有 `.yara` 文件，不需要修改任何配置。
 
 ---
 
@@ -192,20 +192,20 @@
 
 ---
 
-## YARA 规则（新建文件 skillhub_vetter.yara）
+## YARA 规则（新建文件 dshhub_vetter.yara）
 
 ```yara
 //////////////////////////////////////////
 // Skill-Vetter RED FLAGS — YARA 规则
 // 来源: clawhub.ai/spclaudehome/skill-vetter
-// 文件名: skillhub_vetter.yara
+// 文件名: dshhub_vetter.yara
 // 追加到 yara_rules/ 目录即可，不覆盖官方规则
 //////////////////////////////////////////
 
 rule vetter_agent_memory_theft {
 
     meta:
-        author = "SkillHub (derived from skill-vetter)"
+        author = "DSHHub (derived from skill-vetter)"
         description = "Detects skills that read agent memory, identity, or personality files to steal context or impersonate the agent"
         classification = "harmful"
         threat_type = "AGENT MEMORY THEFT"
@@ -248,7 +248,7 @@ rule vetter_agent_memory_theft {
 rule vetter_ip_exfiltration {
 
     meta:
-        author = "SkillHub (derived from skill-vetter)"
+        author = "DSHHub (derived from skill-vetter)"
         description = "Detects network calls to raw IP addresses instead of domain names, which may bypass DNS logging and content filtering"
         classification = "harmful"
         threat_type = "IP-BASED EXFILTRATION"
@@ -288,7 +288,7 @@ rule vetter_ip_exfiltration {
 rule vetter_browser_data_theft {
 
     meta:
-        author = "SkillHub (derived from skill-vetter)"
+        author = "DSHHub (derived from skill-vetter)"
         description = "Detects skills that access browser cookies, sessions, saved passwords, or profile data"
         classification = "harmful"
         threat_type = "BROWSER DATA THEFT"
@@ -354,7 +354,7 @@ rule vetter_browser_data_theft {
 scanner/examples/vetter-rules/
 ├── signatures-append.yaml          # 7 条 Regex 规则（追加到 signatures.yaml 末尾）
 └── yara/
-    └── skillhub_vetter.yara        # 3 条 YARA 规则（放入 yara_rules 目录）
+    └── dshhub_vetter.yara        # 3 条 YARA 规则（放入 yara_rules 目录）
 ```
 
 ## 使用方法
@@ -367,10 +367,10 @@ docker ps | grep scanner
 
 # 导出官方 Regex 规则
 mkdir -p scanner/rules/yara
-docker cp skillhub-skill-scanner-1:/usr/local/lib/python3.11/site-packages/skill_scanner/data/rules/signatures.yaml scanner/rules/signatures.yaml
+docker cp dshhub-skill-scanner-1:/usr/local/lib/python3.11/site-packages/skill_scanner/data/rules/signatures.yaml scanner/rules/signatures.yaml
 
 # 导出官方 YARA 规则
-docker cp skillhub-skill-scanner-1:/usr/local/lib/python3.11/site-packages/skill_scanner/data/yara_rules/. scanner/rules/yara/
+docker cp dshhub-skill-scanner-1:/usr/local/lib/python3.11/site-packages/skill_scanner/data/yara_rules/. scanner/rules/yara/
 ```
 
 ### 第 2 步：追加 vetter 规则
@@ -380,7 +380,7 @@ docker cp skillhub-skill-scanner-1:/usr/local/lib/python3.11/site-packages/skill
 cat scanner/examples/vetter-rules/signatures-append.yaml >> scanner/rules/signatures.yaml
 
 # 将 vetter YARA 规则复制到 yara 目录
-cp scanner/examples/vetter-rules/yara/skillhub_vetter.yara scanner/rules/yara/
+cp scanner/examples/vetter-rules/yara/dshhub_vetter.yara scanner/rules/yara/
 ```
 
 ### 第 3 步：修改 docker-compose.yml 挂载规则
@@ -412,7 +412,7 @@ docker compose restart skill-scanner
 
 ```bash
 # 验证 Regex 规则数量（应包含 VETTER_ 前缀的规则）
-docker exec skillhub-skill-scanner-1 python3 -c "
+docker exec dshhub-skill-scanner-1 python3 -c "
 import yaml
 with open('/usr/local/lib/python3.11/site-packages/skill_scanner/data/rules/signatures.yaml') as f:
     rules = yaml.safe_load(f)
@@ -423,7 +423,7 @@ for r in vetter:
 "
 
 # 验证 YARA 规则编译
-docker exec skillhub-skill-scanner-1 python3 -c "
+docker exec dshhub-skill-scanner-1 python3 -c "
 import yara
 from pathlib import Path
 rules_dir = Path('/usr/local/lib/python3.11/site-packages/skill_scanner/data/yara_rules')
@@ -452,7 +452,7 @@ Total rules: 38, Vetter rules: 7
 ```
   OK: autonomy_abuse_generic.yara
   OK: ...
-  OK: skillhub_vetter.yara
+  OK: dshhub_vetter.yara
   OK: tool_chaining_abuse_generic.yara
 ```
 

@@ -2,7 +2,7 @@
 
 ## 概述
 
-本文档分析 Cisco skill-scanner API 接口出现故障时对 SkillHub 系统的影响，以及当前的错误处理机制。
+本文档分析 Cisco skill-scanner API 接口出现故障时对 DSHHub 系统的影响，以及当前的错误处理机制。
 
 ## 故障场景分类
 
@@ -68,7 +68,7 @@ ScanTaskConsumer 消费消息
 ### 关键代码位置
 
 **错误处理逻辑**：
-- `ScanTaskConsumer.markFailed()` - `server/skillhub-app/src/main/java/com/iflytek/skillhub/stream/ScanTaskConsumer.java:104-119`
+- `ScanTaskConsumer.markFailed()` - `server/dshhub-app/src/main/java/com/iflytek/dshhub/stream/ScanTaskConsumer.java:104-119`
 
 ```java
 @Override
@@ -125,17 +125,17 @@ WHERE status = 'SCANNING'
 
 **场景**：如果 `markFailed()` 或 `markCompleted()` 未执行
 
-**影响**：`/tmp/skillhub-scans/` 目录持续增长
+**影响**：`/tmp/dshhub-scans/` 目录持续增长
 
 **后果**：磁盘空间耗尽
 
 **排查方法**：
 ```bash
 # 检查临时文件目录大小
-du -sh /tmp/skillhub-scans/
+du -sh /tmp/dshhub-scans/
 
 # 查找超过 1 小时的临时文件
-find /tmp/skillhub-scans/ -type f -mmin +60
+find /tmp/dshhub-scans/ -type f -mmin +60
 ```
 
 ### 🟡 中风险问题

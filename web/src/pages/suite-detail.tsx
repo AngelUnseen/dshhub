@@ -10,7 +10,7 @@ import { withoutDuplicateSuiteTitle } from '@/features/suite/suite-overview'
 import { suiteStatusLabel, suiteVisibilityLabel } from '@/features/suite/suite-labels'
 import { useSuiteLabels } from '@/shared/hooks/use-label-queries'
 import { useSuiteDetail, useSuiteVersions, useSubmitSuite } from '@/shared/hooks/use-suite-queries'
-import { NamespaceBadge } from '@/shared/components/namespace-badge'
+import { NamespaceBadge, namespaceBadgeType } from '@/shared/components/namespace-badge'
 import { SkeletonList } from '@/shared/components/skeleton-loader'
 import { toast } from '@/shared/lib/toast'
 import { copyToClipboard } from '@/shared/lib/clipboard'
@@ -39,7 +39,7 @@ export function SuiteDetailPage() {
   const returnTo = `${suitePath}?version=${encodeURIComponent(suite.version)}`
   const entryMember = suite.members.find(member => member.entry)
   const command = isPortableSkillVersion(suite.version)
-    ? `skillhub suite install @${suite.namespace}/${suite.slug} --version ${suite.version} --registry ${registryUrl}`
+    ? `dshhub suite install @${suite.namespace}/${suite.slug} --version ${suite.version} --registry ${registryUrl}`
     : ''
 
   const copyCommand = async () => {
@@ -71,7 +71,7 @@ export function SuiteDetailPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 max-w-3xl space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <NamespaceBadge type={suite.namespace === 'global' ? 'GLOBAL' : 'TEAM'} name={suite.namespace} />
+              <NamespaceBadge type={namespaceBadgeType(suite.namespace)} name={suite.namespace} />
               <span className="badge-soft badge-soft-blue inline-flex items-center gap-1.5">
                 <Boxes className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('suite.resourceTypeSuite')}

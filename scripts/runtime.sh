@@ -8,18 +8,18 @@ if [ "$#" -gt 0 ] && [ "${1#-}" = "$1" ]; then
   shift
 fi
 
-SKILLHUB_REF="${SKILLHUB_REF:-main}"
-CUSTOM_RAW_BASE="${SKILLHUB_RAW_BASE:-}"
-SKILLHUB_HOME_DEFAULT="${TMPDIR:-/tmp}/skillhub-runtime"
-SKILLHUB_HOME="${SKILLHUB_HOME:-$SKILLHUB_HOME_DEFAULT}"
-SKILLHUB_VERSION_VALUE="${SKILLHUB_VERSION:-}"
-SKILLHUB_PUBLIC_BASE_URL_VALUE="${SKILLHUB_PUBLIC_BASE_URL:-}"
-SKILLHUB_ALIYUN_REGISTRY="${SKILLHUB_ALIYUN_REGISTRY:-crpi-ptu2rqimrigtq0qx.cn-hangzhou.personal.cr.aliyuncs.com}"
-SKILLHUB_ALIYUN_NAMESPACE="${SKILLHUB_ALIYUN_NAMESPACE:-skill_hub}"
-SKILLHUB_MIRROR_REGISTRY_VALUE="${SKILLHUB_MIRROR_REGISTRY:-}"
-SKILLHUB_SERVER_IMAGE_VALUE="${SKILLHUB_SERVER_IMAGE:-}"
-SKILLHUB_WEB_IMAGE_VALUE="${SKILLHUB_WEB_IMAGE:-}"
-SKILLHUB_SCANNER_IMAGE_VALUE="${SKILLHUB_SCANNER_IMAGE:-}"
+DSHHUB_REF="${DSHHUB_REF:-main}"
+CUSTOM_RAW_BASE="${DSHHUB_RAW_BASE:-}"
+DSHHUB_HOME_DEFAULT="${TMPDIR:-/tmp}/dshhub-runtime"
+DSHHUB_HOME="${DSHHUB_HOME:-$DSHHUB_HOME_DEFAULT}"
+DSHHUB_VERSION_VALUE="${DSHHUB_VERSION:-}"
+DSHHUB_PUBLIC_BASE_URL_VALUE="${DSHHUB_PUBLIC_BASE_URL:-}"
+DSHHUB_ALIYUN_REGISTRY="${DSHHUB_ALIYUN_REGISTRY:-crpi-ptu2rqimrigtq0qx.cn-hangzhou.personal.cr.aliyuncs.com}"
+DSHHUB_ALIYUN_NAMESPACE="${DSHHUB_ALIYUN_NAMESPACE:-skill_hub}"
+DSHHUB_MIRROR_REGISTRY_VALUE="${DSHHUB_MIRROR_REGISTRY:-}"
+DSHHUB_SERVER_IMAGE_VALUE="${DSHHUB_SERVER_IMAGE:-}"
+DSHHUB_WEB_IMAGE_VALUE="${DSHHUB_WEB_IMAGE:-}"
+DSHHUB_SCANNER_IMAGE_VALUE="${DSHHUB_SCANNER_IMAGE:-}"
 POSTGRES_IMAGE_VALUE="${POSTGRES_IMAGE:-}"
 REDIS_IMAGE_VALUE="${REDIS_IMAGE:-}"
 DISABLE_SCANNER=false
@@ -36,42 +36,42 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --version)
       [ "$#" -ge 2 ] || { echo "Missing value for --version" >&2; exit 1; }
-      SKILLHUB_VERSION_VALUE="$2"
+      DSHHUB_VERSION_VALUE="$2"
       shift 2
       ;;
     --aliyun)
-      if [ -z "$SKILLHUB_ALIYUN_REGISTRY" ] || [ -z "$SKILLHUB_ALIYUN_NAMESPACE" ]; then
-        echo "SKILLHUB_ALIYUN_REGISTRY and SKILLHUB_ALIYUN_NAMESPACE must be configured for --aliyun" >&2
+      if [ -z "$DSHHUB_ALIYUN_REGISTRY" ] || [ -z "$DSHHUB_ALIYUN_NAMESPACE" ]; then
+        echo "DSHHUB_ALIYUN_REGISTRY and DSHHUB_ALIYUN_NAMESPACE must be configured for --aliyun" >&2
         exit 1
       fi
-      SKILLHUB_MIRROR_REGISTRY_VALUE="${SKILLHUB_ALIYUN_REGISTRY%/}/${SKILLHUB_ALIYUN_NAMESPACE}"
+      DSHHUB_MIRROR_REGISTRY_VALUE="${DSHHUB_ALIYUN_REGISTRY%/}/${DSHHUB_ALIYUN_NAMESPACE}"
       USE_ALIYUN=true
       shift
       ;;
     --mirror-registry)
       [ "$#" -ge 2 ] || { echo "Missing value for --mirror-registry" >&2; exit 1; }
-      SKILLHUB_MIRROR_REGISTRY_VALUE="$2"
+      DSHHUB_MIRROR_REGISTRY_VALUE="$2"
       shift 2
       ;;
     --home)
       [ "$#" -ge 2 ] || { echo "Missing value for --home" >&2; exit 1; }
-      SKILLHUB_HOME="$2"
+      DSHHUB_HOME="$2"
       shift 2
       ;;
     --ref)
       [ "$#" -ge 2 ] || { echo "Missing value for --ref" >&2; exit 1; }
-      SKILLHUB_REF="$2"
+      DSHHUB_REF="$2"
       EXPLICIT_REF=true
       shift 2
       ;;
     --server-image)
       [ "$#" -ge 2 ] || { echo "Missing value for --server-image" >&2; exit 1; }
-      SKILLHUB_SERVER_IMAGE_VALUE="$2"
+      DSHHUB_SERVER_IMAGE_VALUE="$2"
       shift 2
       ;;
     --web-image)
       [ "$#" -ge 2 ] || { echo "Missing value for --web-image" >&2; exit 1; }
-      SKILLHUB_WEB_IMAGE_VALUE="$2"
+      DSHHUB_WEB_IMAGE_VALUE="$2"
       shift 2
       ;;
     --postgres-image)
@@ -86,7 +86,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --scanner-image)
       [ "$#" -ge 2 ] || { echo "Missing value for --scanner-image" >&2; exit 1; }
-      SKILLHUB_SCANNER_IMAGE_VALUE="$2"
+      DSHHUB_SCANNER_IMAGE_VALUE="$2"
       shift 2
       ;;
     --no-scanner)
@@ -95,7 +95,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     --public-url)
       [ "$#" -ge 2 ] || { echo "Missing value for --public-url" >&2; exit 1; }
-      SKILLHUB_PUBLIC_BASE_URL_VALUE="$2"
+      DSHHUB_PUBLIC_BASE_URL_VALUE="$2"
       shift 2
       ;;
     --website-id)
@@ -176,25 +176,25 @@ EOF
 done
 
 if [ "$USE_ALIYUN" = "true" ]; then
-  SKILLHUB_RAW_BASE="${SKILLHUB_RAW_BASE:-https://imageless.oss-cn-beijing.aliyuncs.com}"
-  RUNTIME_SCRIPT_URL="$SKILLHUB_RAW_BASE/runtime.sh"
-  echo "Using Aliyun OSS for runtime files: $SKILLHUB_RAW_BASE"
+  DSHHUB_RAW_BASE="${DSHHUB_RAW_BASE:-https://imageless.oss-cn-beijing.aliyuncs.com}"
+  RUNTIME_SCRIPT_URL="$DSHHUB_RAW_BASE/runtime.sh"
+  echo "Using Aliyun OSS for runtime files: $DSHHUB_RAW_BASE"
 else
-  SKILLHUB_RAW_BASE="${SKILLHUB_RAW_BASE:-https://raw.githubusercontent.com/iflytek/skillhub/$SKILLHUB_REF}"
-  RUNTIME_SCRIPT_URL="$SKILLHUB_RAW_BASE/scripts/runtime.sh"
-  echo "Using GitHub raw for runtime files: $SKILLHUB_RAW_BASE"
+  DSHHUB_RAW_BASE="${DSHHUB_RAW_BASE:-https://raw.githubusercontent.com/iflytek/skillhub/$DSHHUB_REF}"
+  RUNTIME_SCRIPT_URL="$DSHHUB_RAW_BASE/scripts/runtime.sh"
+  echo "Using GitHub raw for runtime files: $DSHHUB_RAW_BASE"
 fi
-COMPOSE_FILE="$SKILLHUB_HOME/compose.release.yml"
-OVERLAY_FILE="$SKILLHUB_HOME/compose.release.analytics.yml"
-ANALYTICS_HOME="$SKILLHUB_HOME/analytics"
+COMPOSE_FILE="$DSHHUB_HOME/compose.release.yml"
+OVERLAY_FILE="$DSHHUB_HOME/compose.release.analytics.yml"
+ANALYTICS_HOME="$DSHHUB_HOME/analytics"
 ANALYTICS_COMPOSE_FILE="$ANALYTICS_HOME/compose.analytics-umami.yml"
 ANALYTICS_ENV_FILE="$ANALYTICS_HOME/.env"
-ENV_EXAMPLE_FILE="$SKILLHUB_HOME/.env.release.example"
-ENV_FILE="$SKILLHUB_HOME/.env.release"
-BUSINESS_LOGS_HOME="$SKILLHUB_HOME/business-logs"
+ENV_EXAMPLE_FILE="$DSHHUB_HOME/.env.release.example"
+ENV_FILE="$DSHHUB_HOME/.env.release"
+BUSINESS_LOGS_HOME="$DSHHUB_HOME/business-logs"
 BUSINESS_LOGS_ENV_FILE="$BUSINESS_LOGS_HOME/.env"
 BUSINESS_LOGS_COMPOSE_FILE="$BUSINESS_LOGS_HOME/compose.business-logs-collector.yml"
-BUSINESS_LOGS_OVERLAY_FILE="$SKILLHUB_HOME/compose.release.business-logs.yml"
+BUSINESS_LOGS_OVERLAY_FILE="$DSHHUB_HOME/compose.release.business-logs.yml"
 
 find_compose() {
   if docker compose version >/dev/null 2>&1; then
@@ -222,7 +222,7 @@ download_file() {
 download_extension_file() (
   # Explicit custom sources and GitHub --ref retain their existing semantics.
   if [ "$USE_ALIYUN" != true ] || [ -n "$CUSTOM_RAW_BASE" ]; then
-    download_file "$SKILLHUB_RAW_BASE/$1" "$2"
+    download_file "$DSHHUB_RAW_BASE/$1" "$2"
     exit 0
   fi
   name="$1"
@@ -231,7 +231,7 @@ download_extension_file() (
     compose.release.analytics.yml|compose.analytics-umami.yml|compose.release.business-logs.yml|compose.business-logs-collector.yml|business-logs-collector.yaml) ;;
     *) echo "Unsupported optional runtime file" >&2; exit 1 ;;
   esac
-  url="https://gh-proxy.org/https://raw.githubusercontent.com/iflytek/skillhub/$SKILLHUB_REF/$name"
+  url="https://gh-proxy.org/https://raw.githubusercontent.com/iflytek/skillhub/$DSHHUB_REF/$name"
   tmp="$(mktemp "$dest.download.XXXXXX")"
   trap 'rm -f "$tmp"' EXIT
   trap 'exit 1' HUP INT TERM
@@ -373,7 +373,7 @@ generate_secret() {
     return 0
   fi
 
-  echo "Unable to generate SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET. Install openssl or configure it manually." >&2
+  echo "Unable to generate DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET. Install openssl or configure it manually." >&2
   exit 1
 }
 
@@ -389,13 +389,13 @@ is_placeholder_secret() {
 }
 
 ensure_anonymous_download_secret() {
-  secret="$(get_env_value "SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET" "")"
+  secret="$(get_env_value "DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET" "")"
   if ! is_placeholder_secret "$secret" && [ "${#secret}" -ge 32 ]; then
     return 0
   fi
 
-  set_env_value "SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET" "$(generate_secret)"
-  echo "Generated SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET in $ENV_FILE"
+  set_env_value "DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET" "$(generate_secret)"
+  echo "Generated DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET in $ENV_FILE"
 }
 
 wait_for_postgres_ready() {
@@ -435,9 +435,9 @@ wait_for_redis_ready() {
 }
 
 ensure_postgres_password_matches_env() {
-  postgres_user="$(get_env_value "POSTGRES_USER" "skillhub")"
-  postgres_db="$(get_env_value "POSTGRES_DB" "skillhub")"
-  postgres_password="$(get_env_value "POSTGRES_PASSWORD" "skillhub_demo")"
+  postgres_user="$(get_env_value "POSTGRES_USER" "dshhub")"
+  postgres_db="$(get_env_value "POSTGRES_DB" "dshhub")"
+  postgres_password="$(get_env_value "POSTGRES_PASSWORD" "dshhub_demo")"
 
   if [ -z "$postgres_password" ]; then
     echo "POSTGRES_PASSWORD must not be empty." >&2
@@ -466,13 +466,13 @@ prepare_runtime_files() {
   if [ -f "$ANALYTICS_ENV_FILE" ]; then
     ensure_analytics_identity
   fi
-  mkdir -p "$SKILLHUB_HOME"
-  download_file "$SKILLHUB_RAW_BASE/compose.release.yml" "$COMPOSE_FILE"
+  mkdir -p "$DSHHUB_HOME"
+  download_file "$DSHHUB_RAW_BASE/compose.release.yml" "$COMPOSE_FILE"
   # Fetch the optional overlay only when used.
   if [ "$COMMAND" = "analytics-enable" ] || [ -f "$OVERLAY_FILE" ]; then
     download_extension_file compose.release.analytics.yml "$OVERLAY_FILE"
   fi
-  download_file "$SKILLHUB_RAW_BASE/.env.release.example" "$ENV_EXAMPLE_FILE"
+  download_file "$DSHHUB_RAW_BASE/.env.release.example" "$ENV_EXAMPLE_FILE"
 
   if [ ! -f "$ENV_FILE" ]; then
     old_umask="$(umask)"
@@ -482,32 +482,32 @@ prepare_runtime_files() {
   fi
   secure_env_file
   if [ "$COMMAND" = "business-logs-enable" ] || [ "$COMMAND" = "business-logs-up" ] ||
-     [ "$(get_env_value SKILLHUB_BUSINESS_LOGS_NETWORK_ENABLED false)" = "true" ]; then
+     [ "$(get_env_value DSHHUB_BUSINESS_LOGS_NETWORK_ENABLED false)" = "true" ]; then
     download_extension_file compose.release.business-logs.yml "$BUSINESS_LOGS_OVERLAY_FILE"
   fi
   migrate_empty_smtp_trust_override
 
-  if [ -n "$SKILLHUB_MIRROR_REGISTRY_VALUE" ]; then
-    mirror_registry="${SKILLHUB_MIRROR_REGISTRY_VALUE%/}"
+  if [ -n "$DSHHUB_MIRROR_REGISTRY_VALUE" ]; then
+    mirror_registry="${DSHHUB_MIRROR_REGISTRY_VALUE%/}"
     if [ -z "$POSTGRES_IMAGE_VALUE" ]; then
       POSTGRES_IMAGE_VALUE="$mirror_registry/postgres:16-alpine"
     fi
     if [ -z "$REDIS_IMAGE_VALUE" ]; then
       REDIS_IMAGE_VALUE="$mirror_registry/redis:7-alpine"
     fi
-    if [ -z "$SKILLHUB_SERVER_IMAGE_VALUE" ]; then
-      SKILLHUB_SERVER_IMAGE_VALUE="$mirror_registry/skillhub-server"
+    if [ -z "$DSHHUB_SERVER_IMAGE_VALUE" ]; then
+      DSHHUB_SERVER_IMAGE_VALUE="$mirror_registry/dshhub-server"
     fi
-    if [ -z "$SKILLHUB_WEB_IMAGE_VALUE" ]; then
-      SKILLHUB_WEB_IMAGE_VALUE="$mirror_registry/skillhub-web"
+    if [ -z "$DSHHUB_WEB_IMAGE_VALUE" ]; then
+      DSHHUB_WEB_IMAGE_VALUE="$mirror_registry/dshhub-web"
     fi
-    if [ -z "$SKILLHUB_SCANNER_IMAGE_VALUE" ]; then
-      SKILLHUB_SCANNER_IMAGE_VALUE="$mirror_registry/skillhub-scanner"
+    if [ -z "$DSHHUB_SCANNER_IMAGE_VALUE" ]; then
+      DSHHUB_SCANNER_IMAGE_VALUE="$mirror_registry/dshhub-scanner"
     fi
   fi
 
-  if [ -n "$SKILLHUB_VERSION_VALUE" ]; then
-    set_env_value "SKILLHUB_VERSION" "$SKILLHUB_VERSION_VALUE"
+  if [ -n "$DSHHUB_VERSION_VALUE" ]; then
+    set_env_value "DSHHUB_VERSION" "$DSHHUB_VERSION_VALUE"
   fi
 
   if [ -n "$POSTGRES_IMAGE_VALUE" ]; then
@@ -518,24 +518,24 @@ prepare_runtime_files() {
     set_env_value "REDIS_IMAGE" "$REDIS_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_SERVER_IMAGE_VALUE" ]; then
-    set_env_value "SKILLHUB_SERVER_IMAGE" "$SKILLHUB_SERVER_IMAGE_VALUE"
+  if [ -n "$DSHHUB_SERVER_IMAGE_VALUE" ]; then
+    set_env_value "DSHHUB_SERVER_IMAGE" "$DSHHUB_SERVER_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_WEB_IMAGE_VALUE" ]; then
-    set_env_value "SKILLHUB_WEB_IMAGE" "$SKILLHUB_WEB_IMAGE_VALUE"
+  if [ -n "$DSHHUB_WEB_IMAGE_VALUE" ]; then
+    set_env_value "DSHHUB_WEB_IMAGE" "$DSHHUB_WEB_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_SCANNER_IMAGE_VALUE" ]; then
-    set_env_value "SKILLHUB_SCANNER_IMAGE" "$SKILLHUB_SCANNER_IMAGE_VALUE"
+  if [ -n "$DSHHUB_SCANNER_IMAGE_VALUE" ]; then
+    set_env_value "DSHHUB_SCANNER_IMAGE" "$DSHHUB_SCANNER_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_PUBLIC_BASE_URL_VALUE" ]; then
-    set_env_value "SKILLHUB_PUBLIC_BASE_URL" "$SKILLHUB_PUBLIC_BASE_URL_VALUE"
+  if [ -n "$DSHHUB_PUBLIC_BASE_URL_VALUE" ]; then
+    set_env_value "DSHHUB_PUBLIC_BASE_URL" "$DSHHUB_PUBLIC_BASE_URL_VALUE"
   fi
 
   if [ "$DISABLE_SCANNER" = "true" ]; then
-    set_env_value "SKILLHUB_SECURITY_SCANNER_ENABLED" "false"
+    set_env_value "DSHHUB_SECURITY_SCANNER_ENABLED" "false"
   fi
 
   ensure_anonymous_download_secret
@@ -543,13 +543,13 @@ prepare_runtime_files() {
 
 run_compose() {
   compose_cmd="$(find_compose)"
-  if [ "$(get_env_value SKILLHUB_ANALYTICS_NETWORK_ENABLED false)" = "true" ]; then
+  if [ "$(get_env_value DSHHUB_ANALYTICS_NETWORK_ENABLED false)" = "true" ]; then
     ensure_analytics_network
-    set_env_value SKILLHUB_ANALYTICS_NETWORK "$SKILLHUB_ANALYTICS_NETWORK"
+    set_env_value DSHHUB_ANALYTICS_NETWORK "$DSHHUB_ANALYTICS_NETWORK"
     # Preserve the normal default network and attach only Web to analytics.
     set -- -f "$OVERLAY_FILE" "$@"
   fi
-  if [ "$(get_env_value SKILLHUB_BUSINESS_LOGS_NETWORK_ENABLED false)" = "true" ]; then
+  if [ "$(get_env_value DSHHUB_BUSINESS_LOGS_NETWORK_ENABLED false)" = "true" ]; then
     ensure_business_logs_network
     set -- -f "$BUSINESS_LOGS_OVERLAY_FILE" "$@"
   fi
@@ -558,10 +558,10 @@ run_compose() {
 }
 
 ensure_business_logs_network() {
-  SKILLHUB_BUSINESS_LOGS_NETWORK="$(get_env_value SKILLHUB_BUSINESS_LOGS_NETWORK skillhub-business-logs)"
-  export SKILLHUB_BUSINESS_LOGS_NETWORK
-  if ! docker network inspect "$SKILLHUB_BUSINESS_LOGS_NETWORK" >/dev/null 2>&1; then
-    docker network create "$SKILLHUB_BUSINESS_LOGS_NETWORK" >/dev/null
+  DSHHUB_BUSINESS_LOGS_NETWORK="$(get_env_value DSHHUB_BUSINESS_LOGS_NETWORK dshhub-business-logs)"
+  export DSHHUB_BUSINESS_LOGS_NETWORK
+  if ! docker network inspect "$DSHHUB_BUSINESS_LOGS_NETWORK" >/dev/null 2>&1; then
+    docker network create "$DSHHUB_BUSINESS_LOGS_NETWORK" >/dev/null
   fi
 }
 
@@ -574,10 +574,10 @@ prepare_business_logs_files() {
     old_umask="$(umask)"
     umask 077
     {
-      printf 'SKILLHUB_BUSINESS_LOGS_PROJECT=%s\n' "$(get_env_value SKILLHUB_BUSINESS_LOGS_PROJECT skillhub-business-logs)"
-      printf 'SKILLHUB_BUSINESS_LOGS_NETWORK=%s\n' "${BUSINESS_LOGS_NETWORK:-$(get_env_value SKILLHUB_BUSINESS_LOGS_NETWORK skillhub-business-logs)}"
-      printf 'SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT=\n'
-      printf "SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_HEADERS='{}'\n"
+      printf 'DSHHUB_BUSINESS_LOGS_PROJECT=%s\n' "$(get_env_value DSHHUB_BUSINESS_LOGS_PROJECT dshhub-business-logs)"
+      printf 'DSHHUB_BUSINESS_LOGS_NETWORK=%s\n' "${BUSINESS_LOGS_NETWORK:-$(get_env_value DSHHUB_BUSINESS_LOGS_NETWORK dshhub-business-logs)}"
+      printf 'DSHHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT=\n'
+      printf "DSHHUB_BUSINESS_LOGS_DOWNSTREAM_HEADERS='{}'\n"
     } >"$BUSINESS_LOGS_ENV_FILE"
     umask "$old_umask"
   fi
@@ -586,12 +586,12 @@ prepare_business_logs_files() {
 
 run_business_logs_compose() {
   # The independent file owns its identity. Inherited Compose variables cannot redirect it.
-  SKILLHUB_BUSINESS_LOGS_PROJECT="$(get_env_value SKILLHUB_BUSINESS_LOGS_PROJECT skillhub-business-logs "$BUSINESS_LOGS_ENV_FILE")"
-  SKILLHUB_BUSINESS_LOGS_NETWORK="$(get_env_value SKILLHUB_BUSINESS_LOGS_NETWORK skillhub-business-logs "$BUSINESS_LOGS_ENV_FILE")"
-  export SKILLHUB_BUSINESS_LOGS_NETWORK
+  DSHHUB_BUSINESS_LOGS_PROJECT="$(get_env_value DSHHUB_BUSINESS_LOGS_PROJECT dshhub-business-logs "$BUSINESS_LOGS_ENV_FILE")"
+  DSHHUB_BUSINESS_LOGS_NETWORK="$(get_env_value DSHHUB_BUSINESS_LOGS_NETWORK dshhub-business-logs "$BUSINESS_LOGS_ENV_FILE")"
+  export DSHHUB_BUSINESS_LOGS_NETWORK
   compose_cmd="$(find_compose)"
   # shellcheck disable=SC2086
-  $compose_cmd -p "$SKILLHUB_BUSINESS_LOGS_PROJECT" --env-file "$BUSINESS_LOGS_ENV_FILE" -f "$BUSINESS_LOGS_COMPOSE_FILE" "$@"
+  $compose_cmd -p "$DSHHUB_BUSINESS_LOGS_PROJECT" --env-file "$BUSINESS_LOGS_ENV_FILE" -f "$BUSINESS_LOGS_COMPOSE_FILE" "$@"
 }
 
 validate_business_logs_endpoint() {
@@ -606,17 +606,17 @@ validate_business_logs_endpoint() {
 }
 
 enable_business_logs() {
-  receiver_endpoint="${BUSINESS_LOGS_ENDPOINT:-$(get_env_value SKILLHUB_BUSINESS_LOGS_ENDPOINT)}"
+  receiver_endpoint="${BUSINESS_LOGS_ENDPOINT:-$(get_env_value DSHHUB_BUSINESS_LOGS_ENDPOINT)}"
   validate_business_logs_endpoint "$receiver_endpoint"
   if [ -n "$BUSINESS_LOGS_NETWORK" ]; then
     case "$BUSINESS_LOGS_NETWORK" in
       *[!A-Za-z0-9_.-]*|[-.]* ) echo "Invalid Business Logs network name" >&2; exit 1 ;;
     esac
-    set_env_value SKILLHUB_BUSINESS_LOGS_NETWORK "$BUSINESS_LOGS_NETWORK"
-    set_env_value SKILLHUB_BUSINESS_LOGS_NETWORK_ENABLED true
+    set_env_value DSHHUB_BUSINESS_LOGS_NETWORK "$BUSINESS_LOGS_NETWORK"
+    set_env_value DSHHUB_BUSINESS_LOGS_NETWORK_ENABLED true
   fi
-  set_env_value SKILLHUB_BUSINESS_LOGS_ENDPOINT "$receiver_endpoint"
-  set_env_value SKILLHUB_BUSINESS_LOGS_ENABLED true
+  set_env_value DSHHUB_BUSINESS_LOGS_ENDPOINT "$receiver_endpoint"
+  set_env_value DSHHUB_BUSINESS_LOGS_ENABLED true
   run_compose up -d --no-deps --force-recreate server
   echo "Business Logs enabled; produce a new event and query the receiver."
 }
@@ -624,29 +624,29 @@ enable_business_logs() {
 ensure_analytics_identity() {
   # Once initialized, the independent directory owns both identifiers. Neither
   # a recreated release file nor inherited Compose variables may redirect it.
-  for identity_key in SKILLHUB_ANALYTICS_PROJECT SKILLHUB_ANALYTICS_NETWORK; do
+  for identity_key in DSHHUB_ANALYTICS_PROJECT DSHHUB_ANALYTICS_NETWORK; do
     identity_value="$(get_env_value "$identity_key" "" "$ANALYTICS_ENV_FILE")"
     if [ -z "$identity_value" ]; then
       if [ "$ORIGINAL_ENV_FILE_EXISTS" != "true" ]; then
         echo "Missing $identity_key in $ANALYTICS_ENV_FILE. Restore the original .env.release or set the verified original identifier in analytics/.env before retrying; no project discovery is performed." >&2
         exit 1
       fi
-      identity_value="$(get_env_value "$identity_key" skillhub-analytics)"
+      identity_value="$(get_env_value "$identity_key" dshhub-analytics)"
       set_env_value "$identity_key" "$identity_value" "$ANALYTICS_ENV_FILE"
     fi
     case "$identity_key" in
-      SKILLHUB_ANALYTICS_PROJECT) SKILLHUB_ANALYTICS_PROJECT="$identity_value" ;;
-      SKILLHUB_ANALYTICS_NETWORK) SKILLHUB_ANALYTICS_NETWORK="$identity_value" ;;
+      DSHHUB_ANALYTICS_PROJECT) DSHHUB_ANALYTICS_PROJECT="$identity_value" ;;
+      DSHHUB_ANALYTICS_NETWORK) DSHHUB_ANALYTICS_NETWORK="$identity_value" ;;
     esac
   done
   chmod 600 "$ANALYTICS_ENV_FILE"
   # Shell variables take precedence over --env-file in Compose interpolation.
-  export SKILLHUB_ANALYTICS_PROJECT SKILLHUB_ANALYTICS_NETWORK
+  export DSHHUB_ANALYTICS_PROJECT DSHHUB_ANALYTICS_NETWORK
 }
 
 ensure_analytics_network() {
   ensure_analytics_identity
-  network_name="$SKILLHUB_ANALYTICS_NETWORK"
+  network_name="$DSHHUB_ANALYTICS_NETWORK"
   if ! docker network inspect "$network_name" >/dev/null 2>&1; then
     docker network create "$network_name" >/dev/null
   fi
@@ -657,7 +657,7 @@ run_analytics_compose() {
   compose_cmd="$(find_compose)"
   # Explicit -p also protects against an inherited COMPOSE_PROJECT_NAME.
   # shellcheck disable=SC2086
-  $compose_cmd -p "$SKILLHUB_ANALYTICS_PROJECT" --env-file "$ANALYTICS_ENV_FILE" -f "$ANALYTICS_COMPOSE_FILE" "$@"
+  $compose_cmd -p "$DSHHUB_ANALYTICS_PROJECT" --env-file "$ANALYTICS_ENV_FILE" -f "$ANALYTICS_COMPOSE_FILE" "$@"
 }
 
 prepare_analytics_files() {
@@ -671,8 +671,8 @@ prepare_analytics_files() {
       printf 'UMAMI_DB_PASSWORD=%s\n' "$(generate_secret)"
       printf 'UMAMI_APP_SECRET=%s\n' "$(generate_secret)"
       printf 'UMAMI_ADMIN_PORT=8300\n'
-      printf 'SKILLHUB_ANALYTICS_PROJECT=%s\n' "$(get_env_value SKILLHUB_ANALYTICS_PROJECT skillhub-analytics)"
-      printf 'SKILLHUB_ANALYTICS_NETWORK=%s\n' "$(get_env_value SKILLHUB_ANALYTICS_NETWORK skillhub-analytics)"
+      printf 'DSHHUB_ANALYTICS_PROJECT=%s\n' "$(get_env_value DSHHUB_ANALYTICS_PROJECT dshhub-analytics)"
+      printf 'DSHHUB_ANALYTICS_NETWORK=%s\n' "$(get_env_value DSHHUB_ANALYTICS_NETWORK dshhub-analytics)"
     } >"$ANALYTICS_ENV_FILE"
     umask "$old_umask"
   fi
@@ -727,36 +727,36 @@ build_runtime_lifecycle_args() {
 
   if [ "$USE_ALIYUN" = "true" ]; then
     append_runtime_flag "--aliyun"
-  elif [ "$EXPLICIT_REF" = "true" ] || [ "$SKILLHUB_REF" != "main" ]; then
-    append_runtime_option "--ref" "$SKILLHUB_REF"
+  elif [ "$EXPLICIT_REF" = "true" ] || [ "$DSHHUB_REF" != "main" ]; then
+    append_runtime_option "--ref" "$DSHHUB_REF"
   fi
 
-  if [ -n "$SKILLHUB_VERSION_VALUE" ]; then
-    append_runtime_option "--version" "$SKILLHUB_VERSION_VALUE"
+  if [ -n "$DSHHUB_VERSION_VALUE" ]; then
+    append_runtime_option "--version" "$DSHHUB_VERSION_VALUE"
   fi
 
-  if [ "$SKILLHUB_HOME" != "$SKILLHUB_HOME_DEFAULT" ]; then
-    append_runtime_option "--home" "$SKILLHUB_HOME"
+  if [ "$DSHHUB_HOME" != "$DSHHUB_HOME_DEFAULT" ]; then
+    append_runtime_option "--home" "$DSHHUB_HOME"
   fi
 
-  if [ -n "$SKILLHUB_PUBLIC_BASE_URL_VALUE" ]; then
-    append_runtime_option "--public-url" "$SKILLHUB_PUBLIC_BASE_URL_VALUE"
+  if [ -n "$DSHHUB_PUBLIC_BASE_URL_VALUE" ]; then
+    append_runtime_option "--public-url" "$DSHHUB_PUBLIC_BASE_URL_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_MIRROR_REGISTRY_VALUE" ] && [ "$USE_ALIYUN" != "true" ]; then
-    append_runtime_option "--mirror-registry" "$SKILLHUB_MIRROR_REGISTRY_VALUE"
+  if [ -n "$DSHHUB_MIRROR_REGISTRY_VALUE" ] && [ "$USE_ALIYUN" != "true" ]; then
+    append_runtime_option "--mirror-registry" "$DSHHUB_MIRROR_REGISTRY_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_SERVER_IMAGE_VALUE" ]; then
-    append_runtime_option "--server-image" "$SKILLHUB_SERVER_IMAGE_VALUE"
+  if [ -n "$DSHHUB_SERVER_IMAGE_VALUE" ]; then
+    append_runtime_option "--server-image" "$DSHHUB_SERVER_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_WEB_IMAGE_VALUE" ]; then
-    append_runtime_option "--web-image" "$SKILLHUB_WEB_IMAGE_VALUE"
+  if [ -n "$DSHHUB_WEB_IMAGE_VALUE" ]; then
+    append_runtime_option "--web-image" "$DSHHUB_WEB_IMAGE_VALUE"
   fi
 
-  if [ -n "$SKILLHUB_SCANNER_IMAGE_VALUE" ]; then
-    append_runtime_option "--scanner-image" "$SKILLHUB_SCANNER_IMAGE_VALUE"
+  if [ -n "$DSHHUB_SCANNER_IMAGE_VALUE" ]; then
+    append_runtime_option "--scanner-image" "$DSHHUB_SCANNER_IMAGE_VALUE"
   fi
 
   if [ -n "$POSTGRES_IMAGE_VALUE" ]; then
@@ -794,16 +794,16 @@ case "$COMMAND" in
     if [ "$DISABLE_SCANNER" = "true" ]; then
       run_compose up -d redis
       wait_for_redis_ready
-      SKILLHUB_SECURITY_SCANNER_ENABLED=false run_compose up -d --no-deps --scale skill-scanner=0 server web
+      DSHHUB_SECURITY_SCANNER_ENABLED=false run_compose up -d --no-deps --scale skill-scanner=0 server web
     else
       run_compose up -d
     fi
-    PUBLIC_URL="${SKILLHUB_PUBLIC_BASE_URL_VALUE:-http://localhost}"
+    PUBLIC_URL="${DSHHUB_PUBLIC_BASE_URL_VALUE:-http://localhost}"
     cat <<EOF
-SkillHub runtime started.
+DSHHub runtime started.
 Web UI: $PUBLIC_URL
 Backend API: http://localhost:8080
-Runtime dir: $SKILLHUB_HOME
+Runtime dir: $DSHHUB_HOME
 Lifecycle commands:
 $(print_runtime_command up)
 $(print_runtime_command down)
@@ -817,16 +817,16 @@ EOF
     ;;
   clean)
     run_compose down
-    if [ -d "$BUSINESS_LOGS_HOME" ] || [ -n "$(get_env_value SKILLHUB_BUSINESS_LOGS_ENDPOINT)" ]; then
+    if [ -d "$BUSINESS_LOGS_HOME" ] || [ -n "$(get_env_value DSHHUB_BUSINESS_LOGS_ENDPOINT)" ]; then
       # Retain operator credentials, Collector config and identities for safe restart.
       rm -f "$COMPOSE_FILE" "$BUSINESS_LOGS_OVERLAY_FILE" "$ENV_EXAMPLE_FILE"
       echo "Downloaded release files removed; operator environment and business-logs files retained."
     elif [ -d "$ANALYTICS_HOME" ]; then
       # Keep independent platform credentials and files; never strand its database.
       rm -f "$COMPOSE_FILE" "$OVERLAY_FILE" "$ENV_EXAMPLE_FILE" "$ENV_FILE"
-      echo "SkillHub files removed; independent analytics files retained in $ANALYTICS_HOME"
+      echo "DSHHub files removed; independent analytics files retained in $ANALYTICS_HOME"
     else
-      rm -rf "$SKILLHUB_HOME"
+      rm -rf "$DSHHUB_HOME"
     fi
     ;;
   ps)
@@ -840,15 +840,15 @@ EOF
     ;;
   business-logs-up)
     prepare_business_logs_files
-    downstream_endpoint="$(get_env_value SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT "" "$BUSINESS_LOGS_ENV_FILE")"
+    downstream_endpoint="$(get_env_value DSHHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT "" "$BUSINESS_LOGS_ENV_FILE")"
     if [ -z "$downstream_endpoint" ]; then
-      echo "Configure SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT (OTLP base URL) and optional JSON headers in $BUSINESS_LOGS_ENV_FILE, then retry." >&2
+      echo "Configure DSHHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT (OTLP base URL) and optional JSON headers in $BUSINESS_LOGS_ENV_FILE, then retry." >&2
       exit 1
     fi
     validate_business_logs_endpoint "${downstream_endpoint%/}/v1/logs"
     # Read the independent project's stored network; do not overwrite operator secrets.
-    BUSINESS_LOGS_NETWORK="$(get_env_value SKILLHUB_BUSINESS_LOGS_NETWORK skillhub-business-logs "$BUSINESS_LOGS_ENV_FILE")"
-    set_env_value SKILLHUB_BUSINESS_LOGS_NETWORK "$BUSINESS_LOGS_NETWORK"
+    BUSINESS_LOGS_NETWORK="$(get_env_value DSHHUB_BUSINESS_LOGS_NETWORK dshhub-business-logs "$BUSINESS_LOGS_ENV_FILE")"
+    set_env_value DSHHUB_BUSINESS_LOGS_NETWORK "$BUSINESS_LOGS_NETWORK"
     ensure_business_logs_network
     run_business_logs_compose config --quiet
     run_business_logs_compose up -d --force-recreate
@@ -859,13 +859,13 @@ EOF
     enable_business_logs
     ;;
   business-logs-disable)
-    set_env_value SKILLHUB_BUSINESS_LOGS_ENABLED false
+    set_env_value DSHHUB_BUSINESS_LOGS_ENABLED false
     # Attachment intent survives collection being disabled, so enable can reuse it.
     run_compose up -d --no-deps --force-recreate server
     echo "Business Logs disabled; receiver data and network retained."
     ;;
   business-logs-ps)
-    printf 'Business Logs enabled: %s\n' "$(get_env_value SKILLHUB_BUSINESS_LOGS_ENABLED false)"
+    printf 'Business Logs enabled: %s\n' "$(get_env_value DSHHUB_BUSINESS_LOGS_ENABLED false)"
     if [ -f "$BUSINESS_LOGS_ENV_FILE" ]; then
       run_business_logs_compose ps
     else
@@ -906,19 +906,19 @@ EOF
     if [ "$local_analytics" = "true" ]; then
       [ -f "$ANALYTICS_ENV_FILE" ] || { echo "Run analytics-up first or provide --upstream for an existing platform" >&2; exit 1; }
       ensure_analytics_network
-      set_env_value SKILLHUB_ANALYTICS_NETWORK_ENABLED true
+      set_env_value DSHHUB_ANALYTICS_NETWORK_ENABLED true
     else
-      set_env_value SKILLHUB_ANALYTICS_NETWORK_ENABLED false
+      set_env_value DSHHUB_ANALYTICS_NETWORK_ENABLED false
     fi
-    set_env_value SKILLHUB_WEB_ANALYTICS_CONFIG "'$analytics_config'"
-    set_env_value SKILLHUB_WEB_ANALYTICS_UPSTREAM "$ANALYTICS_UPSTREAM"
+    set_env_value DSHHUB_WEB_ANALYTICS_CONFIG "'$analytics_config'"
+    set_env_value DSHHUB_WEB_ANALYTICS_UPSTREAM "$ANALYTICS_UPSTREAM"
     run_compose up -d --no-deps --force-recreate web
     echo "Web analytics enabled; refresh open browser tabs and verify events in the platform."
     ;;
   analytics-disable)
-    set_env_value SKILLHUB_WEB_ANALYTICS_CONFIG ""
-    set_env_value SKILLHUB_WEB_ANALYTICS_UPSTREAM ""
-    set_env_value SKILLHUB_ANALYTICS_NETWORK_ENABLED false
+    set_env_value DSHHUB_WEB_ANALYTICS_CONFIG ""
+    set_env_value DSHHUB_WEB_ANALYTICS_UPSTREAM ""
+    set_env_value DSHHUB_ANALYTICS_NETWORK_ENABLED false
     run_compose up -d --no-deps --force-recreate web
     echo "Web analytics disabled; platform and data remain unchanged."
     ;;

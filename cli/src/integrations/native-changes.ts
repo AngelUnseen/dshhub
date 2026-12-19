@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { chmod, cp, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
-import { SkillHubClient } from '../clients/skillhub-client'
+import { DSHHubClient } from '../clients/dshhub-client'
 import { extractZip } from '../platform/archive'
 import { MAX_PACKAGE_BYTES, readBoundedResponseBody } from '../platform/download'
 import { diffSkillFiles, snapshotSkillDirectory } from '../services/skill-fingerprint'
@@ -75,7 +75,7 @@ export async function withRelease<T>(state: string, identity: UpgradeSelection &
   await privateDirectory(parent)
   const directory = await mkdtemp(join(parent, 'release-'))
   try {
-    const client = new SkillHubClient(identity.registry)
+    const client = new DSHHubClient(identity.registry)
     const release = await client.resolve(identity.namespace, identity.slug, identity.version)
     if (release.namespace !== identity.namespace || release.slug !== identity.slug || release.version !== identity.version
       || release.versionId !== identity.versionId || release.fingerprint !== identity.fingerprint) throw new Error('Original release identity is unavailable')

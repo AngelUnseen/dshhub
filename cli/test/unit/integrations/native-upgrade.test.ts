@@ -10,7 +10,7 @@ import { openNativeRuntime } from '../../../src/integrations/native-runtime'
 import type { NativeUpgradeExecution } from '../../../src/integrations/native-contract'
 
 async function fixture(downloadFailure = false, entryCollision = false) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-native-upgrade-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-native-upgrade-')))
   const versions = ['1.0.0', '2.0.0'].map((version, index) => {
     const content = `# Version ${version}`
     const examples = JSON.stringify({ schemaVersion: 1, defaultLocale: 'en', examples: { en: [{ id: 'one', title: version, prompt: 'Use {{skill}} ' + version }] } })

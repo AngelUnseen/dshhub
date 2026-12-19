@@ -6,7 +6,8 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
-vi.mock('@/shared/components/namespace-badge', () => ({
+vi.mock('@/shared/components/namespace-badge', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/shared/components/namespace-badge')>(),
   NamespaceBadge: ({ name }: { name: string }) => <span>{name}</span>,
 }))
 

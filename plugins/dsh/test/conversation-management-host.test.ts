@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 import { managementRequests } from '../src/host/management-tool.js';
 
 function harness(answer?: { selected: string[]; custom?: string }, providerError?: string) {

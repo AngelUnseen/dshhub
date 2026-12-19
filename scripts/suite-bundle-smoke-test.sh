@@ -150,7 +150,7 @@ member.write_text(
 )
 base = "" if not os.environ["BASE_VERSION"] else f"  baseVersion: {os.environ['BASE_VERSION']}\n"
 manifest = (
-    "apiVersion: skillhub.iflytek.com/v1alpha1\n"
+    "apiVersion: dshhub.iflytek.com/v1alpha1\n"
     "kind: SkillSuiteBundle\n"
     "metadata:\n"
     "  namespace: global\n"

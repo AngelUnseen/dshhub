@@ -1,7 +1,7 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: skillhub
+  name: dshhub
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: 100m
 spec:
@@ -14,13 +14,13 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: skillhub-server
+                name: dshhub-server
                 port:
                   number: 8080
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: skillhub-web
+                name: dshhub-web
                 port:
                   number: 80

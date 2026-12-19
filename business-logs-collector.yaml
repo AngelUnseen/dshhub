@@ -11,8 +11,8 @@ processors:
     spike_limit_mib: 16
 exporters:
   otlphttp:
-    endpoint: ${env:SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT}
-    headers: ${env:SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_HEADERS}
+    endpoint: ${env:DSHHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT}
+    headers: ${env:DSHHUB_BUSINESS_LOGS_DOWNSTREAM_HEADERS}
 service:
   pipelines:
     logs:

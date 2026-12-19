@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BatchMemberResponse } from '@/api/types'
 import { useBatchAddNamespaceMembers } from '@/shared/hooks/use-namespace-queries'
+import { namespaceRoleLabel } from '@/shared/lib/namespace-role'
 import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
 import {
@@ -263,7 +264,7 @@ export function BatchImportMembersDialog({ slug, children }: BatchImportMembersD
                   {results.results.map((result, index) => (
                     <tr key={index} className="border-b border-border/40 last:border-b-0">
                       <td className="p-2 font-mono text-xs">{result.userId}</td>
-                      <td className="p-2">{result.role}</td>
+                      <td className="p-2">{namespaceRoleLabel(t, result.role)}</td>
                       <td className={`p-2 text-xs ${result.success ? 'text-green-600' : 'text-red-600'}`}>
                         {result.success ? t('members.batchResultSuccess') : mapResultError(result.error, t)}
                       </td>

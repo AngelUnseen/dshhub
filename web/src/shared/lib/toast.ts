@@ -24,7 +24,7 @@ function withDefaultToaster(options?: ExternalToast): ExternalToast {
 
 /**
  * Sonner applies toast state with ReactDOM.flushSync. Calling that mid-commit
- * (e.g. QueryCache onError while /search remounts cards) races React 19 DOM
+ * (e.g. QueryCache onError while /skills remounts cards) races React 19 DOM
  * reconciliation → removeChild / insertBefore. Defer past the current turn.
  */
 function scheduleToast(run: () => void) {

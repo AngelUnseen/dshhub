@@ -16,7 +16,7 @@ function registryGuidePlugin(): Plugin {
   const guideTemplatePath = `${basePrefix}/registry/skill.md.template`
 
   return {
-    name: 'skillhub-cli-guide',
+    name: 'dshhub-cli-guide',
     generateBundle() {
       this.emitFile({
         type: 'asset',
@@ -88,6 +88,12 @@ export default defineConfig({
     },
     proxy: {
       '/api': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      // 市场页把索引源地址按当前域名拼成 `<origin>/dsh/index.json`，dev 下若不代理
+      // 这条前缀，页面上展示/复制的地址会指到 vite 自己的 404。
+      '/dsh': {
         target: 'http://localhost:8080',
         changeOrigin: true,
       },

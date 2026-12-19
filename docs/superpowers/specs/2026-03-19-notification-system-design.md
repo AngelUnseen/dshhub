@@ -2,7 +2,7 @@
 
 ## Goal
 
-Build an independent in-app notification subsystem for SkillHub that delivers near-real-time notifications for skill lifecycle events (publish, review, promotion, report), with HTTP polling, user preference control, and extensibility for future third-party channels.
+Build an independent in-app notification subsystem for DSHHub that delivers near-real-time notifications for skill lifecycle events (publish, review, promotion, report), with HTTP polling, user preference control, and extensibility for future third-party channels.
 
 ## Scope
 
@@ -26,7 +26,7 @@ Domain Events (existing + new)
          └── NotificationService (preference filter + persist + HTTP reads)
 ```
 
-The notification module consumes domain events via `@TransactionalEventListener(phase = AFTER_COMMIT)` + `@Async("skillhubEventExecutor")`, following the same pattern as existing listeners. The async executor pool (max 4 threads) is sufficient for the added load since notification processing is a lightweight database insert. Clients discover persisted changes through HTTP polling.
+The notification module consumes domain events via `@TransactionalEventListener(phase = AFTER_COMMIT)` + `@Async("dshhubEventExecutor")`, following the same pattern as existing listeners. The async executor pool (max 4 threads) is sufficient for the added load since notification processing is a lightweight database insert. Clients discover persisted changes through HTTP polling.
 
 ## Data Model
 
@@ -148,12 +148,12 @@ The following existing services need `ApplicationEventPublisher` injected and `p
 
 ## Module Structure
 
-New Maven module: `skillhub-notification`
+New Maven module: `dshhub-notification`
 
-Dependencies: `skillhub-notification` → `skillhub-domain` (domain events, entities, repositories). Both `NotificationEventListener` and `RecipientResolver` live in `skillhub-app` (following the existing pattern of `SkillStarEventListener` and `SkillRatingEventListener`), where they can access `skillhub-notification` services, `skillhub-domain` repositories, and `skillhub-auth` for role resolution. This avoids a cross-module dependency from `skillhub-notification` to `skillhub-auth`.
+Dependencies: `dshhub-notification` → `dshhub-domain` (domain events, entities, repositories). Both `NotificationEventListener` and `RecipientResolver` live in `dshhub-app` (following the existing pattern of `SkillStarEventListener` and `SkillRatingEventListener`), where they can access `dshhub-notification` services, `dshhub-domain` repositories, and `dshhub-auth` for role resolution. This avoids a cross-module dependency from `dshhub-notification` to `dshhub-auth`.
 
 ```
-skillhub-notification/                    -- new module (depends on: skillhub-domain)
+dshhub-notification/                    -- new module (depends on: dshhub-domain)
 ├── domain/
 │   ├── Notification.java
 │   ├── NotificationCategory.java        -- enum: PUBLISH, REVIEW, PROMOTION, REPORT
@@ -165,7 +165,7 @@ skillhub-notification/                    -- new module (depends on: skillhub-do
     ├── NotificationService.java         -- apply preference, create, list, mark read, batch read, unread count
     └── NotificationPreferenceService.java  -- preference CRUD + default fallback
 
-skillhub-app/                             -- existing module
+dshhub-app/                             -- existing module
 └── listener/
     ├── NotificationEventListener.java   -- consume domain events, call RecipientResolver + NotificationService
     └── RecipientResolver.java           -- resolve recipient list per event type (needs auth + domain repos)
@@ -191,7 +191,7 @@ GET    /api/notification-preferences       -- Get current user preferences
 PUT    /api/notification-preferences       -- Batch update preferences
 ```
 
-Response format follows existing SkillHub API conventions (code + data wrapper).
+Response format follows existing DSHHub API conventions (code + data wrapper).
 
 ## Frontend
 
@@ -233,7 +233,7 @@ Response format follows existing SkillHub API conventions (code + data wrapper).
 ## Configuration
 
 ```yaml
-skillhub:
+dshhub:
   notification:
     cleanup:
       read-retention-days: 30

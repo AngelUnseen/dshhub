@@ -1,6 +1,6 @@
 export function sanitizeUmamiPayload(type: unknown, payload: unknown, website: unknown): { website: string; name: string; data: { event: string } } | null
 export function createUmamiAdapter(options?: {
-  window?: { umami?: unknown; skillhubUmamiBeforeSend?: unknown }
+  window?: { umami?: unknown; dshhubUmamiBeforeSend?: unknown }
   document?: Document
   website?: unknown
   prefix?: string

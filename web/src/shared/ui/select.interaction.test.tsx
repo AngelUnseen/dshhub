@@ -12,13 +12,13 @@ beforeEach(() => {
 afterEach(() => {
   delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
   cleanup()
-  document.getElementById('skillhub-portals')?.remove()
+  document.getElementById('dshhub-portals')?.remove()
 })
 
 describe('Select nested in Dialog', () => {
   it.each(['default', 'compact'] as const)('keeps focus and keyboard selection in %s portaled options, then restores trigger focus', async (density) => {
     const portals = document.createElement('div')
-    portals.id = 'skillhub-portals'
+    portals.id = 'dshhub-portals'
     document.body.append(portals)
     render(<Dialog defaultOpen><DialogContent><DialogTitle>Token</DialogTitle><DialogDescription>Expiration</DialogDescription>
       <Select defaultValue="never"><SelectTrigger aria-label="expiry"><SelectValue /></SelectTrigger><SelectContent density={density}>

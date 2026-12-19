@@ -15,6 +15,7 @@ import type {
   MergeInitiateResponse,
   MergeApprovalDetails,
   MergeVerifyRequest,
+  ReviewPluginDetail,
   ReviewSkillDetail,
   ReviewProgressPage,
   ReviewTask,
@@ -89,7 +90,7 @@ type RuntimeConfig = {
 
 declare global {
   interface Window {
-    __SKILLHUB_RUNTIME_CONFIG__?: RuntimeConfig
+    __DSHHUB_RUNTIME_CONFIG__?: RuntimeConfig
   }
 }
 
@@ -97,7 +98,7 @@ function getRuntimeConfig(): RuntimeConfig {
   if (typeof window === 'undefined') {
     return {}
   }
-  return window.__SKILLHUB_RUNTIME_CONFIG__ ?? {}
+  return window.__DSHHUB_RUNTIME_CONFIG__ ?? {}
 }
 
 function getApiBaseUrl(): string {
@@ -106,10 +107,10 @@ function getApiBaseUrl(): string {
     return configured
   }
   // Default the API prefix to the deployment base path so that setting only
-  // SKILLHUB_WEB_BASE_PATH (e.g. /skillhub/) still routes API calls to
-  // /skillhub/api/... instead of /api/... behind a sub-path-only reverse proxy.
+  // DSHHUB_WEB_BASE_PATH (e.g. /dshhub/) still routes API calls to
+  // /dshhub/api/... instead of /api/... behind a sub-path-only reverse proxy.
   // BASE_PATH is import.meta.env.BASE_URL (substituted at container start) and
-  // always ends with '/'; drop it so requests are /skillhub/api, not /skillhub//api.
+  // always ends with '/'; drop it so requests are /dshhub/api, not /dshhub//api.
   return BASE_PATH === '/' ? '' : BASE_PATH.replace(/\/+$/, '')
 }
 
@@ -160,10 +161,34 @@ async function ensureCsrfHeaders(headers?: HeadersInit): Promise<HeadersInit> {
   return withCsrf(headers)
 }
 
+/**
+ * `fetchJson` 用的宽松判据：唯一形状仍是信封，但只认"带数字 `code`"这一条。
+ *
+ * <p>为什么不复用 {@link isApiEnvelope}：那条判据为 openapi-fetch 的 `{data,error}` 双返回
+ * 设计，要求 `msg` 必须存在；而 `fetchJson` 的调用方（含既有测试桩）只保证 `{code, data}`。
+ * 两者的区别不是"允许多种形状"，只是同一种形状校验强度不同。
+ */
+function isResponseEnvelope(value: unknown): value is ApiEnvelope<unknown> {
+  return typeof value === 'object' && value !== null
+    && typeof (value as Record<string, unknown>).code === 'number'
+}
+
 function isApiEnvelope<T>(value: unknown): value is ApiEnvelope<T> {
   return typeof value === 'object' && value !== null && 'code' in value && 'msg' in value && 'data' in value
 }
 
+/**
+ * 错误响应的形状只有一种：后端统一返回 `ApiResponse` 信封
+ * `{code, msg, data, timestamp, requestId, errorCode?, errorArgs?, details?}`。
+ *
+ * <p>插件市场不再有裸错误体（`{error, errorCode, message, details}` 那套已经下线）：
+ * `errorCode` 与 `details` 作为信封的可选字段下发，解析只走这一条路径。
+ * 因此这里**没有任何形状判定分支**——判形状本身就是上一版双分支的根源，
+ * 曾出现"信封带 `errorCode` 被误判成裸体、丢掉本地化 `msg`"的缺陷。
+ *
+ * <p>⚠️ 分支键只读 `errorCode`（机器字段），绝不读 `msg` / `message` 的文案内容，
+ * 符合 design §16 S22；新增按文案分支的改动会被 `plugin/no-error-message-branching` 拦下。
+ */
 function unwrapOpenApiResponse<T>(data: unknown, error: unknown, response: Response): T {
   const envelope = isApiEnvelope<T>(data)
     ? data
@@ -172,7 +197,11 @@ function unwrapOpenApiResponse<T>(data: unknown, error: unknown, response: Respo
       : null
   if (!response.ok || error || !envelope || envelope.code !== 0) {
     const message = envelope?.msg || `HTTP ${response.status}`
-    throw new ApiError(message, response.status, envelope?.msg, envelope?.msg)
+    // 稳定的 serverMessageKey 优先取 errorCode（= 消息码）；缺省时才回落到 msg，
+    // 这样"按码分支"的代码不会因为文案翻译而失效。
+    const messageKey = envelope?.errorCode || envelope?.msg
+    throw new ApiError(message, response.status, envelope?.msg, messageKey,
+      envelope?.errorCode ?? undefined, envelope?.details ?? undefined)
   }
   return envelope.data
 }
@@ -217,10 +246,19 @@ type ApiEnvelope<T> = {
   data: T
   timestamp: string
   requestId: string
+  /** 稳定消息码（本地化领域异常回填）；有它就用它做分支键，而不是本地化后的 msg。 */
+  errorCode?: string | null
+  errorArgs?: string[] | null
+  /** 机器可读明细（如 `reasonCode`、限额与包名等）；不带码的异常不会出现该字段。 */
+  details?: Record<string, unknown> | null
 }
 
 type RequestWithTimeout = RequestInit & {
   timeoutMs?: number
+}
+
+function isAbortError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { name?: string }).name === 'AbortError'
 }
 
 function createRequestSignal(init?: RequestWithTimeout): { signal?: AbortSignal, cleanup: () => void } {
@@ -269,10 +307,14 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
     cleanup()
   }
 
-  let json: ApiEnvelope<T> | null = null
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  let payload: unknown = null
 
   try {
-    json = (await response.json()) as ApiEnvelope<T>
+    payload = await response.json()
   } catch {
     if (!response.ok) {
       throw new ApiError(`HTTP ${response.status}`, response.status)
@@ -280,11 +322,17 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
     throw new ApiError('Invalid JSON response', response.status)
   }
 
-  if (!response.ok || json.code !== 0) {
-    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg)
+  // 错误形状只有 ApiResponse 信封一种：errorCode / details 都是信封的可选字段。
+  // 形状不符（例如旧版服务端的裸错误体）时不猜字段，只用 HTTP 状态兜底——
+  // 半信半疑地读 errorCode 会让"契约漂移"变成静默的半工作状态。
+  const envelope = isResponseEnvelope(payload) ? payload as ApiEnvelope<T> : null
+  if (!response.ok || !envelope || envelope.code !== 0) {
+    const messageKey = envelope?.errorCode || envelope?.msg
+    throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg,
+      messageKey, envelope?.errorCode ?? undefined, envelope?.details ?? undefined)
   }
 
-  return json.data
+  return envelope.data
 }
 
 export async function fetchText(input: RequestInfo | URL, init?: RequestInit): Promise<string> {
@@ -296,6 +344,35 @@ export async function fetchText(input: RequestInfo | URL, init?: RequestInit): P
     throw new Error(`HTTP ${response.status}`)
   }
   return response.text()
+}
+
+/**
+ * Fetch a raw response that does not use the shared `ApiResponse` envelope
+ * (plugin file content returns `text/plain` or binary metadata). Error responses still
+ * use the envelope and are folded into `ApiError`.
+ */
+async function fetchFile(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  let response: Response
+  try {
+    response = await fetch(withBaseUrl(input), {
+      cache: 'no-store',
+      ...init,
+      headers: withRequestHeaders(init?.headers),
+    })
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw error
+    }
+    throw new ApiError('apiError.networkError', 0)
+  }
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as Partial<ApiEnvelope<unknown>> | null
+    const envelope = payload && typeof payload.code === 'number' ? payload : null
+    const messageKey = envelope?.errorCode || envelope?.msg
+    throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg,
+      messageKey, envelope?.errorCode ?? undefined, envelope?.details ?? undefined)
+  }
+  return response
 }
 
 function withBaseUrl(input: RequestInfo | URL): RequestInfo | URL {
@@ -578,6 +655,34 @@ export const skillAvatarApi = {
   },
 }
 
+/** 插件头像暂存结果：与技能侧 `SkillAvatarUploadResponse` 同形（后端尚未进 OpenAPI 生成物）。 */
+export interface PluginAvatarUploadStaged {
+  uploadId: string
+  previewUrl: string
+  expiresAt: string
+}
+
+/** 插件头像先暂存；可随版本消费，也可独立保存或删除当前头像。 */
+export const pluginAvatarApi = {
+  submit(namespace: string, slug: string, uploadId: string): Promise<void> {
+    return fetchJson<void>(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/avatar`, {
+      method: 'POST', headers: getCsrfHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ uploadId }),
+    })
+  },
+  delete(namespace: string, slug: string): Promise<void> {
+    return fetchJson<void>(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/avatar`, {
+      method: 'DELETE', headers: getCsrfHeaders(),
+    })
+  },
+  stage(file: Blob): Promise<PluginAvatarUploadStaged> {
+    const body = new FormData()
+    body.append('file', file, 'avatar.png')
+    return fetchJson<PluginAvatarUploadStaged>(`${WEB_API_PREFIX}/plugins/avatar-uploads`, {
+      method: 'POST', headers: getCsrfHeaders(), body,
+    })
+  },
+}
+
 export const accountApi = {
   async initiateMerge(request: MergeInitiateRequest): Promise<MergeInitiateResponse> {
     return fetchJson<MergeInitiateResponse>('/api/v1/account/merge/initiate', {
@@ -730,7 +835,28 @@ function normalizeNamespaceSlug(namespace: string): string {
 
 export const labelApi = {
   async listVisible(): Promise<LabelItem[]> {
-    return fetchJson<LabelItem[]>(`${WEB_API_PREFIX}/labels`)
+    return fetchJson<LabelItem[]>('/api/v1/labels')
+  },
+
+  async listPluginLabels(namespace: string, slug: string): Promise<LabelItem[]> {
+    const cleanNamespace = normalizeNamespaceSlug(namespace)
+    return fetchJson<LabelItem[]>(`${WEB_API_PREFIX}/plugins/${cleanNamespace}/${encodeURIComponent(slug)}/labels`)
+  },
+
+  async attachPluginLabel(namespace: string, slug: string, labelSlug: string): Promise<LabelItem> {
+    const cleanNamespace = normalizeNamespaceSlug(namespace)
+    return fetchJson<LabelItem>(`${WEB_API_PREFIX}/plugins/${cleanNamespace}/${encodeURIComponent(slug)}/labels/${encodeURIComponent(labelSlug)}`, {
+      method: 'PUT',
+      headers: await ensureCsrfHeaders(),
+    })
+  },
+
+  async detachPluginLabel(namespace: string, slug: string, labelSlug: string): Promise<void> {
+    const cleanNamespace = normalizeNamespaceSlug(namespace)
+    await fetchJson<void>(`${WEB_API_PREFIX}/plugins/${cleanNamespace}/${encodeURIComponent(slug)}/labels/${encodeURIComponent(labelSlug)}`, {
+      method: 'DELETE',
+      headers: await ensureCsrfHeaders(),
+    })
   },
 
   async listSkillLabels(namespace: string, slug: string): Promise<LabelItem[]> {
@@ -1110,9 +1236,13 @@ export const tokenApi = {
       return
     }
 
-    const envelope = (error && isApiEnvelope<void>(error) ? error : null) as { msg?: string } | null
+    const envelope = (error && isApiEnvelope<void>(error) ? error : null) as
+      { msg?: string; errorCode?: string; details?: Record<string, unknown> | null } | null
     if (!response.ok || error) {
-      throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg, envelope?.msg)
+      // serverMessageKey 取稳定码（errorCode），拿不到才退回 msg：判定不依赖本地化文案（S22）。
+      throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg,
+        envelope?.errorCode ?? envelope?.msg, envelope?.errorCode ?? undefined,
+        envelope?.details ?? undefined)
     }
   },
 }
@@ -1234,6 +1364,10 @@ export const reviewApi = {
 
   async listAttempts(reviewTaskId: number): Promise<ReviewTask[]> {
     return fetchJson<ReviewTask[]>(`${WEB_API_PREFIX}/reviews/${reviewTaskId}/attempts`)
+  },
+
+  async getPluginDetail(id: number): Promise<ReviewPluginDetail> {
+    return fetchJson<ReviewPluginDetail>(`${WEB_API_PREFIX}/reviews/${id}/plugin-detail`)
   },
 
   async getSkillDetail(id: number, includeDocumentation = true): Promise<ReviewSkillDetail> {
@@ -1446,6 +1580,17 @@ export const governanceApi = {
   },
 }
 
+export type MyPluginsQuery = { page?: number; size?: number; filter?: string; q?: string; namespace?: string }
+
+/** 参数顺序固定为 page/size/filter/q/namespace：列表查询与日志里的 URL 都按这个顺序核对。 */
+export function buildMyPluginsQuery(params: MyPluginsQuery = {}): string {
+  const searchParams = new URLSearchParams({ page: String(params.page ?? 0), size: String(params.size ?? 10) })
+  if (params.filter) searchParams.set('filter', params.filter)
+  if (params.q) searchParams.set('q', params.q)
+  if (params.namespace) searchParams.set('namespace', params.namespace)
+  return searchParams.toString()
+}
+
 export const meApi = {
   async getSkills(params?: { page?: number; size?: number; filter?: string; q?: string; namespace?: string }): Promise<{ items: SkillSummary[]; total: number; page: number; size: number }> {
     const searchParams = new URLSearchParams()
@@ -1509,6 +1654,16 @@ export const meApi = {
     }
 
     return items
+  },
+
+  /** 「我的插件」列表：与 getSkills 同形，筛选/关键字/命名空间都走同一组 query 参数。 */
+  async getPlugins(
+    params: MyPluginsQuery = {},
+    signal?: AbortSignal,
+  ): Promise<components['schemas']['PageResponsePluginSummaryResponse']> {
+    return fetchJson<components['schemas']['PageResponsePluginSummaryResponse']>(
+      `${WEB_API_PREFIX}/me/plugins?${buildMyPluginsQuery(params)}`, { signal },
+    )
   },
 }
 
@@ -1697,6 +1852,14 @@ export const adminApi = {
           createdAt: user.createdAt,
         })),
     }
+  },
+
+  async createUser(request: { username: string; password: string; email?: string }): Promise<void> {
+    await fetchJson<void>('/api/v1/admin/users', {
+      method: 'POST',
+      headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(request),
+    })
   },
 
   async updateUserRole(userId: string, role: string): Promise<void> {
@@ -1892,4 +2055,196 @@ export const notificationApi = {
       body: JSON.stringify({ preferences }),
     })
   },
+}
+
+// ---------------------------------------------------------------------------
+// Plugin package file browsing
+//
+// Listing returns the shared ApiResponse envelope with the same fields as the skill file
+// list plus `binary`, so it goes through `fetchJson`. Content still returns a raw payload
+// (`text/plain` or binary metadata) and uses `fetchFile`.
+// ---------------------------------------------------------------------------
+
+/** Previewable content: plain text, or a binary marker decided by the server. */
+export type PluginFileContent =
+  | { kind: 'text'; text: string }
+  | { kind: 'binary'; declaredBinary: boolean }
+
+async function readPluginFileContent(response: Response): Promise<PluginFileContent> {
+  const mediaType = response.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+  if (mediaType === 'text/plain') {
+    return { kind: 'text', text: await response.text() }
+  }
+  if (mediaType === 'application/json') {
+    const metadata = await response.json().catch(() => null) as { binary?: boolean } | null
+    return { kind: 'binary', declaredBinary: metadata?.binary === true }
+  }
+  return { kind: 'binary', declaredBinary: false }
+}
+
+function pluginVersionFilesPath(namespace: string, slug: string, version: string): string {
+  return `${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/files`
+}
+
+function pluginVersionFilePath(namespace: string, slug: string, version: string): string {
+  return `${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/file`
+}
+
+function reviewFilePath(reviewId: number): string {
+  return `${WEB_API_PREFIX}/reviews/${reviewId}/file`
+}
+
+export const pluginFilesApi = {
+  versionListing: (
+    namespace: string, slug: string, version: string, options?: { signal?: AbortSignal },
+  ): Promise<components['schemas']['PluginFileResponse'][]> =>
+    fetchJson<components['schemas']['PluginFileResponse'][]>(pluginVersionFilesPath(namespace, slug, version), { signal: options?.signal }),
+
+  versionContent: async (
+    namespace: string, slug: string, version: string, path: string, options?: { signal?: AbortSignal },
+  ): Promise<PluginFileContent> => {
+    const response = await fetchFile(
+      `${pluginVersionFilePath(namespace, slug, version)}?${new URLSearchParams({ path })}`,
+      { signal: options?.signal },
+    )
+    return readPluginFileContent(response)
+  },
+
+  reviewContent: async (
+    reviewId: number, path: string, options?: { signal?: AbortSignal },
+  ): Promise<PluginFileContent> => {
+    const response = await fetchFile(
+      `${reviewFilePath(reviewId)}?${new URLSearchParams({ path, preview: 'true' })}`,
+      { signal: options?.signal },
+    )
+    return readPluginFileContent(response)
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Client downloads (DSH desktop app distribution)
+//
+// Platforms are data, not a front-end enum: the backstage creates them and the landing
+// dropdown renders whatever the catalogue returns. Only the live package of each platform is
+// ever part of the public response, so the landing page cannot leak drafts or history.
+// ---------------------------------------------------------------------------
+
+export interface ClientPlatform {
+  /** Stable identifier used by the API and storage keys; never localised. */
+  id: string
+  /** Display name shown in the landing dropdown, e.g. `Windows 7（64 位）`. */
+  label: string
+  /** System requirement shown under the label, e.g. `Windows 7 或更高版本`. */
+  requirement: string
+  sortOrder: number
+}
+
+export interface ClientDownloadRelease {
+  id: number
+  platformId: string
+  version: string
+  fileName: string
+  sizeBytes: number
+  sha256: string | null
+  releasedAt: string
+  releaseNotes: string
+  published: boolean
+  downloadCount: number
+  /** Server path of the file endpoint; resolve it with `clientDownloadFileUrl`. */
+  downloadUrl: string
+}
+
+/** Landing view: one entry per platform that actually has a live package. */
+export interface ClientPlatformDownload {
+  platform: ClientPlatform
+  release: ClientDownloadRelease
+}
+
+export interface ClientDownloadCatalogue {
+  downloads: ClientPlatformDownload[]
+}
+
+export interface AdminClientDownloadOverview {
+  platforms: ClientPlatform[]
+  releases: ClientDownloadRelease[]
+}
+
+/** Sort order is owned by the server: new platforms append, reordering uses explicit moves. */
+export interface ClientPlatformInput {
+  id: string
+  label: string
+  requirement: string
+}
+
+export type PlatformMoveDirection = 'up' | 'down'
+
+/** Everything needed to upload one package; the file name and size come from `file` itself. */
+export interface ClientReleaseInput {
+  platformId: string
+  version: string
+  releaseNotes: string
+  published: boolean
+  file: File
+}
+
+/**
+ * Publishing is exclusive per platform: going live retires the previous package, and
+ * `replacedVersion` names what it displaced so the UI can say so.
+ */
+export interface ReleaseMutationResult {
+  release: ClientDownloadRelease
+  replacedVersion: string | null
+}
+
+const CLIENT_DOWNLOADS_ADMIN_BASE = '/api/v1/admin/client-downloads'
+
+function writeJson<T>(path: string, method: 'POST' | 'PUT' | 'DELETE', payload?: unknown): Promise<T> {
+  return fetchJson<T>(path, {
+    method,
+    headers: getCsrfHeaders(payload === undefined ? undefined : { 'Content-Type': 'application/json' }),
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  })
+}
+
+export const clientDownloadsApi = {
+  catalogue: () => fetchJson<ClientDownloadCatalogue>('/api/v1/client-downloads'),
+
+  adminOverview: () => fetchJson<AdminClientDownloadOverview>(CLIENT_DOWNLOADS_ADMIN_BASE),
+
+  createPlatform: (input: ClientPlatformInput) =>
+    writeJson<ClientPlatform>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/platforms`, 'POST', input),
+
+  updatePlatform: (id: string, input: Omit<ClientPlatformInput, 'id'>) =>
+    writeJson<ClientPlatform>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/platforms/${encodeURIComponent(id)}`, 'PUT', input),
+
+  deletePlatform: (id: string) =>
+    writeJson<void>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/platforms/${encodeURIComponent(id)}`, 'DELETE'),
+
+  movePlatform: (id: string, direction: PlatformMoveDirection) =>
+    writeJson<ClientPlatform[]>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/platforms/${encodeURIComponent(id)}/move`, 'POST', { direction }),
+
+  uploadRelease: async (input: ClientReleaseInput) => {
+    const body = new FormData()
+    body.append('file', input.file)
+    body.append('platformId', input.platformId)
+    body.append('version', input.version)
+    body.append('releaseNotes', input.releaseNotes)
+    body.append('published', String(input.published))
+    return fetchJson<ReleaseMutationResult>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/releases`, {
+      method: 'POST',
+      headers: getCsrfHeaders(),
+      body,
+    })
+  },
+
+  setPublication: (id: number, published: boolean) =>
+    writeJson<ReleaseMutationResult>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/releases/${id}/publication`, 'PUT', { published }),
+
+  deleteRelease: (id: number) =>
+    writeJson<void>(`${CLIENT_DOWNLOADS_ADMIN_BASE}/releases/${id}`, 'DELETE'),
+}
+
+/** The API returns a path so buckets or presigned hosts can change without touching rows. */
+export function clientDownloadFileUrl(downloadUrl: string): string {
+  return downloadUrl.startsWith('/') ? buildApiUrl(downloadUrl) : downloadUrl
 }

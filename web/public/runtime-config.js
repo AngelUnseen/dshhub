@@ -1,4 +1,4 @@
-window.__SKILLHUB_RUNTIME_CONFIG__ = {
+window.__DSHHUB_RUNTIME_CONFIG__ = {
   apiBaseUrl: '',
   appBaseUrl: '',
   authDirectEnabled: 'false',

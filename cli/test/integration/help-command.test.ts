@@ -13,7 +13,7 @@ describe('help command', () => {
   test('prints detailed help for install', async () => {
     const result = await runCli(['help', 'install'])
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('Usage: skillhub install <coordinate>')
+    expect(result.stdout).toContain('Usage: dshhub install <coordinate>')
     expect(result.stdout).toContain('--agent <profile>')
     expect(result.stdout).toContain('--version <v>')
     expect(result.stdout).toContain('--registry <url>')
@@ -25,9 +25,9 @@ describe('help command', () => {
   test('prints namespaced local remove contract in command help', async () => {
     const result = await runCli(['help', 'remove'])
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('Usage: skillhub remove <coordinate>')
-    expect(result.stdout).toContain('skillhub remove team/my-skill')
-    expect(result.stdout).toContain('skillhub remove my-skill --namespace team')
+    expect(result.stdout).toContain('Usage: dshhub remove <coordinate>')
+    expect(result.stdout).toContain('dshhub remove team/my-skill')
+    expect(result.stdout).toContain('dshhub remove my-skill --namespace team')
     expect(result.stdout).toContain('--registry <url>')
   })
 
@@ -41,8 +41,8 @@ describe('help command', () => {
   test('prints search help with optional query', async () => {
     const result = await runCli(['help', 'search'])
     expect(result.exitCode).toBe(0)
-    expect(result.stdout).toContain('Usage: skillhub search [query]')
-    expect(result.stdout).toContain('skillhub search')
+    expect(result.stdout).toContain('Usage: dshhub search [query]')
+    expect(result.stdout).toContain('dshhub search')
   })
 
   test('states that Suite commands require a compatible registry', async () => {
@@ -69,7 +69,7 @@ describe('help command', () => {
     const upgrade = await runCli(['help', 'upgrade'])
     expect(upgrade.exitCode).toBe(0)
     expect(upgrade.stdout).toContain('Upgrade explicitly selected installed skills')
-    expect(upgrade.stdout).toContain('skillhub upgrade <coordinate...>')
+    expect(upgrade.stdout).toContain('dshhub upgrade <coordinate...>')
     expect(upgrade.stdout).toContain('--check')
     expect(upgrade.stdout).toContain('--force')
 
@@ -89,7 +89,7 @@ describe('help command', () => {
     expect(publish.stdout).toContain('--registry <url>')
   })
 
-  // P1: bare `skillhub help` (no topic) prints the directory of all commands
+  // P1: bare `dshhub help` (no topic) prints the directory of all commands
   test('bare help lists all commands in human format', async () => {
     const result = await runCli(['help'])
     expect(result.exitCode).toBe(0)

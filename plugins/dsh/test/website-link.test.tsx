@@ -4,7 +4,7 @@ import { safeSkillWebUrl, SkillWebsiteLink } from '../src/client/skill-website-l
 import { RegistryAdapter } from '../src/host/registry-adapter.js';
 import { Config } from '../src/host/config.js';
 import { Context } from '@deepseek-ai/cordis';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 
 test('uses the complete API URL including legitimate page query and fragment without a fallback', () => {
   const webUrl = 'https://pages.example/custom/skill?version=2&lang=zh#examples';

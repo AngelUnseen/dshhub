@@ -1,5 +1,5 @@
 import { isAbsolute, join } from 'node:path'
-import { SkillHubClient } from '../clients/skillhub-client'
+import { DSHHubClient } from '../clients/dshhub-client'
 import { canonicalizeExistingPath } from '../platform/paths'
 import { installSkill } from '../services/install-service'
 import type { InventoryStore } from '../stores/inventory-store'
@@ -30,7 +30,7 @@ export async function executeNativeInstall(operations: OperationStore, inventory
     await request.authorize([root, target], 'staging')
     const existing = request.registry === 'local:import' ? undefined : await confirmExistingNativeInstall(operations, inventory, request)
     if (existing) return existing
-    const client = new SkillHubClient(request.registry)
+    const client = new DSHHubClient(request.registry)
     const imported = request.registry === 'local:import'
     if (imported !== !!request.archive || imported && (request.namespace !== 'local' || request.version !== 'local')) throw new Error('Invalid local package source')
     const resolved = imported ? { namespace: request.namespace, slug: request.slug, version: request.version, versionId: 1, fingerprint: request.fingerprint, downloadUrl: '' } : await client.resolve(request.namespace, request.slug, request.version)

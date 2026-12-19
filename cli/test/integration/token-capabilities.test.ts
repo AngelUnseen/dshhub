@@ -51,7 +51,7 @@ describe('token capability CLI compatibility', () => {
       expect(denied.exitCode).toBe(2)
       expect(denied.stdout).toBe('')
       expect(denied.stderr).toContain('skill:delete')
-      expect(denied.stderr).toContain('skillhub login --token')
+      expect(denied.stderr).toContain('dshhub login --token')
       if (output.length) expect(JSON.parse(denied.stderr).details.errorCode).toBe('error.apiToken.scope.missing')
     }
     expect(await readFile(`${env.home}/.skillhub/credentials.json`, 'utf8')).toBe(before)

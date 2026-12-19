@@ -1,4 +1,5 @@
 vi.mock('@/features/recommendation/recommendation-preview', () => ({ HomepageRecommendations: () => <div>published-curated-content</div> }))
+vi.mock('@/features/client-download/client-download-section', () => ({ ClientDownloadSection: () => <div data-testid="client-download-band">client-download-band</div> }))
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
@@ -6,7 +7,6 @@ import type { SitePresentationSettings } from '@/api/site-presentation'
 import { defaultSitePresentation } from '@/shared/hooks/use-site-presentation'
 import { PRESENTATION_CONTENT, PRESENTATION_ITEMS } from '@/shared/lib/presentation-content'
 import { LandingPage } from './landing'
-import { HomePage } from './home'
 
 const state = vi.hoisted((): { settings: SitePresentationSettings | null; search: (params: unknown, enabled: boolean) => void } => ({ settings: null, search: vi.fn() }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn(), Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }))
@@ -78,8 +78,21 @@ describe('configurable original homepage and market boundary', () => {
     expect(state.search).toHaveBeenCalledWith({ sort: 'downloads', size: 6 }, false)
     expect(state.search).toHaveBeenCalledWith({ sort: 'newest', size: 6 }, false)
   })
-  it('defaults legacy missing picks to visible and respects explicit hidden picks', () => {
-    state.settings = defaultSitePresentation()
+  it('places the client download module right after the introduction and honours its switch', () => {
+    const settings = defaultSitePresentation()
+    state.settings = settings
+    const view = render(<LandingPage />)
+    const band = screen.getByTestId('client-download-band')
+    const introduction = screen.getByRole('heading', { level: 1 }).closest('main')!
+    expect(introduction.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(band.compareDocumentPosition(screen.getByText('landing.experience.capabilities.title').closest('section')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    view.unmount()
+    state.settings = { ...settings, sections: { ...settings.sections, clientDownload: { enabled: false, texts: {}, items: {} } } }
+    render(<LandingPage />)
+    expect(screen.queryByTestId('client-download-band')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
+  })
+  it('defaults legacy missing picks to visible and respects explicit hidden picks', () => {    state.settings = defaultSitePresentation()
     delete state.settings.sections.curated
     const view = render(<LandingPage />)
     expect(screen.getByText('published-curated-content')).toBeTruthy()
@@ -89,19 +102,12 @@ describe('configurable original homepage and market boundary', () => {
     expect(screen.queryByText('published-curated-content')).toBeNull()
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
   })
-  it('can hide every homepage section without changing the skills marketplace', () => {
+  it('can hide every homepage section', () => {
     state.settings = defaultSitePresentation()
     state.settings.siteName = 'Team Library'
     Object.values(state.settings.sections).forEach(section => { section.enabled = false })
-    const landing = render(<LandingPage />)
+    render(<LandingPage />)
     expect(screen.queryByRole('heading')).toBeNull()
-    landing.unmount()
-    render(<HomePage />)
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Team Library')
-    expect(screen.getByText('home.popularTitle')).toBeTruthy()
-    expect(screen.getByText('home.latestTitle')).toBeTruthy()
-    expect(screen.getByText('market-quick-start')).toBeTruthy()
-    expect(state.search).toHaveBeenLastCalledWith({ sort: 'newest', size: 6 }, true)
   })
   it('binds all landing text slots, item switches and shared external links', () => {
     const settings = defaultSitePresentation()

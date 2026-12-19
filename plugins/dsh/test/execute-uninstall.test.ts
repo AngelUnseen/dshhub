@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { realpath, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 import { TogglePlans, RemovalPlans } from '../src/host/upgrade-plans.js';
 import type { PreparedNativeRemoval } from '../src/host/local-runtime.js';
 import type { NativeOperation, RemovalBaseline } from '../src/host/generated/native-contract.js';
@@ -51,7 +51,7 @@ test.each(['uninstall', 'remove-stale-record'] as const)('executePlan routes %s 
     if (!prepared) throw new Error('Expected prepared removal');
     expect(prepared.acceptance.kind).toBe(kind);
     expect(prepared.acceptance.targetPaths).toEqual([target.path]);
-    const quarantine = join(dirname(root), '.skillhub-trash', receipt.operationId);
+    const quarantine = join(dirname(root), '.dshhub-trash', receipt.operationId);
     await prepared.execution.authorize([target.path, quarantine], 'replace', receipt.operationId);
     await expect(prepared.execution.authorize([join(dirname(quarantine), randomUUID())], 'cleanup', receipt.operationId)).rejects.toThrow('escaped');
     await expect(prepared.execution.authorize([join(root, 'other')], 'replace', receipt.operationId)).rejects.toThrow('escaped');

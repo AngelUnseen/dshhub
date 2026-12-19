@@ -8,11 +8,16 @@ import { RouteError } from '@/shared/components/route-error'
 import { createRedirectAuthenticated, createRequireAuth, isSafeAuthReturnTo } from '@/shared/lib/auth-route'
 import { clearDynamicImportReloadGuard, recoverFromDynamicImportError } from '@/shared/lib/dynamic-import-recovery'
 import { normalizeSearchQuery } from '@/shared/lib/search-query'
+import { validateDashboardListSearch } from '@/shared/lib/dashboard-list-search'
 import { captureInvitationFragment } from '@/shared/lib/namespace-invitation'
 import { validateReviewSearch } from '@/features/review/review-route-search'
+import {
+  isPluginMarketSort,
+  type PluginMarketSearch,
+} from '@/features/plugin/plugin-market-search'
 
 /**
- * Central route registry for the SkillHub web app.
+ * Central route registry for the DSHHub web app.
  *
  * This file keeps route declarations, auth redirects, role-based wrappers, and search-param
  * normalization in one place so route behavior remains explicit.
@@ -91,14 +96,17 @@ function createRoleProtectedRouteComponent<TModule extends Record<string, unknow
 const FeaturedPage = createLazyRouteComponent(() => import('@/pages/recommendations'), 'FeaturedPage')
 const RecommendationTopicPage = createLazyRouteComponent(() => import('@/pages/recommendations'), 'RecommendationTopicPage')
 const LandingPage = createLazyRouteComponent(() => import('@/pages/landing'), 'LandingPage')
-const HomePage = createLazyRouteComponent(() => import('@/pages/home'), 'HomePage')
 const LoginPage = createLazyRouteComponent(() => import('@/pages/login'), 'LoginPage')
 const DeviceAuthPage = createLazyRouteComponent(() => import('@/pages/device'), 'DeviceAuthPage')
 const RegisterPage = createLazyRouteComponent(() => import('@/pages/register'), 'RegisterPage')
 const ResetPasswordPage = createLazyRouteComponent(() => import('@/pages/reset-password'), 'ResetPasswordPage')
 const PrivacyPolicyPage = createLazyRouteComponent(() => import('@/pages/privacy'), 'PrivacyPolicyPage')
-const SearchPage = createLazyRouteComponent(() => import('@/pages/search'), 'SearchPage')
-const SuitesPage = createLazyRouteComponent(() => import('@/pages/suites'), 'SuitesPage')
+const SkillsMarketPage = createLazyRouteComponent(() => import('@/pages/skills-market'), 'SkillsMarketPage')
+const PluginsPage = createLazyRouteComponent(() => import('@/pages/plugins'), 'PluginsPage')
+const MyPluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-plugins'), 'MyPluginsPage')
+const PluginPublishPage = createLazyRouteComponent(() => import('@/pages/plugins/publish'), 'PluginPublishPage')
+const NamespacePluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/namespace-plugins'), 'NamespacePluginsPage')
+const PluginDetailPage = createLazyRouteComponent(() => import('@/pages/plugin-detail'), 'PluginDetailPage')
 const SuiteDetailPage = createLazyRouteComponent(() => import('@/pages/suite-detail'), 'SuiteDetailPage')
 const TermsOfServicePage = createLazyRouteComponent(() => import('@/pages/terms'), 'TermsOfServicePage')
 const NamespacePage = createLazyRouteComponent(() => import('@/pages/namespace'), 'NamespacePage')
@@ -109,7 +117,7 @@ const dashboardRouteOptions = { silentFallback: true } satisfies LazyRouteOption
 
 const DashboardPage = createLazyRouteComponent(() => import('@/pages/dashboard'), 'DashboardPage', dashboardRouteOptions)
 const MySkillsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-skills'), 'MySkillsPage', dashboardRouteOptions)
-const PublishPage = createLazyRouteComponent(() => import('@/pages/dashboard/publish'), 'PublishPage', dashboardRouteOptions)
+const SkillPublishPage = createLazyRouteComponent(() => import('@/pages/skills/publish'), 'SkillPublishPage', dashboardRouteOptions)
 const SuiteCreatePage = createLazyRouteComponent(
   () => import('@/pages/dashboard/suite-editor'),
   'SuiteCreatePage',
@@ -230,6 +238,16 @@ const AdminNamespacesPage = createRoleProtectedRouteComponent(
   'AdminNamespacesPage',
   ['SUPER_ADMIN'],
 )
+const AdminDownloadsPage = createRoleProtectedRouteComponent(
+  () => import('@/pages/admin/downloads'),
+  'AdminDownloadsPage',
+  ['SUPER_ADMIN'],
+)
+const AdminDownloadDetailPage = createRoleProtectedRouteComponent(
+  () => import('@/pages/admin/download-detail'),
+  'AdminDownloadDetailPage',
+  ['SUPER_ADMIN'],
+)
 
 function DefaultNotFound() {
   return (
@@ -253,12 +271,6 @@ const landingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
   component: LandingPage,
-})
-
-const skillsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'skills',
-  component: HomePage,
 })
 
 const loginRoute = createRoute({
@@ -293,11 +305,11 @@ const privacyRoute = createRoute({
   component: PrivacyPolicyPage,
 })
 
-const searchRoute = createRoute({
+const skillsMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: 'search',
-  component: SearchPage,
-  validateSearch: (search: Record<string, unknown>): { q: string; namespace?: string; label?: string; sort: string; page: number; starredOnly: boolean } => {
+  path: 'skills',
+  component: SkillsMarketPage,
+  validateSearch: (search: Record<string, unknown>): { q: string; namespace?: string; label?: string; sort: string; page: number; starredOnly: boolean; tab?: 'suites' } => {
     return {
       q: normalizeSearchQuery(typeof search.q === 'string' ? search.q : ''),
       namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace.replace(/^@/, '') : undefined,
@@ -305,15 +317,56 @@ const searchRoute = createRoute({
       sort: (search.sort as string) || 'newest',
       page: Number(search.page) || 0,
       starredOnly: search.starredOnly === true || search.starredOnly === 'true',
+      // 技能市场页内的 Tab：SkillHub 为默认视图，地址里不留参数。
+      tab: search.tab === 'suites' ? 'suites' : undefined,
     }
   },
 })
 
+const pluginsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/plugins',
+  // 与 `/skills` 同形：关键词 / 排序 / 分页都进地址，落地形态固定为
+  // `/plugins?q=&sort=newest&page=0`，直链、刷新与分享看到的是同一份结果。
+  validateSearch: (search: Record<string, unknown>): PluginMarketSearch => ({
+    q: normalizeSearchQuery(typeof search.q === 'string' ? search.q : ''),
+    label: typeof search.label === 'string' && search.label ? search.label : undefined,
+    sort: isPluginMarketSort(search.sort) ? search.sort : 'newest',
+    page: typeof search.page === 'number' && Number.isSafeInteger(search.page) && search.page >= 0
+      ? Math.min(search.page, 2147483647) : 0,
+  }),
+  component: PluginsPage,
+})
 
-const suitesRoute = createRoute({
+const pluginDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/plugins/$namespace/$slug',
+  // 与技能详情页同形：来源页随 returnTo 进地址，返回按钮据此原路回去；不合法值一律丢弃。
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; version?: string } => ({
+    version: typeof search.version === 'string' && search.version ? search.version : undefined,
+    returnTo: typeof search.returnTo === 'string'
+      && search.returnTo.startsWith('/')
+      && !search.returnTo.startsWith('//')
+      ? search.returnTo : undefined,
+  }),
+  component: PluginDetailPage,
+})
+
+/**
+ * 套件目录已并入技能市场页的「套件」Tab，旧地址保留一次跳转。
+ *
+ * 历史的收藏、分享链接和外部引用仍然可用，且不会出现两份内容相同的页面。
+ */
+const suitesLegacyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'suites',
-  component: SuitesPage,
+  beforeLoad: () => {
+    throw redirect({
+      to: '/skills',
+      search: { q: '', sort: 'newest', page: 0, starredOnly: false, tab: 'suites' },
+      replace: true,
+    })
+  },
 })
 
 const suiteDetailRoute = createRoute({
@@ -376,18 +429,48 @@ const dashboardSkillsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/skills',
   beforeLoad: requireAuth,
-  validateSearch: (search: Record<string, unknown>): { page?: number; q?: string; namespace?: string; filter?: string } => ({
-    page: typeof search.page === 'number' ? search.page : undefined,
-    q: typeof search.q === 'string' && search.q ? search.q : undefined,
-    namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace : undefined,
-    filter: typeof search.filter === 'string' && search.filter ? search.filter : undefined,
-  }),
+  validateSearch: validateDashboardListSearch,
   component: MySkillsPage,
 })
 
-const dashboardPublishRoute = createRoute({
+const myPluginsPageRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: 'dashboard/publish',
+  path: 'dashboard/plugins',
+  beforeLoad: requireAuth,
+  validateSearch: validateDashboardListSearch,
+  component: MyPluginsPage,
+})
+
+const pluginPublishRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/plugins/publish',
+  beforeLoad: requireAuth,
+  // 与技能发布页同一套深链口径：`updatePlugin` / `updateName` / `visibility` 由「我的插件」的
+  // 更新按钮带入，发布页据此进入"更新插件"模式并预填当前值。
+  validateSearch: (search: Record<string, unknown>): {
+    namespace?: string
+    visibility?: string
+    updateName?: string
+    updatePlugin?: string
+  } => ({
+    namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace : undefined,
+    visibility: typeof search.visibility === 'string' && search.visibility ? search.visibility : undefined,
+    updateName: typeof search.updateName === 'string' && search.updateName ? search.updateName : undefined,
+    updatePlugin: typeof search.updatePlugin === 'string' && search.updatePlugin ? search.updatePlugin : undefined,
+  }),
+  component: PluginPublishPage,
+})
+
+const namespacePluginsPageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/namespaces/$slug/plugins',
+  beforeLoad: requireAuth,
+  component: NamespacePluginsPage,
+})
+
+const skillPublishRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/skills/publish',
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>): {
     namespace?: string
@@ -408,7 +491,7 @@ const dashboardPublishRoute = createRoute({
       ? search.resubmitVersion
       : undefined,
   }),
-  component: PublishPage,
+  component: SkillPublishPage,
 })
 
 const dashboardSuiteCreateRoute = createRoute({
@@ -546,14 +629,14 @@ const dashboardReviewProgressRoute = createRoute({
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>): {
     status?: 'PENDING' | 'APPROVED' | 'REJECTED'
-    type?: 'SKILL_VERSION' | 'SUITE_VERSION'
+    type?: 'SKILL_VERSION' | 'SUITE_VERSION' | 'PLUGIN_VERSION'
     q?: string
     page?: number
   } => ({
     status: search.status === 'PENDING' || search.status === 'APPROVED' || search.status === 'REJECTED'
       ? search.status
       : undefined,
-    type: search.type === 'SKILL_VERSION' || search.type === 'SUITE_VERSION'
+    type: search.type === 'SKILL_VERSION' || search.type === 'SUITE_VERSION' || search.type === 'PLUGIN_VERSION'
       ? search.type
       : undefined,
     q: typeof search.q === 'string' && search.q.trim() ? search.q.trim() : undefined,
@@ -719,6 +802,20 @@ const adminNamespacesRoute = createRoute({
   component: AdminNamespacesPage,
 })
 
+const adminDownloadsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/downloads',
+  beforeLoad: requireAuth,
+  component: AdminDownloadsPage,
+})
+
+const adminDownloadDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/downloads/$platformId',
+  beforeLoad: requireAuth,
+  component: AdminDownloadDetailPage,
+})
+
 const featuredRoute = createRoute({ getParentRoute: () => rootRoute, path: '/featured', component: FeaturedPage })
 const recommendationTopicRoute = createRoute({ getParentRoute: () => rootRoute, path: '/topics/$topicId', component: RecommendationTopicPage })
 
@@ -726,13 +823,14 @@ const routeTree = rootRoute.addChildren([
   featuredRoute,
   recommendationTopicRoute,
   landingRoute,
-  skillsRoute,
+  skillsMarketRoute,
   loginRoute,
   registerRoute,
   resetPasswordRoute,
   privacyRoute,
-  searchRoute,
-  suitesRoute,
+  pluginsRoute,
+  pluginDetailRoute,
+  suitesLegacyRoute,
   suiteDetailRoute,
   termsRoute,
   namespaceRoute,
@@ -741,7 +839,10 @@ const routeTree = rootRoute.addChildren([
   skillVersionCompareRoute,
   dashboardRoute,
   dashboardSkillsRoute,
-  dashboardPublishRoute,
+  myPluginsPageRoute,
+  pluginPublishRoute,
+  namespacePluginsPageRoute,
+  skillPublishRoute,
   dashboardSuitesRoute,
   dashboardSuiteManagementRoute,
   dashboardSuitePublishingTaskRoute,
@@ -776,6 +877,8 @@ const routeTree = rootRoute.addChildren([
   adminLabelsRoute,
   systemConfigRoute,
   adminNamespacesRoute,
+  adminDownloadsRoute,
+  adminDownloadDetailRoute,
 ])
 
 export const router = createRouter({

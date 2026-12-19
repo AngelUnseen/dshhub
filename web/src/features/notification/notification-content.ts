@@ -9,6 +9,7 @@ export type NotificationDisplay = {
 type NotificationBody = {
   skillName?: string
   suiteName?: string
+  pluginName?: string
   version?: string
 }
 
@@ -26,6 +27,7 @@ function parseBody(bodyJson?: string): NotificationBody {
 
 const localizedEvents = new Set([
   'SUITE_REVIEW_SUBMITTED', 'SUITE_REVIEW_APPROVED', 'SUITE_REVIEW_REJECTED',
+  'PLUGIN_REVIEW_SUBMITTED',
   'REVIEW_SUBMITTED', 'REVIEW_APPROVED', 'REVIEW_REJECTED',
   'PROMOTION_SUBMITTED', 'PROMOTION_APPROVED', 'PROMOTION_REJECTED',
   'REPORT_SUBMITTED', 'REPORT_RESOLVED', 'SKILL_PUBLISHED',
@@ -38,7 +40,7 @@ export function resolveNotificationDisplay(item: NotificationItem, language: str
   const body = parseBody(item.bodyJson)
   const skillName = body.skillName ?? ''
   const suiteName = body.suiteName ?? ''
-  const resourceName = item.eventType.startsWith('SUITE_REVIEW_') ? suiteName : skillName
+  const resourceName = item.eventType.startsWith('SUITE_REVIEW_') ? suiteName : body.pluginName ?? skillName
   const version = body.version ?? ''
   const versionSuffix = version ? (zh ? `（${version}）` : ` (${version})`) : ''
 
@@ -49,7 +51,7 @@ export function resolveNotificationDisplay(item: NotificationItem, language: str
   return {
     title: t(`notificationEvents.${item.eventType}.title`),
     description: resourceName
-      ? t(`notificationEvents.${item.eventType}.description`, { skillName, suiteName, versionSuffix })
+      ? t(`notificationEvents.${item.eventType}.description`, { skillName, suiteName, pluginName: body.pluginName, versionSuffix })
       : '',
   }
 }

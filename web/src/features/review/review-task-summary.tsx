@@ -1,14 +1,20 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ReviewSkillDetail, ReviewTask } from '@/api/types'
+import type { ReviewPluginDetail, ReviewSkillDetail, ReviewTask } from '@/api/types'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 
 export function reviewRequestKey(review: ReviewTask, hasBaseline: boolean) {
+  // 申请事项是提交时落库的事实，技能与插件共用同一组语义。
+  if (review.reviewKind === 'VISIBILITY_CHANGE') return 'visibility'
+  if (review.reviewKind === 'SUITE_PUBLISH') return 'suite'
+  if (review.reviewKind === 'AVATAR_CHANGE') return review.avatarRemoval ? 'avatarRemoval' : 'avatar'
+  if (review.reviewKind === 'VERSION_UPDATE') return 'update'
+  if (review.reviewKind === 'FIRST_PUBLISH') return 'publish'
+  // 旧响应没有事项字段时按主体类型兜底。
+  if (review.subjectType === 'PLUGIN_VERSION') return 'plugin'
   if (review.subjectType === 'SUITE_VERSION') return 'suite'
   if (review.requestedVisibility) return 'visibility'
   if (review.subjectType === 'SKILL_METADATA') return review.avatarRemoval ? 'avatarRemoval' : 'avatar'
-  if (review.reviewKind === 'VERSION_UPDATE') return 'update'
-  if (review.reviewKind === 'FIRST_PUBLISH') return 'publish'
   return hasBaseline ? 'update' : 'publish'
 }
 
@@ -21,9 +27,11 @@ export function ReviewTaskStatus({ status }: { status: ReviewTask['status'] }) {
   return <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${color}`}>{t(status === 'PENDING' ? 'review.statusPending' : status === 'APPROVED' ? 'review.statusApproved' : status === 'REJECTED' ? 'review.statusRejected' : 'review.statusSuperseded')}</span>
 }
 
-export function ReviewTaskHeader({ review, detail, title, hasBaseline, submittedAt, resourceVisibility, children }: {
+export function ReviewTaskHeader({ review, detail, pluginDetail, title, hasBaseline, submittedAt, resourceVisibility, children }: {
   review: ReviewTask
   detail?: ReviewSkillDetail
+  /** 插件任务的版本详情：与技能侧 `detail` 同位，页头因此两页同形。 */
+  pluginDetail?: ReviewPluginDetail
   title: string
   hasBaseline: boolean
   submittedAt: string
@@ -33,12 +41,13 @@ export function ReviewTaskHeader({ review, detail, title, hasBaseline, submitted
   const { t } = useTranslation()
   const kind = reviewRequestKey(review, hasBaseline)
   const metadataOnly = review.subjectType === 'SKILL_METADATA' && !review.requestedVisibility
-  const version = metadataOnly ? null : detail?.activeVersion ?? review.version
+  const version = metadataOnly ? null : detail?.activeVersion ?? pluginDetail?.version ?? review.version
+  const currentVisibility = resourceVisibility || detail?.skill.visibility || pluginDetail?.plugin?.visibility
   const visibility = review.requestedVisibility
     ? `${t(`skillVisibility.${review.previousVisibility}`)} → ${t(`skillVisibility.${review.requestedVisibility}`)}`
-    : (resourceVisibility || detail?.skill.visibility) ? t(`skillVisibility.${resourceVisibility || detail?.skill.visibility}`) : null
+    : currentVisibility ? t(`skillVisibility.${currentVisibility}`) : null
   const rows = [
-    { label: t('reviewWorkbench.request'), value: t(`reviewWorkbench.kind.${kind}`) },
+    { label: t('reviewWorkbench.request'), value: t(kind === 'plugin' ? 'plugin.review.kind' : `reviewWorkbench.kind.${kind}`) },
     ...(version ? [{ label: t(review.requestedVisibility ? 'reviewWorkbench.boundVersion' : 'review.version'), value: version }] : []),
     ...(visibility ? [{ label: t('skillVisibility.title'), value: visibility }] : []),
     { label: t('review.submitter'), value: review.submittedByName || review.submittedBy },
@@ -47,7 +56,7 @@ export function ReviewTaskHeader({ review, detail, title, hasBaseline, submitted
   return (
     <header data-testid="review-task-header" className="min-w-0 space-y-5 border-b border-border/60 pb-5">
       <div className="flex min-w-0 items-start gap-4">
-        <SkillAvatar name={title} url={detail?.skill.avatarUrl} seed={`${review.namespace}/${review.subjectSlug || review.skillSlug}`} size="h-11 w-11 text-lg" />
+        <SkillAvatar name={title} url={detail?.skill.avatarUrl ?? pluginDetail?.plugin?.avatarUrl} seed={`${review.namespace}/${review.subjectSlug || review.skillSlug}`} size="h-11 w-11 text-lg" />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <h1 className="min-w-0 break-words text-[27px] font-medium leading-9 tracking-[-0.8px]">{title}</h1>

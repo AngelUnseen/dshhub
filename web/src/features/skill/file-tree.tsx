@@ -13,13 +13,15 @@ interface FileTreeProps {
   /** When true, renders without the outer border/header (for embedding in a Card) */
   bare?: boolean
   compact?: boolean
+  fileBadge?: (path: string) => string | undefined
+  directorySummary?: (count: number, size: string) => string
 }
 
 /**
  * Displays a hierarchical file tree with expandable directories.
  * Converts flat file list into tree structure and renders with proper nesting.
  */
-export function FileTree({ files, onFileClick, bare, compact = false, analyticsId }: FileTreeProps) {
+export function FileTree({ files, onFileClick, bare, compact = false, analyticsId, directorySummary, fileBadge }: FileTreeProps) {
   const { t } = useTranslation()
 
   // Cache tree structure to avoid rebuilding on every render
@@ -45,6 +47,8 @@ export function FileTree({ files, onFileClick, bare, compact = false, analyticsI
           onFileClick={handleFileClick}
           defaultExpanded={false}
           compact={compact}
+          directorySummary={directorySummary}
+          fileBadge={fileBadge}
         />
       ))}
     </div>

@@ -1,4 +1,4 @@
-# skillhub 搜索架构
+# dshhub 搜索架构
 
 ## 1 SPI 接口
 
@@ -19,6 +19,12 @@ public interface SearchRebuildService {
     void rebuildBySkill(Long skillId);
 }
 ```
+
+### 插件搜索
+
+插件市场通过 `SearchQueryService` 查询。应用服务解析命名空间和可信调用方范围，搜索后端返回按指定顺序排列的插件 ID 及过滤后的总数。应用服务随后批量读取本页数据，按命中顺序组装卡片。
+
+技能和插件应用服务分别按 Bean 名注入 `postgresSkillFullTextQueryService` 和 `postgresPluginFullTextQueryService`。插件适配器读取当前插件、标签和发布版本数据，沿用插件市场的子串匹配及排序规则。可见性由 `PluginVisibilityPolicy` 在分页前裁决，卡片加载时基于当前记录再次校验。
 
 ## 2 SearchQuery 模型
 
@@ -54,6 +60,14 @@ WHERE (visibility = 'PUBLIC')
 
 门户市场仅展示公开技能和当前用户所属空间的成员可见技能；即使本人或管理员有权访问 PRIVATE 详情，也不会将其列入市场。私有技能在“我的技能”管理。查询权限使用当前 `skill.visibility`，不信任可能尚未刷新的索引范围。
 
+「未上架」不是可见性维度，而是发布门槛：没有已上架版本（`skill.latest_version_id IS NULL`）的技能不进市场，只对作者本人与平台审核角色（`SKILL_ADMIN` / `SUPER_ADMIN`，见 `SkillVisibilityChecker#isPlatformReviewer`）可见。搜索侧体现为额外谓词：
+
+```sql
+AND (s.latest_version_id IS NOT NULL OR s.owner_id = :ownerId)
+```
+
+`SearchQuery.includeUnpublished=true`（仅审核角色，由 `SkillSearchAppService` 依据平台角色计算）时整条省略，作者与审核因此都能在市场列表里看到该条目；安装链路（`requireInstallableLatest=true`）恒不放宽。安装 / 版本 / 文件等分发路径仍只解析「自己的」或「已上架」的记录，审核身份不会顺带打开未上架内容的分发。
+
 迁移到 ES 时，`SearchVisibilityScope` 可直接映射为 bool query 的 should/filter 子句。
 
 ## 3 搜索文档表 skill_search_document
@@ -86,7 +100,7 @@ PostgreSQL 全文搜索索引：表增加 `search_vector tsvector` 生成列，�
 - `SkillStatusChangedEvent`：归档时移除搜索文档，取消归档时重建。
 - hide/unhide 当前不发上述状态事件，不靠索引 status 更新生效；查询端关联 skill 并过滤 `hidden`，公开搜索还检查发布状态和下载就绪。
 
-实现依据：`SearchIndexEventListener`、`PostgresSearchRebuildService.rebuildBySkill/toDocument` 和 `PostgresFullTextQueryService`。撤回后无发布版本应对公众不可检索，但不能将这一结果写成已物理删除搜索文档。
+实现依据：`SearchIndexEventListener`、`PostgresSearchRebuildService.rebuildBySkill/toDocument` 和 `PostgresSkillFullTextQueryService`。撤回后无发布版本应对公众不可检索，但不能将这一结果写成已物理删除搜索文档。
 
 ## 5 搜索演进路线
 
@@ -112,7 +126,7 @@ PostgreSQL 全文搜索索引：表增加 `search_vector tsvector` 生成列，�
 | 阶段 | 实现 | 索引粒度 | 切换方式 |
 |------|------|---------|---------|
 | 一期 | PostgreSQL Full-Text (tsvector + GIN) | 每 skill 一条（latest published） | 默认 |
-| 一点五期 | PostgreSQL Full-Text + 语义向量重排 | 每 skill 一条（latest published） | 配置 `skillhub.search.semantic.enabled=true` |
+| 一点五期 | PostgreSQL Full-Text + 语义向量重排 | 每 skill 一条（latest published） | 配置 `dshhub.search.semantic.enabled=true` |
 | 二期 | ES / OpenSearch | 每 skill_version 一条 + skill 聚合文档 | 配置 `search.provider=elasticsearch` |
 | 三期 | 向量检索 | 每 skill_version 多条（chunk 级） | 配置 `search.provider=vector` |
 | 四期 | 混合排序 | 关键词 + 向量混合 | 配置 `search.provider=hybrid` |

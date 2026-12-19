@@ -4,32 +4,42 @@
 
 | 职责 | 模块及包 |
 |---|---|
-| 实体、值对象、领域仓储接口 | `server/skillhub-domain`，`domain/{submodule}` |
+| 实体、值对象、领域仓储接口 | `server/dshhub-domain`，`domain/{submodule}` |
 | 领域服务、事件、本地化异常 | `domain/{submodule}/service`、`domain/event`、`domain/shared/exception` |
-| 持久化适配器 | `server/skillhub-infra`，`infra/jpa`、`infra/repository`（跟随现有实现） |
-| Controller、DTO、应用服务 | `server/skillhub-app`，`controller`、`dto`、`service` |
-| 展示投影、跨来源查询 | `skillhub-app`，`repository/*QueryRepository` |
-| 认证授权、搜索、存储、通知 | 对应 `skillhub-auth/search/storage/notification` 模块 |
+| 持久化适配器 | `server/dshhub-infra`，`infra/jpa`、`infra/repository`（跟随现有实现） |
+| Controller、DTO、应用服务 | `server/dshhub-app`，`controller`、`dto`、`service` |
+| 展示投影、跨来源查询 | `dshhub-app`，`repository/*QueryRepository` |
+| 认证授权、搜索、存储、通知 | 对应 `dshhub-auth/search/storage/notification` 模块 |
 
-包前缀为 `com.iflytek.skillhub`。沿现有业务子域命名，不按表格批量移动存量代码。
+包前缀为 `com.scb.dshhub`。沿现有业务子域命名，不按表格批量移动存量代码。
 包应通过 `package-info.java` 说明职责；新增包补齐，存量缺失不借本次改动批量补写或搬迁。
 
 ## 依赖与职责
 
 设计方向为 app 装配各模块，infra 实现 domain 仓储接口，auth/search/notification 使用领域模型。
 Controller 绑定参数、提取可信身份、包装响应，不直接做领域状态迁移。
+Controller 禁止注入或直接调用领域仓储与查询仓储，读写用例通过服务执行。
 应用服务表达用例编排；领域服务返回领域对象，不返回 app DTO。
-复杂 join、快照与展示投影放查询仓储；简单单聚合读取可以直接调用领域仓储，避免空壳转发层。
+复杂 join、快照与展示投影放查询仓储；服务可以直接调用领域仓储完成简单单聚合读取。
 领域事件用于已有跨模块副作用协作；是否提交后处理、是否需要持久化投递，读 [事务专题](./transactions-and-concurrency.md)，不能仅靠事件名称判断可靠性。
 
 ## 已知偏差与审查
 
-[domain POM](../../../server/skillhub-domain/pom.xml) 仍依赖 storage；这是与理想内层隔离的存量偏差。
+[domain POM](../../../server/dshhub-domain/pom.xml) 仍依赖 storage；这是与理想内层隔离的存量偏差。
 本地修改不顺带修复整个架构，也不据此继续增加 domain 到 infra/auth/search/storage 的依赖。
 新增跨模块访问检查 POM 和 import；业务确需改变边界时走设计评审并记录原因。
+
+### 边界变更记录
+
+| 变更 | 原因 | 结论 |
+|---|---|---|
+| Git 来源相关的值对象、配置与端口从 `domain/plugin/source` 整体迁到 `infra/plugin/git` | 领域层无任何业务代码消费 git 类型（唯一调用方是 app 的包提取）；`GitSourceConfig` 却在 domain 里引 Spring `@Value` 解析配置；`GitSourcePort` 是死代码；git 本质只是"仓库是否可达 + 导出文件"两项基础设施能力 | domain 不再出现任何 git 类型；对上层只暴露 `GitRepositorySource`（`check` + `export`），临时目录、clone、限时、遍历、清理全部收在 infra；`GitSourceResolver` 降为 infra 内部契约 |
+
+判定标准：若某外站能力的**唯一消费者**在 app 且值对象带框架注解（配置解析、序列化），按适配器放 infra；
+只有需要领域规则参与（如仓储、领域策略）时才在 domain 声明端口。
 
 用户身份在认证、API、权限、审计与 owner/reviewer/actor 字段保持 String，依据 [领域模型](../../../docs/02-domain-model.md)。
 不要推广为所有资源 ID 都是 String。
 
-例证：[查询仓储](../../../server/skillhub-app/src/main/java/com/iflytek/skillhub/repository/JpaMySkillQueryRepository.java)、
-[领域仓储适配器](../../../server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/JpaSkillStorageDeletionCompensationRepositoryAdapter.java)。
+例证：[查询仓储](../../../server/dshhub-app/src/main/java/com/scb/dshhub/repository/JpaMySkillQueryRepository.java)、
+[领域仓储适配器](../../../server/dshhub-infra/src/main/java/com/scb/dshhub/infra/jpa/JpaSkillStorageDeletionCompensationRepositoryAdapter.java)。

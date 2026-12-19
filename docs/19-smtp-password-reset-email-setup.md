@@ -1,6 +1,6 @@
-# SkillHub SMTP 邮箱配置指南（验证码邮件）
+# DSHHub SMTP 邮箱配置指南（验证码邮件）
 
-本页说明如何为 SkillHub 配置 SMTP，用于发送“密码重置验证码”邮件。
+本页说明如何为 DSHHub 配置 SMTP，用于发送“密码重置验证码”邮件。
 
 审核、发布、订阅更新等业务邮件及通知收件验证，请另见[邮件通知接入与使用](notification-email.md)。两类邮件复用 SMTP 连接，但发件人配置、验证码用途和用户订阅相互独立。
 
@@ -30,16 +30,16 @@
 | `SPRING_MAIL_SMTP_STARTTLS_ENABLE` | 是否启用 STARTTLS | `false` |
 | `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE` | 是否启用 SMTP SSL 直连 | `true` |
 | `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST` | SSL 信任主机（用于规避部分环境下证书链校验失败） | `smtp.mail.example` |
-| `SKILLHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY` | 验证码有效期（ISO-8601 Duration） | `PT10M` |
-| `SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS` | 发件人邮箱 | `noreply@example.com` |
-| `SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME` | 发件人名称 | `SkillHub` |
+| `DSHHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY` | 验证码有效期（ISO-8601 Duration） | `PT10M` |
+| `DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS` | 发件人邮箱 | `noreply@example.com` |
+| `DSHHUB_AUTH_PASSWORD_RESET_FROM_NAME` | 发件人名称 | `DSHHub` |
 
 说明：
 - 当前文档统一按 `465 + SSL` 配置，不再展开 `587 + STARTTLS` 方案。
 - 使用 `465` 时配置：`STARTTLS=false`、`SSL_ENABLE=true`。
 - 若出现 `PKIX path building failed` / `SSLHandshakeException`，先检查 SMTP 证书链与 JVM 信任库；不要直接关闭 TLS 或绕过证书校验。
 - 默认不得配置 `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST`，以使用 JVM 证书信任库。旧 `.env.release` 若包含 `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST=` 空行配置，必须删除该配置行后重建后端；空字符串会导致 `Server is not trusted`，不能用它表示“使用默认信任库”。只有经过部署方确认的证书信任例外才填写明确主机名，不得填写 `*`。
-- `SKILLHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY` 支持如 `PT5M`、`PT10M`、`PT30M`。
+- `DSHHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY` 支持如 `PT5M`、`PT10M`、`PT30M`。
 
 ## 1.1 配置方案速查（推荐）
 
@@ -53,9 +53,9 @@ SPRING_MAIL_PASSWORD=your-smtp-app-password
 SPRING_MAIL_SMTP_AUTH=true
 SPRING_MAIL_SMTP_STARTTLS_ENABLE=false
 SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=true
-SKILLHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY=PT10M
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=mailer@example.com
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME=your-from-name
+DSHHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY=PT10M
+DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=mailer@example.com
+DSHHUB_AUTH_PASSWORD_RESET_FROM_NAME=your-from-name
 ```
 
 本地 `export` 示例写法：
@@ -68,9 +68,9 @@ export SPRING_MAIL_PASSWORD=your-smtp-app-password
 export SPRING_MAIL_SMTP_AUTH=true
 export SPRING_MAIL_SMTP_STARTTLS_ENABLE=false
 export SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=true
-export SKILLHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY=PT10M
-export SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=mailer@example.com
-export SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME=your-from-name
+export DSHHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY=PT10M
+export DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=mailer@example.com
+export DSHHUB_AUTH_PASSWORD_RESET_FROM_NAME=your-from-name
 ```
 
 ### B. MailHog（本地联调推荐）
@@ -83,8 +83,8 @@ SPRING_MAIL_PASSWORD=
 SPRING_MAIL_SMTP_AUTH=false
 SPRING_MAIL_SMTP_STARTTLS_ENABLE=false
 SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=false
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=noreply@skillhub.local
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME=SkillHub
+DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=noreply@dshhub.local
+DSHHUB_AUTH_PASSWORD_RESET_FROM_NAME=DSHHub
 ```
 
 ### C. 线上部署（465 端口示例）
@@ -97,18 +97,18 @@ SPRING_MAIL_PASSWORD=your-smtp-app-password
 SPRING_MAIL_SMTP_AUTH=true
 SPRING_MAIL_SMTP_STARTTLS_ENABLE=false
 SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=true
-SKILLHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY=PT10M
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=mailer@example.com
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME=your-from-name
+DSHHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY=PT10M
+DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=mailer@example.com
+DSHHUB_AUTH_PASSWORD_RESET_FROM_NAME=your-from-name
 ```
 
 ## 2. 单机交付配置步骤
 
 ### 一键安装的已有实例
 
-1. 从安装输出找到 **Runtime dir** 和 **Lifecycle commands**。只编辑该实例 Runtime dir 中已有的 `.env.release`；不要重新复制模板，不要改用新的 `--home`。未指定目录时脚本默认 `${TMPDIR:-/tmp}/skillhub-runtime`，不是 `~/.skillhub`。
-2. 文件权限保持 `600`，按第 1 节填写 SMTP、TLS、密码或授权码，并设置获 SMTP 许可的 `SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS`。真实秘密不得放在命令参数、日志或 Git 中；不要执行 `source .env.release`。包含特殊字符的密码按 Compose `.env` 单引号字面值语法保存。
-3. 若该 SMTP 还用于业务通知，先在后台关闭业务邮件；修改现有环境的 seed 开关不会覆盖已保存的平台设置。业务邮件与通知验邮使用 `SKILLHUB_NOTIFICATION_EMAIL_FROM_ADDRESS`，不是密码重置发件人参数。
+1. 从安装输出找到 **Runtime dir** 和 **Lifecycle commands**。只编辑该实例 Runtime dir 中已有的 `.env.release`；不要重新复制模板，不要改用新的 `--home`。未指定目录时脚本默认 `${TMPDIR:-/tmp}/dshhub-runtime`，不是 `~/.skillhub`。
+2. 文件权限保持 `600`，按第 1 节填写 SMTP、TLS、密码或授权码，并设置获 SMTP 许可的 `DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS`。真实秘密不得放在命令参数、日志或 Git 中；不要执行 `source .env.release`。包含特殊字符的密码按 Compose `.env` 单引号字面值语法保存。
+3. 若该 SMTP 还用于业务通知，先在后台关闭业务邮件；修改现有环境的 seed 开关不会覆盖已保存的平台设置。业务邮件与通知验邮使用 `DSHHUB_NOTIFICATION_EMAIL_FROM_ADDRESS`，不是密码重置发件人参数。
 4. 保存后重新执行该实例输出的 **up** 命令，保留原 `--home`、文件来源及镜像参数。没有单独的 SMTP 命令；不能只执行 restart 或 pull。脚本保留现存环境文件，更新配置后由 Compose 重建受影响容器；使用 ps／logs 命令核对后端状态。
 5. 在 `/reset-password` 为受控测试账号申请验证码，实际检查收件箱及垃圾邮件并验证重置流程。SMTP 已配置或容器健康不证明实际收件。密码重置不要求先开启业务邮件，也不要求用户先完成通知邮箱验邮。
 6. 同时使用业务邮件时，按[一键部署邮件接入流程](notification-email.md)先在协调窗口重新启用平台，再用未验邮测试账号验证通知验证码，或用已验邮账号触发新业务事件验证即时／摘要；不能在平台关闭时进行这些测试。既有合格订阅用户在启用期间的新事件也可能发信；失败则后台关闭，不盲目重试 UNKNOWN，测试通过后恢复测试偏好并正常开放。
@@ -143,9 +143,9 @@ SPRING_MAIL_PASSWORD=your-smtp-app-password \
 SPRING_MAIL_SMTP_AUTH=true \
 SPRING_MAIL_SMTP_STARTTLS_ENABLE=false \
 SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=true \
-SKILLHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY=PT10M \
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=mailer@example.com \
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME=your-from-name \
+DSHHUB_AUTH_PASSWORD_RESET_CODE_EXPIRY=PT10M \
+DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=mailer@example.com \
+DSHHUB_AUTH_PASSWORD_RESET_FROM_NAME=your-from-name \
 make dev-server
 ```
 
@@ -158,7 +158,7 @@ make dev-server
 只确认所需变量是否存在，不输出变量值：
 
 ```bash
-for key in SPRING_MAIL_HOST SPRING_MAIL_USERNAME SPRING_MAIL_PASSWORD SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS; do
+for key in SPRING_MAIL_HOST SPRING_MAIL_USERNAME SPRING_MAIL_PASSWORD DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS; do
   if [ -n "$(printenv "$key")" ]; then
     printf '%s: configured\n' "$key"
   else
@@ -174,7 +174,7 @@ done
 1. 启动 MailHog：
 
 ```bash
-docker run -d --name skillhub-mailhog \
+docker run -d --name dshhub-mailhog \
   -p 1025:1025 \
   -p 8025:8025 \
   mailhog/mailhog
@@ -196,8 +196,8 @@ SPRING_MAIL_PASSWORD= \
 SPRING_MAIL_SMTP_AUTH=false \
 SPRING_MAIL_SMTP_STARTTLS_ENABLE=false \
 SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=false \
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=noreply@skillhub.local \
-SKILLHUB_AUTH_PASSWORD_RESET_FROM_NAME=SkillHub \
+DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS=noreply@dshhub.local \
+DSHHUB_AUTH_PASSWORD_RESET_FROM_NAME=DSHHub \
 make dev-server
 ```
 
@@ -207,7 +207,7 @@ make dev-server
 http://localhost:8025
 ```
 
-5. 在 SkillHub 页面验证流程：
+5. 在 DSHHub 页面验证流程：
 - 打开 `/reset-password`
 - 输入邮箱并点击“发送验证码”
 - 在 MailHog 中查看验证码邮件
@@ -266,7 +266,7 @@ curl -X POST http://localhost:8080/api/v1/auth/local/password-reset/request \
 lsof -nP -iTCP:8080 -sTCP:LISTEN
 
 # 查看当前 shell 是否有 SMTP 环境变量
-for key in SPRING_MAIL_HOST SPRING_MAIL_USERNAME SPRING_MAIL_PASSWORD SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS; do
+for key in SPRING_MAIL_HOST SPRING_MAIL_USERNAME SPRING_MAIL_PASSWORD DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS; do
   if [ -n "$(printenv "$key")" ]; then
     printf '%s: configured\n' "$key"
   else
@@ -278,7 +278,7 @@ done
 ### 5.4 发件人被拒绝
 
 排查方向：
-- `SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS` 是否与 SMTP 账号一致或已验证
+- `DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS` 是否与 SMTP 账号一致或已验证
 - 邮箱服务是否限制别名发件
 
 ### 5.5 健康检查是否校验 SMTP

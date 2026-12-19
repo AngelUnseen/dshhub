@@ -15,7 +15,7 @@ vi.mock('react-i18next', () => ({
 }))
 
 describe('install-for-agent-button', () => {
-  const originalRuntimeConfig = window.__SKILLHUB_RUNTIME_CONFIG__
+  const originalRuntimeConfig = window.__DSHHUB_RUNTIME_CONFIG__
 
   const formatPrompt = (guideUrl: string, skill: string, version: string) => (
     `Connect with ${guideUrl}; install ${skill} version ${version}.`
@@ -23,7 +23,7 @@ describe('install-for-agent-button', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-    window.__SKILLHUB_RUNTIME_CONFIG__ = originalRuntimeConfig
+    window.__DSHHUB_RUNTIME_CONFIG__ = originalRuntimeConfig
   })
 
   it('builds a prompt for a global skill using the instance guide', () => {
@@ -33,8 +33,8 @@ describe('install-for-agent-button', () => {
   })
 
   it('keeps a sub-path base and namespace in the copied prompt', () => {
-    expect(buildAgentInstallPrompt('team-alpha', 'my-skill', '2.0.0', 'https://skill.example.com/skillhub/', formatPrompt)).toBe(
-      'Connect with https://skill.example.com/skillhub/registry/skill.md; install @team-alpha/my-skill version 2.0.0.',
+    expect(buildAgentInstallPrompt('team-alpha', 'my-skill', '2.0.0', 'https://skill.example.com/dshhub/', formatPrompt)).toBe(
+      'Connect with https://skill.example.com/dshhub/registry/skill.md; install @team-alpha/my-skill version 2.0.0.',
     )
   })
 
@@ -77,7 +77,7 @@ describe('install-for-agent-button', () => {
       configurable: true,
       value: { writeText },
     })
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { appBaseUrl: 'https://skill.example.com/skillhub' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { appBaseUrl: 'https://skill.example.com/dshhub' }
 
     const { getByTestId } = render(createElement(InstallForAgentButton, {
       namespace: 'team-alpha',
@@ -88,7 +88,7 @@ describe('install-for-agent-button', () => {
     await act(async () => fireEvent.click(getByTestId('install-for-agent-button')))
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(
-      'Connect with https://skill.example.com/skillhub/registry/skill.md; install @team-alpha/my-skill version 2.0.0.',
+      'Connect with https://skill.example.com/dshhub/registry/skill.md; install @team-alpha/my-skill version 2.0.0.',
     ))
   })
 })

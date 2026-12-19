@@ -32,6 +32,26 @@ async function updateUserStatus(userId: string, status: 'ACTIVE' | 'DISABLED'): 
   await adminApi.updateUserStatus(userId, status)
 }
 
+export interface CreateAdminUserInput {
+  username: string
+  password: string
+  email?: string
+}
+
+async function createUser(request: CreateAdminUserInput): Promise<void> {
+  await adminApi.createUser(request)
+}
+
+export function useCreateUser() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (request: CreateAdminUserInput) => createUser(request),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] })
+    },
+  })
+}
+
 export function useAdminUsers(params: AdminUsersParams) {
   return useQuery({
     queryKey: ['admin', 'users', params],

@@ -9,7 +9,7 @@ const pause = async () => {
   await new Promise(() => { setInterval(() => {}, 1000) })
 }
 // Only this owned operation's cleanup is intercepted. Production has no crash flag or callback.
-const backup = `${join(home, 'skills', 'writer')}.skillhub-backup-${operationId}`
+const backup = `${join(home, 'skills', 'writer')}.dshhub-backup-${operationId}`
 const { InventoryStore } = await import('../../src/stores/inventory-store')
 const { OperationStore } = await import('../../src/integrations/operation-store')
 const { FileResetStore } = await import('../../src/integrations/native-file-reset')

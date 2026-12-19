@@ -1,0 +1,191 @@
+package com.scb.dshhub.service;
+
+import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
+import com.scb.dshhub.domain.audit.AuditDetail;
+import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.label.LabelDefinition;
+import com.scb.dshhub.domain.label.LabelTranslation;
+import com.scb.dshhub.domain.label.SkillLabel;
+import com.scb.dshhub.domain.label.SkillLabelService;
+import com.scb.dshhub.domain.namespace.Namespace;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+import com.scb.dshhub.domain.skill.Skill;
+import com.scb.dshhub.domain.skill.SkillRepository;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
+import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
+import com.scb.dshhub.dto.MessageResponse;
+import com.scb.dshhub.dto.LabelDto;
+import com.scb.dshhub.observability.RequestIdAccessor;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.scb.dshhub.util.TransactionUtil;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class SkillLabelAppService {
+
+    private final NamespaceRepository namespaceRepository;
+    private final SkillRepository skillRepository;
+    private final SkillVisibilityChecker skillVisibilityChecker;
+    private final SkillLabelService skillLabelService;
+    private final LabelDtoProjector labelDtoProjector;
+    private final RbacService rbacService;
+    private final AuditLogService auditLogService;
+    private final LabelSearchSyncService labelSearchSyncService;
+    private final SkillSlugResolutionService skillSlugResolutionService;
+    private final RequestIdAccessor requestIdAccessor;
+
+    public SkillLabelAppService(NamespaceRepository namespaceRepository,
+                                SkillRepository skillRepository,
+                                SkillVisibilityChecker skillVisibilityChecker,
+                                SkillLabelService skillLabelService,
+                                LabelDtoProjector labelDtoProjector,
+                                RbacService rbacService,
+                                AuditLogService auditLogService,
+                                LabelSearchSyncService labelSearchSyncService,
+                                SkillSlugResolutionService skillSlugResolutionService,
+                                RequestIdAccessor requestIdAccessor) {
+        this.namespaceRepository = namespaceRepository;
+        this.skillRepository = skillRepository;
+        this.skillVisibilityChecker = skillVisibilityChecker;
+        this.skillLabelService = skillLabelService;
+        this.labelDtoProjector = labelDtoProjector;
+        this.rbacService = rbacService;
+        this.auditLogService = auditLogService;
+        this.labelSearchSyncService = labelSearchSyncService;
+        this.skillSlugResolutionService = skillSlugResolutionService;
+        this.requestIdAccessor = requestIdAccessor;
+    }
+
+    /**
+     * 列出技能已挂载的标签
+     *
+     * @param namespaceSlug 空间 slug
+     * @param skillSlug 插件 slug
+     * @param userId 调用方 id；{@code null} 表示匿名
+     * @param userNsRoles 调用方的命名空间角色
+     * @return 标签列表
+     */
+    @Transactional(readOnly = true)
+    public List<LabelDto> listSkillLabels(String namespaceSlug,
+                                          String skillSlug,
+                                          String userId,
+                                          Map<Long, NamespaceRole> userNsRoles) {
+        Skill skill = resolveSkillForRead(namespaceSlug, skillSlug, userId, userNsRoles, platformRoles(userId));
+        return toDtos(skillLabelService.listSkillLabels(skill.getId()));
+    }
+
+    public List<LabelDto> listSkillLabelsBySkillId(Long skillId) {
+        return toDtos(skillLabelService.listSkillLabels(skillId));
+    }
+
+    /**
+     * 添加技能标签
+     */
+    @Transactional
+    public LabelDto attachLabel(String namespaceSlug,
+                                String skillSlug,
+                                String labelSlug,
+                                String userId,
+                                Map<Long, NamespaceRole> userNsRoles,
+                                AuditRequestContext auditContext) {
+        Skill skill = resolveSkill(namespaceSlug, skillSlug, userId);
+        SkillLabel attached = skillLabelService.attachLabel(
+                skill.getId(),
+                labelSlug,
+                userId,
+                normalizeRoles(userNsRoles),
+                platformRoles(userId)
+        );
+        TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
+        recordAudit(AuditAction.ATTACH_SKILL_LABEL, userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        return toDtos(List.of(attached)).getFirst();
+    }
+
+    /**
+     * 移除技能标签
+     */
+    @Transactional
+    public MessageResponse detachLabel(String namespaceSlug,
+                                       String skillSlug,
+                                       String labelSlug,
+                                       String userId,
+                                       Map<Long, NamespaceRole> userNsRoles,
+                                       AuditRequestContext auditContext) {
+        Skill skill = resolveSkill(namespaceSlug, skillSlug, userId);
+        skillLabelService.detachLabel(
+                skill.getId(),
+                labelSlug,
+                userId,
+                normalizeRoles(userNsRoles),
+                platformRoles(userId)
+        );
+        TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
+        recordAudit(AuditAction.DETACH_SKILL_LABEL, userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        return new MessageResponse("Label detached");
+    }
+
+    private List<LabelDto> toDtos(List<SkillLabel> skillLabels) {
+        return labelDtoProjector.project(skillLabels, SkillLabel::getLabelId);
+    }
+
+    private Skill resolveSkill(String namespaceSlug, String skillSlug, String userId) {
+        Namespace namespace = namespaceRepository.findBySlug(namespaceSlug)
+                .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", namespaceSlug));
+        return skillSlugResolutionService.resolve(
+                namespace.getId(),
+                skillSlug,
+                userId,
+                SkillSlugResolutionService.Preference.CURRENT_USER
+        );
+    }
+
+    private Skill resolveSkillForRead(String namespaceSlug,
+                                      String skillSlug,
+                                      String userId,
+                                      Map<Long, NamespaceRole> userNsRoles,
+                                      Set<String> platformRoles) {
+        Skill skill = resolveSkill(namespaceSlug, skillSlug, userId);
+        if (platformRoles.contains("SUPER_ADMIN")) {
+            return skill;
+        }
+        if (!skillVisibilityChecker.canAccess(skill, userId, normalizeRoles(userNsRoles))) {
+            throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
+        }
+        return skill;
+    }
+
+    private Map<Long, NamespaceRole> normalizeRoles(Map<Long, NamespaceRole> userNsRoles) {
+        return userNsRoles != null ? userNsRoles : Map.of();
+    }
+
+    private Set<String> platformRoles(String userId) {
+        return userId == null ? Set.of() : rbacService.getUserRoleCodes(userId);
+    }
+
+    private void recordAudit(AuditAction action,
+                             String userId,
+                             Long targetId,
+                             AuditRequestContext auditContext,
+                             String detailJson) {
+        auditLogService.record(
+                userId,
+                action,
+                "SKILL",
+                targetId,
+                requestIdAccessor.current(),
+                auditContext != null ? auditContext.clientIp() : null,
+                auditContext != null ? auditContext.userAgent() : null,
+                detailJson
+        );
+    }
+}

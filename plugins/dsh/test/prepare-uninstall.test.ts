@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { realpath, mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 import { RemovalPlans } from '../src/host/upgrade-plans.js';
 import type { RemovalBaseline } from '../src/host/generated/native-contract.js';
 

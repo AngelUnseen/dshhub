@@ -11,7 +11,7 @@ import { boundedDiff } from '../../../src/integrations/native-changes'
 import type { NativeInstallAcceptance } from '../../../src/integrations/native-contract'
 
 async function fixture() {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-changes-')))
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-changes-')))
   const versions = ['1.0.0', '2.0.0'].map((version, i) => {
     const files: Record<string, Uint8Array> = { 'SKILL.md': Buffer.from(`# Version ${version}`), 'resource.txt': Buffer.from(`resource${i}`), 'deleted.txt': Buffer.from('restore me') }
     const hash = createHash('sha256')
@@ -212,7 +212,7 @@ test('recovery policy yield cannot erase a newly changed reset backup', async ()
     await writeFile(join(f.path, 'resource.txt'), 'custom')
     const operation = (await f.accept())!, snapshot = await f.ready()
     await f.runtime.executeFileReset({ operationId: operation.operationId, ownerId: 'owner', snapshot, paths: ['resource.txt'], authorize: async (_paths, phase) => { if (phase === 'cleanup') throw Error('stop') } })
-    const backup = `${f.path}.skillhub-backup-${operation.operationId}`
+    const backup = `${f.path}.dshhub-backup-${operation.operationId}`
     await expect(f.runtime.recover(operation.operationId, 'owner', [f.path], async () => {
       await writeFile(join(backup, 'resource.txt'), 'new content during authorization')
     })).rejects.toThrow('changed after authorization')
@@ -243,7 +243,7 @@ test('reset never adopts or removes an occupied staging directory', async () => 
     const { mkdir } = await import('node:fs/promises')
     await writeFile(join(f.path, 'resource.txt'), 'custom')
     const operation = (await f.accept())!, snapshot = await f.ready()
-    const staging = `${f.path}.skillhub-reset-stage-${operation.operationId}`
+    const staging = `${f.path}.dshhub-reset-stage-${operation.operationId}`
     await mkdir(staging); await writeFile(join(staging, 'keep.txt'), 'competitor')
     expect((await f.runtime.executeFileReset({ operationId: operation.operationId, ownerId: 'owner', snapshot, paths: ['resource.txt'], authorize: async () => {} })).outcome).toBe('inventory-before')
     expect(await readFile(join(staging, 'keep.txt'), 'utf8')).toBe('competitor')

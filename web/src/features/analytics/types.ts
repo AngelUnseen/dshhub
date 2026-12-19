@@ -1,4 +1,4 @@
-import type { SkillhubIntent } from './skillhub-intents.mjs'
+import type { DshhubIntent } from './dshhub-intents.mjs'
 
 export interface AnalyticsConfig {
   enabled: boolean
@@ -8,7 +8,7 @@ export interface AnalyticsConfig {
   adapterConfig?: Record<string, unknown>
 }
 export interface AnalyticsAdapter {
-  send(intent: SkillhubIntent): Promise<void>
+  send(intent: DshhubIntent): Promise<void>
   stop(): void
 }
 export interface AnalyticsContext { currentPageType?: () => string }

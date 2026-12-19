@@ -68,7 +68,7 @@ if (mode === 'recover') {
     context: { sourceIdentity: identity.registry, sourceLabel: 'Registry', sourceRevision: 'fixture', hostLabel: 'Host', initiatedFrom: 'plaza' } })))!
   await writeFile(join(root, 'fixture.json'), JSON.stringify({ operationId: accepted.operationId, ownerId: 'session',
     path: selected.installDir, retainedPath: targets[1]!.installDir, before, content,
-    quarantine: mode === 'stale' ? null : join(root, 'selected/.skillhub-trash', accepted.operationId) }))
+    quarantine: mode === 'stale' ? null : join(root, 'selected/.dshhub-trash', accepted.operationId) }))
   await runtime.executeRemoval({ operationId: accepted.operationId, ownerId: 'session', baseline, authorize: async () => {} })
 }
 throw new Error('Removal crash boundary was not reached')

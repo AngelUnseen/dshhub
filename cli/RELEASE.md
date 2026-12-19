@@ -39,12 +39,14 @@ In [`cli/package.json`](./package.json):
 
 ```json
 {
-  "name": "@astron-team/skillhub",
+  "name": "@scb/dshhub",
   "publishConfig": {
     "access": "public"
   }
 }
 ```
+
+The `@scb` scope is required for a public scoped publish; dropping `publishConfig.access` would make the release private.
 
 ## Release Process
 
@@ -100,7 +102,7 @@ Pushing the tag triggers CI which builds, publishes to npm, and creates a GitHub
    - Configure `~/.npmrc` and run `npm publish --access public`
 
 3. **create-release**
-   - Package `dist/` + README + LICENSE as `tar.gz` and `zip`
+   - Package `../.workbuddy/dist` + README + LICENSE as `tar.gz` and `zip`
    - Generate SHA256 checksums
    - Create a GitHub Release and upload artifacts
 
@@ -108,7 +110,7 @@ Pushing the tag triggers CI which builds, publishes to npm, and creates a GitHub
 
 - Workflow: https://github.com/iflytek/skillhub/actions/workflows/release-cli.yml
 - Release: https://github.com/iflytek/skillhub/releases
-- npm: `npm view @astron-team/skillhub@<version>`
+- npm: `npm view @scb/dshhub@<version>`
 
 ## Release Audit Trail
 
@@ -165,8 +167,8 @@ A previous release attempt left a stale branch. Delete it locally and/or on orig
 ### npm Publish Fails
 
 - **403 with 2FA message**: `NPM_TOKEN` is not an Automation Token, or bypass 2FA is not enabled — regenerate with the correct type
-- **403 Forbidden**: Package scope doesn't match token permissions — confirm publish rights for the `@astron-team` org
-- **E404**: The registry doesn't host this scope — check `NPM_REGISTRY`
+- **403 Forbidden**: `NPM_TOKEN` lacks publish rights for the `@scb` scope — confirm the token owner belongs to the `@scb` org
+- **E404**: The registry doesn't host the `@scb` scope — check `NPM_REGISTRY`
 
 ### Build / Test Fails
 

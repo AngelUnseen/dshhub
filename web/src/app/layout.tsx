@@ -24,10 +24,10 @@ import { AUTH_ENTRY_PATHS, SPLIT_AUTH_PATHS, getAppMainContentLayout, resolveApp
 const FOOTER_LINK_CLASS_NAME = 'group relative inline-flex py-0.5 transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-foreground/60 after:transition-transform after:duration-200 hover:after:scale-x-100 motion-reduce:after:transition-none'
 
 /**
- * Application shell shared by all routed pages.
+ * 所有路由页面共用的应用外壳。
  *
- * It owns the global header, footer, language switcher, auth-aware navigation, and suspense
- * fallback used while lazy route modules are loading.
+ * 负责全局页头、页脚、语言切换、与登录态相关的导航，
+ * 以及懒加载路由模块时的 suspense fallback。
  */
 export function Layout() {
   const { settings: presentation } = useSitePresentation()
@@ -79,7 +79,7 @@ export function Layout() {
     }
   }, [])
 
-  // Pathname-only: search debounce on /search must not dismiss overlays mid-typing.
+  // 只按 pathname 判断：/skills 的 search 参数防抖过程中不能把浮层关掉。
   useEffect(() => {
     if (previousPathnameRef.current === pathname) {
       return
@@ -96,9 +96,8 @@ export function Layout() {
     auth?: boolean
   }> = [
     { label: t('nav.landing'), to: '/', analyticsId: 'navigation.home.open', exact: true },
-    { label: t('nav.publish'), to: '/dashboard/publish', analyticsId: 'skill.publish.open', auth: true },
-    { label: t('nav.marketplace'), to: '/search', analyticsId: 'navigation.skills.open' },
-    { label: t('nav.suites'), to: '/suites', analyticsId: 'navigation.suites.open' },
+    { label: t('plugin.pages.market'), to: '/plugins' },
+    { label: t('nav.marketplace'), to: '/skills', analyticsId: 'navigation.skills.open' },
     { label: t('nav.dashboard'), to: '/dashboard', analyticsId: 'navigation.dashboard.open', auth: true },
   ]
 
@@ -108,13 +107,13 @@ export function Layout() {
     if (to === '/dashboard') {
       return pathname === '/dashboard' || pathname.startsWith('/settings/')
     }
-    // Keep matching strict so parent dashboard paths do not highlight unrelated child links.
+    // 保持严格匹配，避免父级 dashboard 路径把无关子链接也高亮。
     return pathname === to
   }
 
   return (
     <div className="min-h-screen flex flex-col relative" style={{ background: 'var(--bg-page, hsl(var(--background)))' }}>
-      {/* Clip only the decorative layer so in-tree Select/Dropdown are not cropped. */}
+      {/* 只裁切装饰层，避免把子树里的 Select/Dropdown 一起裁掉。 */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-x-clip" aria-hidden>
         <div
           className="absolute top-0 right-0 w-[600px] h-[500px] rounded-full opacity-90"
@@ -125,7 +124,7 @@ export function Layout() {
         />
       </div>
 
-      {/* Header */}
+      {/* 页头 */}
       <header
         className={isSplitAuthRoute ? 'absolute right-5 top-4 z-50 flex items-center sm:right-10' : getAppHeaderClassName(isHeaderElevated)}
         style={isSplitAuthRoute ? undefined : { borderColor: 'hsl(var(--border))' }}
@@ -134,11 +133,11 @@ export function Layout() {
         {!isSplitAuthRoute ? (
           <Link data-analytics-id="navigation.home.open" to="/" className="flex min-w-0 max-w-[min(40vw,18rem)] items-center gap-2 text-xl font-semibold tracking-tight" style={{ color: 'hsl(var(--foreground))' }}>
             {presentation.logoUrl ? <BrandMark className="h-8 w-8 shrink-0" /> : null}
-            <span className="truncate" title={presentation.siteName ?? 'SkillHub'}>{presentation.siteName ?? 'SkillHub'}</span>
+            <span className="truncate" title={presentation.siteName ?? 'DSHHub'}>{presentation.siteName ?? 'DSHHub'}</span>
           </Link>
         ) : null}
 
-        {/* Desktop nav — xl+ leaves room for localized labels and account controls. */}
+        {/* 桌面导航：xl 以上有足够空间放四语言标签与账户控件。 */}
         {!isAuthEntryRoute ? (
           <nav className="hidden xl:flex items-center gap-5 text-[15px] font-normal" style={{ color: 'hsl(var(--text-secondary))' }}>
             {navItems.map((item) => {
@@ -164,7 +163,7 @@ export function Layout() {
         ) : null}
 
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0" style={{ color: 'hsl(var(--text-secondary))' }}>
-          {/* Hamburger — visible below xl */}
+          {/* 汉堡菜单：xl 以下可见 */}
           {!isAuthEntryRoute ? (
             <button data-analytics-id="navigation.menu.toggle"
               type="button"
@@ -193,7 +192,7 @@ export function Layout() {
         </div>
       </header>
 
-      {/* Mobile nav dropdown */}
+      {/* 移动端导航下拉菜单 */}
       {mobileMenuOpen && !isAuthEntryRoute ? (
         <div className="xl:hidden sticky top-[57px] z-40 border-b border-border bg-background/95 backdrop-blur-xl">
           <nav className={`${APP_FRAME_CLASS_NAME} flex flex-col gap-1 py-3`}>
@@ -217,7 +216,7 @@ export function Layout() {
         </div>
       ) : null}
 
-      {/* Main content */}
+      {/* 主内容区 */}
       <main className={mainContentLayout.mainClassName}>
         <Suspense
           fallback={
@@ -243,7 +242,7 @@ export function Layout() {
         </Suspense>
       </main>
 
-      {/* Footer */}
+      {/* 页脚 */}
       {!isAuthEntryRoute && presentation.sections.footer.enabled ? (
       <footer className="relative z-10 mt-auto border-t bg-secondary/70 [overflow-wrap:anywhere]" style={{ borderColor: 'hsl(var(--border))' }}>
         <div className={`${APP_FRAME_CLASS_NAME} py-12 md:py-16`}>
@@ -251,7 +250,7 @@ export function Layout() {
             <div className="col-span-2 md:col-span-1">
               <div className="mb-4 flex items-center gap-2.5">
                 <BrandMark className="h-8 w-8 rounded-lg bg-background ring-1 ring-border/70" />
-                <span className="min-w-0 font-semibold text-foreground [overflow-wrap:anywhere]">{presentation.siteName ?? 'SkillHub'}</span>
+                <span className="min-w-0 font-semibold text-foreground [overflow-wrap:anywhere]">{presentation.siteName ?? 'DSHHub'}</span>
               </div>
               <p className="text-sm text-muted-foreground">{presentationText(presentation, 'footer', 'description', i18n.resolvedLanguage, t)}</p>
             </div>
@@ -259,8 +258,8 @@ export function Layout() {
             {presentationItemVisible(presentation, 'footer', 'product') && <div>
               <h4 className="mb-4 text-sm font-semibold text-foreground">{presentationText(presentation, 'footer', 'productTitle', i18n.resolvedLanguage, t)}</h4>
               <ul className="space-y-2.5 text-sm text-muted-foreground">
-                <li><Link data-analytics-id="navigation.skills.open" to="/search" search={{ q: '', sort: 'relevance', page: 0, starredOnly: false }} className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'marketLabel', i18n.resolvedLanguage, t)}</Link></li>
-                <li><Link data-analytics-id="skill.publish.open" to="/dashboard/publish" className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'publishLabel', i18n.resolvedLanguage, t)}</Link></li>
+                <li><Link data-analytics-id="navigation.skills.open" to="/skills" search={{ q: '', sort: 'relevance', page: 0, starredOnly: false }} className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'marketLabel', i18n.resolvedLanguage, t)}</Link></li>
+                <li><Link data-analytics-id="skill.publish.open" to="/dashboard/skills/publish" className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'publishLabel', i18n.resolvedLanguage, t)}</Link></li>
                 <li><Link data-analytics-id="navigation.dashboard.open" to="/dashboard" className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'consoleLabel', i18n.resolvedLanguage, t)}</Link></li>
               </ul>
             </div>}
@@ -303,3 +302,6 @@ export function Layout() {
     </div>
   )
 }
+
+// T01 导航回归锚点（激活任务 T09）：src/app/navigation-baseline.test.ts
+// 该文件冻结上述导航基线顺序、登录守卫与页脚发布入口。

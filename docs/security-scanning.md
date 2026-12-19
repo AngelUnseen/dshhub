@@ -6,7 +6,7 @@
 
 ## Overview
 
-SkillHub now supports a backend-only security scanning chain around `skill-scanner`.
+DSHHub now supports a backend-only security scanning chain around `skill-scanner`.
 The Scanner image pins `cisco-ai-skill-scanner==2.1.0` and uses a glibc-based Linux runtime.
 Published images support `linux/amd64` and `linux/arm64`.
 The publish flow changes are:
@@ -21,14 +21,36 @@ The publish flow changes are:
 
 Frontend is intentionally out of scope here. The frontend should fetch audit details through the dedicated backend API instead of expecting scanner data inside existing review detail payloads.
 
+### Plugin versions share this runtime
+
+Plugin versions are scanned by the same machinery, with two differences and no third:
+
+- the artifact is the tarball frozen at acceptance (no bundle build step), and the staged file is
+  compared against `plugin_version.sha512` before it is handed to the scanner;
+- the scanner speaks the Trust Scan protocol through `PluginScannerAdapter`, which projects its
+  report to the same `SecurityVerdict` domain (`red line → BLOCKED`, capabilities → `SUSPICIOUS`,
+  otherwise `SAFE`).
+
+Everything else is identical: acceptance writes a `security_audit` row per round
+(`subject_type = 'PLUGIN_VERSION'`) and a `scan_task_outbox` row in the same transaction, the
+shared `ScanTaskConsumer` performs the scan, and the verdict lives only in `security_audit`.
+`plugin_scan_report` / `plugin_scan_waiver` and the `scan_*` columns on `plugin_version` never
+made it into the schema — the plugin market's single migration (`V10001__plugin_market.sql`)
+creates none of them; readers go through the audit table.
+
+The verdict is advisory for plugins too: a red-line result is recorded and visible through the
+audit API, but it does not block review, publication or indexing — the same behaviour the skill
+chain has. Approving a version in `SCANNING` is still rejected
+(`review.approve.scan_in_progress`), and `SCAN_FAILED` remains reviewable.
+
 ## Runtime Modes
 
 Two runtime modes are supported:
 
 - `local`
-  Use `POST /scan` and pass a filesystem path. SkillHub and `skill-scanner` must mount the same
+  Use `POST /scan` and pass a filesystem path. DSHHub and `skill-scanner` must mount the same
   directory at the same path. The Scanner must also allow that root; for the standard path, set
-  `SKILL_SCANNER_ALLOWED_ROOTS=/tmp/skillhub-scans`.
+  `SKILL_SCANNER_ALLOWED_ROOTS=/tmp/dshhub-scans`.
 - `upload`
   Use `POST /scan-upload` and upload the package archive. This is the mode used by the official
   Compose and Kubernetes deployments.
@@ -43,45 +65,45 @@ Recommended usage:
 Application properties:
 
 ```yaml
-skillhub:
+dshhub:
   security:
     scanner:
       enabled: false
       base-url: http://localhost:8000
       health-path: /health
-      scan-path: /scan-upload
+      skill-scan-path: /scan-upload
       mode: local
       connect-timeout-ms: 5000
       read-timeout-ms: 900000
       retry-max-attempts: 3
     stream:
-      key: skillhub:scan:requests
-      group: skillhub-scanners
+      key: dshhub:scan:requests
+      group: dshhub-scanners
       reclaim-min-idle: PT16M
       max-unavailable-age: PT1H
 ```
 
 Important environment variables:
 
-- `SKILLHUB_SECURITY_SCANNER_ENABLED`
-- `SKILLHUB_SECURITY_SCANNER_URL`
-- `SKILLHUB_SECURITY_SCANNER_MODE`
-- `SKILLHUB_SECURITY_SCANNER_READ_TIMEOUT`
-- `SKILLHUB_SCAN_STREAM_KEY`
-- `SKILLHUB_SCAN_STREAM_GROUP`
-- `SKILLHUB_SCAN_STREAM_RECLAIM_MIN_IDLE`
-- `SKILLHUB_SECURITY_STREAM_MAX_UNAVAILABLE_AGE`
+- `DSHHUB_SECURITY_SCANNER_ENABLED`
+- `DSHHUB_SECURITY_SCANNER_URL`
+- `DSHHUB_SECURITY_SCANNER_MODE`
+- `DSHHUB_SECURITY_SCANNER_READ_TIMEOUT`
+- `DSHHUB_SCAN_STREAM_KEY`
+- `DSHHUB_SCAN_STREAM_GROUP`
+- `DSHHUB_SCAN_STREAM_RECLAIM_MIN_IDLE`
+- `DSHHUB_SECURITY_STREAM_MAX_UNAVAILABLE_AGE`
 
 Scanner-side optional environment variables:
 
 - `SKILL_SCANNER_LLM_API_KEY`
 - `SKILL_SCANNER_LLM_BASE_URL`
 - `SKILL_SCANNER_LLM_MODEL`
-- `SKILLHUB_SCANNER_MAX_CONCURRENT_SCANS` (default `1`)
-- `SKILLHUB_SCANNER_HARD_TIMEOUT_SECONDS` (default `930`)
-- `SKILLHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES` (default `110100480`, or 105 MiB)
+- `DSHHUB_SCANNER_MAX_CONCURRENT_SCANS` (default `1`)
+- `DSHHUB_SCANNER_HARD_TIMEOUT_SECONDS` (default `930`)
+- `DSHHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES` (default `110100480`, or 105 MiB)
 
-For `SKILLHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES`, prefer an integer byte value such as
+For `DSHHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES`, prefer an integer byte value such as
 `110100480` (105 MiB). The scanner also accepts scientific notation when the value
 is an exact finite integer, for example `1.1010048e+08`; this accommodates Helm
 serialization. Fractional values, non-finite values and invalid text are rejected
@@ -97,12 +119,12 @@ with status `124`; Compose or Kubernetes restarts it and the Redis pending task 
 
 ## Kubernetes Notes
 
-Current repository manifests assume **separate** `skillhub-server` and `skillhub-scanner` deployments.
+Current repository manifests assume **separate** `dshhub-server` and `dshhub-scanner` deployments.
 Because these deployments do not share a writable package directory, Kubernetes should use:
 
 ```text
-SKILLHUB_SECURITY_SCANNER_MODE=upload
-SKILLHUB_SECURITY_SCANNER_URL=http://skillhub-scanner:8000
+DSHHUB_SECURITY_SCANNER_MODE=upload
+DSHHUB_SECURITY_SCANNER_URL=http://dshhub-scanner:8000
 ```
 
 Relevant manifests:
@@ -124,7 +146,7 @@ The Server and Scanner HTTP contracts must be upgraded in this order:
 4. verify `/health` and an upload-mode scan before restoring normal traffic
 
 Do not run an old Server against Scanner 2.1.0. During a mixed-version rollout in either scan mode,
-keep AI Defense disabled (`SKILLHUB_SCANNER_USE_AI_DEFENSE=false`, the default). If AI Defense must
+keep AI Defense disabled (`DSHHUB_SCANNER_USE_AI_DEFENSE=false`, the default). If AI Defense must
 remain enabled before the old Scanner is retired, configure its credential directly in the old
 Scanner environment using the variable supported by that Scanner version. Never place an AI Defense
 key in URL query parameters or request bodies.
@@ -152,7 +174,15 @@ Backend audit data is available from:
 
 ```text
 GET /api/v1/skills/{skillId}/versions/{versionId}/security-audit
+POST /api/v1/skills/{skillId}/versions/{versionId}/security-audit/retry
+
+GET /api/v1/plugins/{namespace}/{slug}/versions/{version}/security-audit
+POST /api/v1/plugins/{namespace}/{slug}/versions/{version}/security-audit/retry
 ```
+
+The plugin surface returns the same payload shape and the same deny rule: a caller who cannot read
+the version gets `404`, never a distinguishable `403`. `retry` accepts only `SCAN_FAILED` (an active
+`SCANNING` round is answered idempotently) and reuses the stored artifact.
 
 Response fields include:
 
@@ -172,6 +202,19 @@ findings: lower-severity findings may still be present and `findingsCount` may b
 therefore renders this state as **No high-risk findings**, not as an unconditional safety guarantee.
 
 ## Failure Semantics
+
+Two families are kept apart, because only one of them can be repaired by waiting:
+
+- **deterministic rejection** — the report carries errors the tool raised about the artifact itself
+  (`report.errors` non-empty), or the scanner answered 400/413/422. The scanned bytes are frozen, so a
+  rescan cannot change the verdict: the task fails on the spot, the version moves to `SCAN_FAILED`, and
+  the sanitised reason (`Plugin scan failed: ...`, container paths replaced with `<package>`) is
+  retained in the security audit. These attempts are not retried and do not consume the recovery window.
+- **scanner unavailability** — connection failures, HTTP 429/5xx, and reports whose *structure* is
+  unreadable (unsupported schema, missing `errors` field, empty `plugins`, missing hard fields without
+  any tool error). These stay pending for automatic recovery.
+
+The remaining rules:
 
 - scan task retries are handled by `AbstractStreamConsumer`
 - scanner connection failures, HTTP 429, and HTTP 5xx remain pending for automatic recovery

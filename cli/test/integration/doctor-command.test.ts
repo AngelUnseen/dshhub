@@ -276,9 +276,9 @@ describe('doctor command', () => {
   test('doctor backs up existing inventory.json and reports backupPath', async () => {
     const { home, cwd } = await createTempHome()
 
-    const skillhubDir = join(home, '.skillhub')
-    await mkdir(skillhubDir, { recursive: true })
-    const inventoryPath = join(skillhubDir, 'inventory.json')
+    const dshhubDir = join(home, '.skillhub')
+    await mkdir(dshhubDir, { recursive: true })
+    const inventoryPath = join(dshhubDir, 'inventory.json')
     const originalContent = JSON.stringify({ items: [{ registry: 'old', namespace: 'x', slug: 'y', version: '0.0.1', targets: [] }] })
     await writeFile(inventoryPath, originalContent)
 
@@ -300,9 +300,9 @@ describe('doctor command', () => {
   test('doctor merges with existing inventory and preserves out-of-cwd entries', async () => {
     const { home, cwd } = await createTempHome()
 
-    const skillhubDir = join(home, '.skillhub')
-    await mkdir(skillhubDir, { recursive: true })
-    const inventoryPath = join(skillhubDir, 'inventory.json')
+    const dshhubDir = join(home, '.skillhub')
+    await mkdir(dshhubDir, { recursive: true })
+    const inventoryPath = join(dshhubDir, 'inventory.json')
 
     await writeFile(inventoryPath, JSON.stringify({
       items: [
@@ -399,9 +399,9 @@ describe('doctor command', () => {
 
     // Real metadata under cwd/__real__/pdf-parser/.skillhub/
     const realSlug = join(cwd, '__real__', 'pdf-parser')
-    const realSkillhub = join(realSlug, '.skillhub')
-    await mkdirP(realSkillhub, { recursive: true })
-    await writeFile(join(realSkillhub, 'metadata.json'), JSON.stringify({
+    const realDshhub = join(realSlug, '.skillhub')
+    await mkdirP(realDshhub, { recursive: true })
+    await writeFile(join(realDshhub, 'metadata.json'), JSON.stringify({
       registry: 'https://skill.xfyun.cn', namespace: 'global', slug: 'pdf-parser',
       version: '1.0.0', agent: 'codex', installedAt: '2026-04-20T12:00:00Z'
     }))
@@ -432,16 +432,16 @@ describe('doctor command', () => {
     const { symlink, mkdir: mkdirP } = await import('node:fs/promises')
 
     // Real metadata reachable through a symlinked .skillhub directory.
-    const realSkillhub = join(cwd, '__real_meta__')
-    await mkdirP(realSkillhub, { recursive: true })
-    await writeFile(join(realSkillhub, 'metadata.json'), JSON.stringify({
+    const realDshhub = join(cwd, '__real_meta__')
+    await mkdirP(realDshhub, { recursive: true })
+    await writeFile(join(realDshhub, 'metadata.json'), JSON.stringify({
       registry: 'https://skill.xfyun.cn', namespace: 'global', slug: 'pdf-parser',
       version: '1.0.0', agent: 'codex', installedAt: '2026-04-20T12:00:00Z'
     }))
 
     const slugDir = join(cwd, '.codex', 'skills', 'pdf-parser')
     await mkdirP(slugDir, { recursive: true })
-    await symlink(realSkillhub, join(slugDir, '.skillhub'))
+    await symlink(realDshhub, join(slugDir, '.skillhub'))
 
     const result = await runCli(['doctor', '--json'], {
       HOME: home, USERPROFILE: home
@@ -455,6 +455,6 @@ describe('doctor command', () => {
     expect(json.itemsScanned).toBe(0)
     const skipped = json.skipped.find(s => s.path.endsWith('pdf-parser'))
     expect(skipped).toBeDefined()
-    expect(skipped?.reason.toLowerCase()).toMatch(/skillhub|regular directory/)
+    expect(skipped?.reason.toLowerCase()).toMatch(/dshhub|regular directory/)
   })
 })

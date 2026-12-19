@@ -7,7 +7,7 @@ import { describe, expect, test } from 'bun:test'
 import { startFakeRegistry, type FakeSkill } from '../helpers/fake-registry'
 import { runCli } from '../helpers/run-cli'
 import { createTempHome } from '../helpers/temp-env'
-import { SkillHubClient } from '../../src/clients/skillhub-client'
+import { DSHHubClient } from '../../src/clients/dshhub-client'
 import { pullNamespace } from '../../src/services/sync-service'
 import { renderPullResult } from '../../src/commands/sync'
 
@@ -29,7 +29,7 @@ describe('sync command', () => {
   test('install and sync preserve a registry sub-path for application-relative downloads', async () => {
     const env = await createTempHome()
     const registry = await startFakeRegistry({
-      token: 'prefix-token', basePath: '/skillhub', applicationRelativeDownloads: true,
+      token: 'prefix-token', basePath: '/dshhub', applicationRelativeDownloads: true,
       skills: [{ namespace: 'team-a', slug: 'demo', ...makeSkill('# prefix download\n') }]
     })
     const shared = ['--registry', registry.url, '--token', 'prefix-token', '--json']
@@ -59,7 +59,7 @@ describe('sync command', () => {
 
     try {
       await expect(pullNamespace({
-        client: new SkillHubClient(registry.url, 'token'),
+        client: new DSHHubClient(registry.url, 'token'),
         registry: registry.url,
         token: 'token',
         namespace: 'team-a',
@@ -265,7 +265,7 @@ describe('sync command', () => {
 
     try {
       const result = await pullNamespace({
-        client: new SkillHubClient(registry.url, 'token'),
+        client: new DSHHubClient(registry.url, 'token'),
         registry: registry.url,
         token: 'token',
         namespace: 'team-a',
@@ -315,7 +315,7 @@ describe('sync command', () => {
       expect(JSON.parse(pulled.stdout).actions).toHaveLength(2)
       const metadata = JSON.parse(await readFile(join(skillsDir, 'first', '.skillhub', 'metadata.json'), 'utf8'))
       expect(metadata).toMatchObject({
-        source: 'skillhub', namespace: 'team-a', slug: 'first', fingerprint: first.fingerprint
+        source: 'dshhub', namespace: 'team-a', slug: 'first', fingerprint: first.fingerprint
       })
       expect(await readFile(join(skillsDir, '.skillhub', 'namespace-sync.json'), 'utf8')).toContain('team-a')
 

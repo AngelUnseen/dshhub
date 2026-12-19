@@ -47,8 +47,10 @@ describe('site presentation settings', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByTestId('live-homepage-preview')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'sitePresentation.tabs.home' }))
-    expect(screen.getAllByRole('switch')).toHaveLength(9)
+    expect(screen.getAllByRole('switch')).toHaveLength(10)
     expect(screen.getAllByRole('combobox')).toHaveLength(1)
+    // The download band is a homepage module like the rest, directly after the introduction.
+    expect(screen.getAllByRole('switch')[1].getAttribute('aria-labelledby')).toBe('presentation-section-clientDownload')
     expect(screen.getByRole('switch', { name: 'sitePresentation.regions.curated' }).getAttribute('aria-checked')).toBe('true')
     expect(state.blocker.mock.lastCall?.[0].shouldBlockFn()).toBe(false)
   })

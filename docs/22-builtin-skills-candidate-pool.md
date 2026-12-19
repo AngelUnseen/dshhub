@@ -1,10 +1,10 @@
-# SkillHub 内置 Skills 候选池
+# DSHHub 内置 Skills 候选池
 
-> 目标：从公开来源中筛出 30～50 个可合法再分发、真实可用的 Skill，随 SkillHub 默认部署提供。
+> 目标：从公开来源中筛出 30～50 个可合法再分发、真实可用的 Skill，随 DSHHub 默认部署提供。
 >
 > 初筛日期：2026-07-30
 >
-> 建设原则与验收标准见：[SkillHub 内置优质 Skills 建设计划](./21-official-starter-skills-plan.md)
+> 建设原则与验收标准见：[DSHHub 内置优质 Skills 建设计划](./21-official-starter-skills-plan.md)
 >
 > 首轮审计结果见：[内置 Skill 候选第一轮质量与安全实测报告](./23-builtin-skills-first-round-test-report.md)
 
@@ -61,7 +61,7 @@ hold 16 / reject 22`；第一批从 `include` 和低成本 `adapt` 项中选出 
 
 当前 manifest 中的两个包也不计入上述数量：
 
-- `skillhub-hello` 是教学演示内容，可以保留作部署验证，但不计入 30～50 个实用 Skill。
+- `dshhub-hello` 是教学演示内容，可以保留作部署验证，但不计入 30～50 个实用 Skill。
 - `agentguard` 包含 Node.js 依赖和较广的文件、命令访问范围，完成独立安全与兼容性复核后再决定
   是否计入。
 
@@ -186,7 +186,7 @@ B25 的核心行程生成实测失败，并会把敏感旅行画像写入宿主�
 ## 7. 仍然缺的场景
 
 公开候选最弱的是“无需账号即可使用”的日常生活、旅行和活动 Skill。市场搜索能找到不少旅行
-规划器，但多数依赖 API、账号或宿主持久化目录。与其硬凑，建议由 SkillHub 基于可复用框架维护
+规划器，但多数依赖 API、账号或宿主持久化目录。与其硬凑，建议由 DSHHub 基于可复用框架维护
 四个小而明确的 Skill，再分别与公开候选做效果对比：
 
 - `trip-planning-brief`：只做目的地、日期、预算、偏好和节奏规划，不预订。
@@ -204,10 +204,10 @@ B25 的核心行程生成实测失败，并会把敏感旅行画像写入宿主�
 2. 检查 `SKILL.md` frontmatter、脚本、二进制资源、下载行为、凭据和文件访问。
 3. 只做必要适配；修改后标明为衍生版本，不冒充上游原作。
 4. 在声明支持的 Agent 中完成至少一个真实任务，并记录输入、预期结果和实际结果。
-5. 运行 SkillHub 包校验、安全扫描和人工审查。
+5. 运行 DSHHub 包校验、安全扫描和人工审查。
 6. 使用新版本号打包，上传不可变的官方 CDN URL。
 7. 将不可变 URL 和制品 SHA-256 写入
-   `server/skillhub-app/src/main/resources/builtin-skills/manifest.json`，在干净部署中验证同步、下载和安装。
+   `server/dshhub-app/src/main/resources/builtin-skills/manifest.json`，在干净部署中验证同步、下载和安装。
 
 第一批 15 个适配包已经完成内容、安全和确定性构建检查，并已通过官方不可变 CDN URL 和
 SHA-256 写入运行时 manifest。后续更新必须发布新版本和新制品，不得覆盖当前 URL 对应的字节。

@@ -1,0 +1,21 @@
+services:
+  nexus:
+    image: ${NEXUS_IMAGE:-sonatype/nexus3:3.98.6}
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      # 本地开发限制 JVM 堆，避免 Nexus 抢占过多内存；prefs 路径跟随 Nexus 数据卷。
+      INSTALL4J_ADD_VM_PARAMS: "-Xms512m -Xmx1024m -XX:MaxDirectMemorySize=1024m -Djava.util.prefs.userRoot=/nexus-data/javaprefs -Dfile.encoding=UTF-8"
+    volumes:
+      # npm 读写分离私服：npm-hosted 托管、npm-proxy 代理公共 npm、npm-group 聚合读；
+      # 仓库与账号由 `make nexus-init` 幂等创建（scripts/nexus-init.sh）。
+      - nexus_data:/nexus-data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/service/rest/v1/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+
+volumes:
+  nexus_data:

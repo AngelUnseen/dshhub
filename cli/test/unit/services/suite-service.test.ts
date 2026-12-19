@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
 import { zipSync } from 'fflate'
-import { SkillHubClient, type SuiteInstallPlan } from '../../../src/clients/skillhub-client'
+import { DSHHubClient, type SuiteInstallPlan } from '../../../src/clients/dshhub-client'
 import { InventoryStore } from '../../../src/stores/inventory-store'
 import {
   checkSuite,
@@ -31,7 +31,7 @@ function clientFor(
   downloads: Record<string, Uint8Array>,
   capabilities: string[] = ['skill-suite-v1'],
   available = true
-): SkillHubClient {
+): DSHHubClient {
   const fetchImpl = (async (input: URL | RequestInfo) => {
     const url = new URL(String(input))
     if (url.pathname === '/.well-known/clawhub.json') {
@@ -60,10 +60,10 @@ function clientFor(
       ? new Response(bytes.slice().buffer as ArrayBuffer, { status: 200 })
       : Response.json({ code: 404 }, { status: 404 })
   }) as unknown as typeof fetch
-  return new SkillHubClient(registry, undefined, fetchImpl)
+  return new DSHHubClient(registry, undefined, fetchImpl)
 }
 
-function clientWithPlanFailure(status: number, message: string): SkillHubClient {
+function clientWithPlanFailure(status: number, message: string): DSHHubClient {
   const fetchImpl = (async (input: URL | RequestInfo) => {
     const url = new URL(String(input))
     if (url.pathname === '/.well-known/clawhub.json') {
@@ -74,7 +74,7 @@ function clientWithPlanFailure(status: number, message: string): SkillHubClient 
     }
     return Response.json({ code: 404 }, { status: 404 })
   }) as unknown as typeof fetch
-  return new SkillHubClient(registry, undefined, fetchImpl)
+  return new DSHHubClient(registry, undefined, fetchImpl)
 }
 
 function makePlan(includeExamples = true): { plan: SuiteInstallPlan; downloads: Record<string, Uint8Array> } {
@@ -127,8 +127,8 @@ async function exists(path: string): Promise<boolean> {
 
 describe('Suite local lifecycle', () => {
   test('installs every exact member and writes one Suite inventory snapshot', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
 
     const result = await installSuite({
@@ -161,9 +161,9 @@ describe('Suite local lifecycle', () => {
   })
 
   test('serializes the same Suite across different Agent targets', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const firstRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-first-root-'))
-    const secondRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-second-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const firstRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-first-root-'))
+    const secondRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-second-root-'))
     const { plan, downloads } = makePlan()
     let signalFirstLocked: (() => void) | undefined
     let releaseFirst: (() => void) | undefined
@@ -208,8 +208,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('does not change live directories or inventory when a member fingerprint fails', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     plan.members[1]!.fingerprint = 'sha256:wrong'
 
@@ -229,8 +229,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('sends one idempotency key with the install-plan request', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     let idempotencyKey: string | null = null
     const fetchImpl = (async (input: URL | RequestInfo, init?: RequestInit) => {
@@ -255,15 +255,15 @@ describe('Suite local lifecycle', () => {
       targets: [{ agent: 'codex', rootDir, scope: 'project', source: 'explicit' }],
       force: false,
       home,
-      client: new SkillHubClient(registry, undefined, fetchImpl)
+      client: new DSHHubClient(registry, undefined, fetchImpl)
     })
 
     expect(idempotencyKey).toMatch(/^[0-9a-f-]{36}$/)
   })
 
   test('retries a transient install-plan failure with the same idempotency key', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     const keys: Array<string | null> = []
     let planAttempts = 0
@@ -291,7 +291,7 @@ describe('Suite local lifecycle', () => {
       targets: [{ agent: 'codex', rootDir, scope: 'project', source: 'explicit' }],
       force: false,
       home,
-      client: new SkillHubClient(registry, undefined, fetchImpl)
+      client: new DSHHubClient(registry, undefined, fetchImpl)
     })
 
     expect(keys).toHaveLength(2)
@@ -300,8 +300,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('reports an installed exact version as stale when a member becomes unavailable', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     await installSuite({
       registry,
@@ -327,8 +327,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('checks the installed version when the suite has no latest published version', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     await installSuite({
       registry,
@@ -369,7 +369,7 @@ describe('Suite local lifecycle', () => {
       namespace: 'global',
       slug: 'starter-pack',
       home,
-      client: new SkillHubClient(registry, undefined, fetchImpl)
+      client: new DSHHubClient(registry, undefined, fetchImpl)
     })
 
     expect(checked.remoteVersion).toBeUndefined()
@@ -379,8 +379,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('rejects an old Server before resolving or writing Suite members', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
 
     await expect(installSuite({
@@ -398,8 +398,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('treats a non-JSON metadata response as an unsupported old Server', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const fetchImpl = (async () => new Response('<html>legacy registry</html>', {
       status: 200,
       headers: { 'Content-Type': 'text/html' }
@@ -412,7 +412,7 @@ describe('Suite local lifecycle', () => {
       targets: [{ agent: 'codex', rootDir, scope: 'project', source: 'explicit' }],
       force: false,
       home,
-      client: new SkillHubClient(registry, undefined, fetchImpl)
+      client: new DSHHubClient(registry, undefined, fetchImpl)
     })).rejects.toThrow('registry does not support Skill Suites')
 
     expect(await exists(join(rootDir, 'starter-pack'))).toBe(false)
@@ -420,8 +420,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('keeps every target untouched when the Server denies a member plan', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
 
     await expect(installSuite({
       registry,
@@ -438,8 +438,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('blocks an upgrade when the exact remote snapshot has an unavailable member', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     await installSuite({
       registry,
@@ -463,11 +463,11 @@ describe('Suite local lifecycle', () => {
   })
 
   test('rolls back all live members when a filesystem commit fails midway', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     const renameOperation: typeof rename = async (source, target): Promise<void> => {
-      if (String(source).includes('.skillhub-suite-stage-') && String(target) === join(rootDir, 'beta')) {
+      if (String(source).includes('.dshhub-suite-stage-') && String(target) === join(rootDir, 'beta')) {
         throw new Error('injected rename failure')
       }
       await rename(source, target)
@@ -490,12 +490,12 @@ describe('Suite local lifecycle', () => {
   })
 
   test('rolls back the first Agent target when the second target commit fails', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const codexRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-codex-'))
-    const claudeRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-claude-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const codexRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-codex-'))
+    const claudeRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-claude-'))
     const { plan, downloads } = makePlan()
     const renameOperation: typeof rename = async (source, target): Promise<void> => {
-      if (String(source).includes('.skillhub-suite-stage-')
+      if (String(source).includes('.dshhub-suite-stage-')
         && String(target) === join(claudeRoot, 'alpha')) {
         throw new Error('injected second target failure')
       }
@@ -522,8 +522,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('reports retained backup paths when rollback cannot restore a replaced member', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     const old = archive('# Old Alpha')
     const alphaDir = join(rootDir, 'alpha')
@@ -545,10 +545,10 @@ describe('Suite local lifecycle', () => {
     const renameOperation: typeof rename = async (source, target): Promise<void> => {
       const from = String(source)
       const to = String(target)
-      if (from.includes('.skillhub-suite-stage-') && to === join(rootDir, 'beta')) {
+      if (from.includes('.dshhub-suite-stage-') && to === join(rootDir, 'beta')) {
         throw new Error('injected commit failure')
       }
-      if (from.includes('.skillhub-suite-backup-') && to === alphaDir) {
+      if (from.includes('.dshhub-suite-backup-') && to === alphaDir) {
         throw new Error('injected restore failure')
       }
       await rename(source, target)
@@ -565,7 +565,7 @@ describe('Suite local lifecycle', () => {
       renameOperation
     })).rejects.toThrow('rollback was incomplete')
 
-    const retainedBackup = (await readdir(rootDir)).find(name => name.startsWith('alpha.skillhub-suite-backup-'))
+    const retainedBackup = (await readdir(rootDir)).find(name => name.startsWith('alpha.dshhub-suite-backup-'))
     expect(retainedBackup).toBeDefined()
     expect(await readFile(join(rootDir, retainedBackup!, 'SKILL.md'), 'utf8')).toBe('# Old Alpha')
     const inventory = await new InventoryStore(home).read()
@@ -573,9 +573,9 @@ describe('Suite local lifecycle', () => {
   })
 
   test('installs one exact snapshot across multiple Agent targets', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const codexRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-codex-'))
-    const claudeRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-claude-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const codexRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-codex-'))
+    const claudeRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-claude-'))
     const { plan, downloads } = makePlan()
 
     const result = await installSuite({
@@ -599,8 +599,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('rejects member coordinates that collide in the local directory layout', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     plan.members[1] = { ...plan.members[1]!, namespace: 'team', slug: 'alpha' }
 
@@ -618,8 +618,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('does not create a Suite directory when a Skill and Suite share one coordinate', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     plan.slug = 'marketing'
     plan.members = [plan.members[1]!]
@@ -642,8 +642,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('preserves a member shared by two installed Suites', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const first = makePlan()
     first.plan.members = [first.plan.members[0]!]
     await installSuite({
@@ -680,9 +680,9 @@ describe('Suite local lifecycle', () => {
   })
 
   test('removing a Suite does not rewrite the same coordinate from another registry', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const firstRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-registry-a-'))
-    const secondRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-registry-b-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const firstRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-registry-a-'))
+    const secondRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-registry-b-'))
     const secondRegistry = 'http://registry-b.test'
     const { plan, downloads } = makePlan()
     plan.members = [plan.members[0]!]
@@ -732,8 +732,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('reuses a matching legacy direct install and preserves it when Suite is removed', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan(false)
     plan.members = [plan.members[0]!]
     const skillDir = join(rootDir, 'alpha')
@@ -771,8 +771,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('requires force before replacing a locally modified same-version member', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     plan.members = [plan.members[0]!]
     const member = plan.members[0]!
@@ -800,9 +800,9 @@ describe('Suite local lifecycle', () => {
   })
 
   test('tracks direct and Suite ownership independently for each Agent target', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const directRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-direct-root-'))
-    const suiteOnlyRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-only-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const directRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-direct-root-'))
+    const suiteOnlyRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-only-root-'))
     const { plan, downloads } = makePlan(false)
     const alpha = plan.members[0]!
     await mkdir(join(directRoot, alpha.slug), { recursive: true })
@@ -836,8 +836,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('removes unmodified members that are owned only by the Suite', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     await installSuite({
       registry,
@@ -859,8 +859,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('upgrades the exact snapshot and retires members removed by the new Suite version', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const first = makePlan()
     await installSuite({
       registry,
@@ -911,8 +911,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('does not overwrite a locally modified member during Suite upgrade by default', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const first = makePlan()
     await installSuite({
       registry,
@@ -964,8 +964,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('does not reinstall a Suite removed after upgrade planning', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const first = makePlan()
     await installSuite({
       registry,
@@ -1002,9 +1002,9 @@ describe('Suite local lifecycle', () => {
   })
 
   test('rejects stale upgrade targets after the same Suite is reinstalled elsewhere', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const originalRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-original-'))
-    const replacementRoot = await mkdtemp(join(tmpdir(), 'skillhub-suite-replacement-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const originalRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-original-'))
+    const replacementRoot = await mkdtemp(join(tmpdir(), 'dshhub-suite-replacement-'))
     const first = makePlan()
     await installSuite({
       registry,
@@ -1058,8 +1058,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('preserves a member modified after removal starts but before locked validation', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const { plan, downloads } = makePlan()
     await installSuite({
       registry,
@@ -1092,8 +1092,8 @@ describe('Suite local lifecycle', () => {
   })
 
   test('preserves a retired member that gains direct ownership before locked upgrade validation', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-suite-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-suite-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-suite-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-suite-root-'))
     const first = makePlan()
     await installSuite({
       registry,

@@ -155,6 +155,9 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
             <Link data-analytics-id="navigation.owned.skills" to="/dashboard/skills" className={menuItemClassName} onClick={closeMenu}>
               {t('user.menu.mySkills')}
             </Link>
+            <Link data-analytics-id="navigation.owned.plugins" to="/dashboard/plugins" className={menuItemClassName} onClick={closeMenu}>
+              {t('plugin.pages.mine')}
+            </Link>
             <Link data-analytics-id="navigation.owned.suites" to="/dashboard/suites" className={menuItemClassName} onClick={closeMenu}>
               {t('user.menu.mySuites')}
             </Link>
@@ -180,6 +183,11 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
             {isSuperAdmin ? (
               <Link data-analytics-id="admin.labels.open" to="/admin/labels" className={menuItemClassName} onClick={closeMenu}>
                 {t('user.menu.labels')}
+              </Link>
+            ) : null}
+            {isSuperAdmin ? (
+              <Link data-analytics-id="admin.downloads.open" to="/admin/downloads" className={menuItemClassName} onClick={closeMenu}>
+                {t('user.menu.downloads')}
               </Link>
             ) : null}
             {isSuperAdmin ? (

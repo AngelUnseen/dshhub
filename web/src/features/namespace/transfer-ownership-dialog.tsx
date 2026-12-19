@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Namespace, NamespaceMember } from '@/api/types'
 import { useTransferNamespaceOwnership } from '@/shared/hooks/use-namespace-queries'
+import { namespaceRoleLabel } from '@/shared/lib/namespace-role'
 import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
 import {
@@ -97,7 +98,7 @@ export function TransferOwnershipDialog({ namespace, members, children }: Transf
                 <SelectContent>
                   {candidates.map((candidate) => (
                     <SelectItem data-analytics-id="namespace.ownership.select" key={candidate.userId} value={candidate.userId}>
-                      {candidate.displayName || candidate.userId} ({candidate.role})
+                      {candidate.displayName || candidate.userId} ({namespaceRoleLabel(t, candidate.role)})
                     </SelectItem>
                   ))}
                 </SelectContent>

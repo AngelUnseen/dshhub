@@ -16,7 +16,7 @@ on:
       - 'scripts/read-context.py'
       - 'scripts/tests/context-delivery-test.py'
       - 'scripts/tests/read-design-system-test.py'
-      - '.agents/skills/skillhub-design/**'
+      - '.agents/skills/dshhub-design/**'
       - 'scripts/check-engineering-specs.py'
       - 'scripts/tests/setup-agent-workflow-test.py'
       - 'scripts/tests/workflow-security-test.sh'

@@ -20,7 +20,7 @@ import { EXIT } from './shared/constants'
 import { CliError } from './shared/errors'
 import { renderError } from './shared/output'
 
-const cli = cac('skillhub')
+const cli = cac('dshhub')
 
 /** Normalize cac's repeatable option: string | string[] | undefined -> string[] | undefined */
 function toArray(val: string | string[] | undefined): string[] | undefined {
@@ -133,7 +133,7 @@ function exitWithCliError(error: CliError, json: boolean, humanOutput?: string):
 
 function exitUnknownCommand(command: string, json: boolean): never {
   const suggestions = findCommandSuggestions(command)
-  const lines = [`unknown command "${command}" for "skillhub"`, '']
+  const lines = [`unknown command "${command}" for "dshhub"`, '']
 
   if (suggestions.length > 0) {
     lines.push(`Did you mean ${suggestions.length === 1 ? 'this' : 'one of these'}?`)
@@ -141,21 +141,21 @@ function exitUnknownCommand(command: string, json: boolean): never {
     lines.push('')
   }
 
-  lines.push('Usage:  skillhub <command> [flags]', '')
+  lines.push('Usage:  dshhub <command> [flags]', '')
   lines.push(renderCommandDirectory(), '')
-  lines.push('Run "skillhub help" for more information.')
-  return exitWithCliError(new CliError(`unknown command "${command}" for "skillhub"`, 5), json, lines.join('\n'))
+  lines.push('Run "dshhub help" for more information.')
+  return exitWithCliError(new CliError(`unknown command "${command}" for "dshhub"`, 5), json, lines.join('\n'))
 }
 
 function exitUnknownFlag(flag: string, json: boolean): never {
   return exitWithCliError(new CliError(`unknown flag: ${flag}`, 5), json, [
     `unknown flag: ${flag}`,
     '',
-    'Usage:  skillhub <command> [flags]',
+    'Usage:  dshhub <command> [flags]',
     '',
     renderCommandDirectory(),
     '',
-    'Run "skillhub help" for more information.'
+    'Run "dshhub help" for more information.'
   ].join('\n'))
 }
 
@@ -180,9 +180,9 @@ function handleCliParseError(error: unknown, json: boolean): never {
       return exitWithCliError(new CliError('missing required argument', 5), json, [
         'Error: missing required argument',
         '',
-        `Usage:  skillhub ${cmdName}`,
+        `Usage:  dshhub ${cmdName}`,
         '',
-        `Run "skillhub help ${firstWord}" for more information.`
+        `Run "dshhub help ${firstWord}" for more information.`
       ].join('\n'))
     }
 

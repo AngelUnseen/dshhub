@@ -1,12 +1,12 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent } from '@testing-library/react'
-import { observeSkillhubIntents, DEFAULT_RULES, resolveRules } from './skillhub-intents.mjs'
+import { observeDshhubIntents, DEFAULT_RULES, resolveRules } from './dshhub-intents.mjs'
 
 const stops: Array<() => void> = []
 afterEach(() => { stops.splice(0).forEach(stop => stop()); document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 function start(onIntent: (intent: { id: string; event: string }) => unknown = vi.fn<(intent: { id: string; event: string }) => void>()) {
-  const stop = observeSkillhubIntents({ root: document, onIntent })
+  const stop = observeDshhubIntents({ root: document, onIntent })
   stops.push(stop)
   return { onIntent: vi.mocked(onIntent), stop }
 }
@@ -38,7 +38,7 @@ describe('configurable finite intent rules', () => {
     const rules = { get 'skill.example.open'() { return getter() }, 'not-an-id': 'click', 'skill.other.open': 'drop' }
     const onIntent = vi.fn(), app = vi.fn()
     button.addEventListener('click', app)
-    stops.push(observeSkillhubIntents({ root: document, rules, onIntent }))
+    stops.push(observeDshhubIntents({ root: document, rules, onIntent }))
     fireEvent.click(button)
     expect(getter).not.toHaveBeenCalled()
     expect(onIntent).not.toHaveBeenCalled()
@@ -55,14 +55,14 @@ describe('configurable finite intent rules', () => {
   it('replaces defaults, and keeps the first config until stop and re-init', () => {
     const host = fixture('<div><button data-analytics-id="skill.example.open">new</button><button data-analytics-id="skill.download.request">old</button></div>')
     const first = vi.fn(), second = vi.fn()
-    const stop = observeSkillhubIntents({ root: document, rules: { 'skill.example.open': 'click' }, onIntent: first })
+    const stop = observeDshhubIntents({ root: document, rules: { 'skill.example.open': 'click' }, onIntent: first })
     stops.push(stop)
-    expect(observeSkillhubIntents({ root: document, rules: DEFAULT_RULES, onIntent: second })).toBe(stop)
+    expect(observeDshhubIntents({ root: document, rules: DEFAULT_RULES, onIntent: second })).toBe(stop)
     fireEvent.click(host.children[0]); fireEvent.click(host.children[1])
     expect(first).toHaveBeenCalledExactlyOnceWith({ id: 'skill.example.open', event: 'click' })
     expect(second).not.toHaveBeenCalled()
     stop()
-    stops.push(observeSkillhubIntents({ root: document, rules: { ...DEFAULT_RULES, 'skill.example.open': 'click' }, onIntent: second }))
+    stops.push(observeDshhubIntents({ root: document, rules: { ...DEFAULT_RULES, 'skill.example.open': 'click' }, onIntent: second }))
     stop() // an old disposer must not remove the new installation
     fireEvent.click(host.children[0]); fireEvent.click(host.children[1])
     expect(second).toHaveBeenCalledTimes(2)
@@ -71,13 +71,13 @@ describe('configurable finite intent rules', () => {
   it.each(['form', 'select', 'textarea', 'input', 'input type="file"', 'input type="search"', 'input type="number"'])('does not use click for unsupported host %s', tag => {
     const host = fixture(`<${tag} data-analytics-id="skill.example.open"></${tag.split(' ')[0]}>`)
     const onIntent = vi.fn()
-    stops.push(observeSkillhubIntents({ root: document, rules: { 'skill.example.open': 'click' }, onIntent }))
+    stops.push(observeDshhubIntents({ root: document, rules: { 'skill.example.open': 'click' }, onIntent }))
     fireEvent.click(host)
     expect(onIntent).not.toHaveBeenCalled()
   })
 
   it('skips submit on non-FORM and card keydown on non-DIV role=link', () => {
-    const host = fixture('<div><button data-analytics-id="search.query.submit">wrong submit host</button><button data-analytics-id="skill.card.open">native</button><div data-analytics-id="suite.card.open">no role</div></div>')
+    const host = fixture('<div><button data-analytics-id="skill.query.submit">wrong submit host</button><button data-analytics-id="skill.card.open">native</button><div data-analytics-id="suite.card.open">no role</div></div>')
     const { onIntent } = start()
     fireEvent.submit(host.children[0]); fireEvent.keyDown(host.children[1], { key: 'Enter' }); fireEvent.keyDown(host.children[2], { key: ' ' })
     expect(onIntent).not.toHaveBeenCalled()
@@ -86,8 +86,8 @@ describe('configurable finite intent rules', () => {
   it('counts at most once across nested roots, using nearest marked host only', () => {
     const host = fixture('<div data-analytics-id="skill.card.open" role="link"><button data-analytics-id="skill.download.request">download</button></div>')
     const onIntent = vi.fn()
-    stops.push(observeSkillhubIntents({ root: document, onIntent }))
-    stops.push(observeSkillhubIntents({ root: host, onIntent }))
+    stops.push(observeDshhubIntents({ root: document, onIntent }))
+    stops.push(observeDshhubIntents({ root: host, onIntent }))
     fireEvent.click(host.firstElementChild!)
     expect(onIntent).toHaveBeenCalledExactlyOnceWith({ id: 'skill.download.request', event: 'click' })
   })
@@ -118,7 +118,7 @@ describe('configurable finite intent rules', () => {
 describe('optional deployment example (never automatically loaded)', () => {
   it('has no listener or network defaults without an explicit callback', () => {
     const listener = vi.spyOn(document, 'addEventListener')
-    observeSkillhubIntents({ root: document })()
+    observeDshhubIntents({ root: document })()
     expect(listener).not.toHaveBeenCalled()
   })
 
@@ -141,7 +141,7 @@ describe('optional deployment example (never automatically loaded)', () => {
   })
 
   it('counts submit once, not typing, clearing, Enter keydown or submit-button click', () => {
-    const form = fixture('<form data-analytics-id="search.query.submit"><input value="private-query"><button type="submit">search</button></form>')
+    const form = fixture('<form data-analytics-id="skill.query.submit"><input value="private-query"><button type="submit">search</button></form>')
     // Model the existing application submit handler without allowing jsdom navigation.
     const submit = vi.fn((event: Event) => event.preventDefault())
     form.addEventListener('submit', submit)
@@ -149,7 +149,7 @@ describe('optional deployment example (never automatically loaded)', () => {
     fireEvent.change(form.querySelector('input')!, { target: { value: 'another-private-query' } })
     fireEvent.keyDown(form.querySelector('input')!, { key: 'Enter' })
     fireEvent.click(form.querySelector('button')!)
-    expect(onIntent).toHaveBeenCalledExactlyOnceWith({ id: 'search.query.submit', event: 'submit' })
+    expect(onIntent).toHaveBeenCalledExactlyOnceWith({ id: 'skill.query.submit', event: 'submit' })
     expect(submit).toHaveBeenCalledTimes(1)
     fireEvent.submit(form)
     expect(onIntent).toHaveBeenCalledTimes(2)
@@ -197,7 +197,7 @@ describe('optional deployment example (never automatically loaded)', () => {
   it('is idempotent, removable, and safe to initialize again after disposal', () => {
     const button = fixture('<button data-analytics-id="skill.publish.cancel">cancel</button>')
     const { onIntent, stop } = start()
-    expect(observeSkillhubIntents({ root: document, onIntent })).toBe(stop)
+    expect(observeDshhubIntents({ root: document, onIntent })).toBe(stop)
     fireEvent.click(button)
     expect(onIntent).toHaveBeenCalledTimes(1)
     stop()

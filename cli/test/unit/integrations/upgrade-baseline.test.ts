@@ -7,7 +7,7 @@ import { snapshotSkillDirectory } from '../../../src/services/skill-fingerprint'
 import type { Inventory, InventoryItem } from '../../../src/stores/inventory-store'
 
 test('upgrade baseline includes both approved targets and blocks selected drift, sharing and aliases while preserving foreign targets', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-upgrade-baseline-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-upgrade-baseline-')))
   try {
     const roots = [{ scope: 'user' as const, root: join(root, 'user') }, { scope: 'project' as const, root: join(root, 'project') }]
     const item: InventoryItem = { registry: 'https://registry.example', namespace: 'demo', slug: 'writer',

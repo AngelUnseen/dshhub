@@ -17,7 +17,7 @@ Arguments:
   source-branch  Optional source branches passed through to parallel-sync.sh
 
 Examples:
-  cd ../skillhub-integration-legal-pages && ./scripts/parallel-up.sh
+  cd ../dshhub-integration-legal-pages && ./scripts/parallel-up.sh
   ./scripts/parallel-up.sh legal-pages
 EOF
 }

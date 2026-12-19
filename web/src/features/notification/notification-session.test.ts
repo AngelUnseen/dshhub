@@ -25,7 +25,7 @@ describe('clearSessionScopedQueries', () => {
     queryClient.setQueryData(['skills', 'search', { q: '', sort: 'relevance', page: 0, size: 12, starredOnly: false }], { items: [] })
     queryClient.setQueryData(['skills', 'subscriptions'], [{ hasVisibleSuites: true }])
     queryClient.setQueryData(['skills', 'subscriptions', 'page', { page: 0 }], { items: [{ hasVisibleSuites: true }] })
-    queryClient.setQueryData(['catalog', 'metadata'], { title: 'SkillHub' })
+    queryClient.setQueryData(['catalog', 'metadata'], { title: 'DSHHub' })
 
     clearSessionScopedQueries(queryClient)
 
@@ -37,7 +37,7 @@ describe('clearSessionScopedQueries', () => {
     expect(queryClient.getQueryData(['skills', 'search', { q: '', sort: 'relevance', page: 0, size: 12, starredOnly: false }])).toBeUndefined()
     expect(queryClient.getQueryData(['skills', 'subscriptions'])).toBeUndefined()
     expect(queryClient.getQueryData(['skills', 'subscriptions', 'page', { page: 0 }])).toBeUndefined()
-    expect(queryClient.getQueryData(['catalog', 'metadata'])).toEqual({ title: 'SkillHub' })
+    expect(queryClient.getQueryData(['catalog', 'metadata'])).toEqual({ title: 'DSHHub' })
     queryClient.clear()
   })
 

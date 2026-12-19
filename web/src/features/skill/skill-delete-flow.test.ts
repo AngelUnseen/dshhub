@@ -16,8 +16,8 @@ describe('resolveDeletedSkillReturnTo', () => {
   })
 
   it('falls back to search when return path is unsafe or missing', () => {
-    expect(resolveDeletedSkillReturnTo('https://example.com')).toBe('/search')
-    expect(resolveDeletedSkillReturnTo(undefined)).toBe('/search')
+    expect(resolveDeletedSkillReturnTo('https://example.com')).toBe('/skills')
+    expect(resolveDeletedSkillReturnTo(undefined)).toBe('/skills')
   })
 })
 

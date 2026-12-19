@@ -11,7 +11,7 @@ import { openNativeRuntime } from '../../../src/integrations/native-runtime'
 
 const boundaries = ['prepared', 'old-moved', 'published', 'committed', 'cleanup'] as const
 async function fixture(boundary: string, disabled: boolean, conflict = false, emptyConflict = false) {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-reset-kill-'))), root = join(home, 'skills'), path = join(root, 'writer')
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-reset-kill-'))), root = join(home, 'skills'), path = join(root, 'writer')
   const contents = { 'SKILL.md': '# Installed version\n', 'resource.txt': 'original resource', 'untouched.txt': 'original unselected' }
   const hash = createHash('sha256')
   for (const name of Object.keys(contents).sort() as (keyof typeof contents)[]) hash.update(`${name}:${createHash('sha256').update(contents[name]).digest('hex')}\n`)
@@ -52,7 +52,7 @@ async function killOwned(child: ReturnType<typeof Bun.spawn>) {
   expect(await exited(child.exited)).not.toBe(0)
 }
 function childCommand(name: string, args: string[]): string[] {
-  const node = process.env.SKILLHUB_TEST_RESET_NODE, bundles = process.env.SKILLHUB_TEST_RESET_BUNDLES
+  const node = process.env.DSHHUB_TEST_RESET_NODE, bundles = process.env.DSHHUB_TEST_RESET_BUNDLES
   if (node) {
     if (!bundles) throw Error('Node reset fixture bundle directory is required')
     return [node, join(bundles, name.replace(/\.ts$/, '.js')), ...args]
@@ -105,14 +105,14 @@ test('real killed file-reset writers recover five boundaries in enabled and disa
       const committed = ['committed', 'cleanup'].includes(f.boundary)
       if (f.conflict) {
         await mkdir(f.path, { recursive: true })
-        if (f.emptyConflict) await mkdir(join(`${f.path}.skillhub-backup-${f.operationId}`, 'unexpected-empty'))
+        if (f.emptyConflict) await mkdir(join(`${f.path}.dshhub-backup-${f.operationId}`, 'unexpected-empty'))
         else await writeFile(join(f.path, 'external.txt'), 'New file created after the process was killed')
       }
       const result = await recoverInNewProcess(f.home, f.operationId)
       if (f.conflict) {
         expect(result.error, `${f.boundary}: ${JSON.stringify(result)}`).toBeDefined()
         expect(result.pending.map(record => record.operationId)).toContain(f.operationId)
-        if (f.emptyConflict) expect(await readdir(`${f.path}.skillhub-backup-${f.operationId}`)).toContain('unexpected-empty')
+        if (f.emptyConflict) expect(await readdir(`${f.path}.dshhub-backup-${f.operationId}`)).toContain('unexpected-empty')
         else expect(await readFile(join(f.path, 'external.txt'), 'utf8')).toBe('New file created after the process was killed')
       } else {
         expect(result.error, `${f.boundary}: ${JSON.stringify(result)}`).toBeUndefined()
@@ -133,9 +133,9 @@ test('real killed file-reset writers recover five boundaries in enabled and disa
     if (failures.length) throw new AggregateError(failures.map(r => r.reason), 'Killed reset recovery matrix failed')
     passed = true
   } finally {
-    if (process.env.SKILLHUB_TEST_EVIDENCE_DIR) {
-      await mkdir(process.env.SKILLHUB_TEST_EVIDENCE_DIR, { recursive: true })
-      await writeFile(join(process.env.SKILLHUB_TEST_EVIDENCE_DIR, 'reset-crash-matrix.json'), JSON.stringify({ passed, platform: process.platform, executable: process.execPath, childExecutable: process.env.SKILLHUB_TEST_RESET_NODE ?? process.execPath, evidence }, null, 2))
+    if (process.env.DSHHUB_TEST_EVIDENCE_DIR) {
+      await mkdir(process.env.DSHHUB_TEST_EVIDENCE_DIR, { recursive: true })
+      await writeFile(join(process.env.DSHHUB_TEST_EVIDENCE_DIR, 'reset-crash-matrix.json'), JSON.stringify({ passed, platform: process.platform, executable: process.execPath, childExecutable: process.env.DSHHUB_TEST_RESET_NODE ?? process.execPath, evidence }, null, 2))
     }
     await Promise.all(fixtures.map(async f => { await f.server.stop(true); await rm(f.home, { recursive: true, force: true }) }))
   }
@@ -150,7 +150,7 @@ for (const mode of ['new-file', 'metadata-change', 'hardlink', 'symlink', 'overs
       await f.runtime.executeFileReset({ operationId: f.operationId, ownerId: 'owner', snapshot, paths: ['resource.txt'], authorize: async (_paths, phase) => {
         if (phase === 'cleanup') throw Error('Retain a committed backup for the recovery guard assertion')
       } })
-      const backup = `${f.path}.skillhub-backup-${f.operationId}`
+      const backup = `${f.path}.dshhub-backup-${f.operationId}`
       await unlink(join(backup, 'resource.txt'))
       if (mode === 'new-file') await writeFile(join(backup, 'foreign.txt'), 'keep foreign bytes')
       if (mode === 'metadata-change') await writeFile(join(backup, '.skillhub', 'metadata.json'), '{}')

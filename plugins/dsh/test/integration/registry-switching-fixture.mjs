@@ -41,7 +41,7 @@ async function run(ctx, root, config, signal, checkpoint) {
   const created = await ctx.sessionController.create({ workspaceId: workspace.id, agentPreset: 'standard' });
   const title = '多来源切换验收（真实 Host，无模型）';
   await ctx.sessionController.rename({ sessionId: created.sessionId, title });
-  const entries = [...ctx.loader.entries()].filter(entry => entry.options.name === '@astron-team/skillhub-dsh');
+  const entries = [...ctx.loader.entries()].filter(entry => entry.options.name === '@scb/dshhub-dsh');
   assert.equal(entries.length, 1); const entry = entries[0];
   const original = structuredClone(entry.options.config);
   const invoke = (method, args = {}) => ctx.typertGateway.invoke({ peer: ctx.get('connection')?.browserPeer ?? ctx.get('connection')?.operator,

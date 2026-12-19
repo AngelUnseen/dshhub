@@ -11,7 +11,7 @@ import urllib.request
 
 
 MIGRATION = re.compile(
-    r"server/skillhub-app/src/main/resources/db/migration/V([0-9]+)__[^/]+\.sql\Z"
+    r"server/dshhub-app/src/main/resources/db/migration/V([0-9]+)__[^/]+\.sql\Z"
 )
 
 

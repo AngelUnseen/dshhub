@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the SkillHub weekly report site from self-contained report files."""
+"""Build the DSHHub weekly report site from self-contained report files."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def render_archive(latest: str, reports: list[dict[str, str]]) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>SkillHub 开源周报归档</title>
+  <title>DSHHub 开源周报归档</title>
   <style data-site-theme="notion-light">
     :root {{
       color-scheme: light;
@@ -133,7 +133,7 @@ def render_archive(latest: str, reports: list[dict[str, str]]) -> str:
     <div class="topline">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">SH</span>
-        <span class="brand-name">SkillHub</span>
+        <span class="brand-name">DSHHub</span>
         <span class="brand-tag">开源周报</span>
       </div>
       <nav class="utility" aria-label="站点链接">
@@ -141,7 +141,7 @@ def render_archive(latest: str, reports: list[dict[str, str]]) -> str:
         <a href="https://github.com/iflytek/skillhub">GitHub 仓库</a>
       </nav>
     </div>
-    <h1>SkillHub 开源周报归档</h1>
+    <h1>DSHHub 开源周报归档</h1>
     <p class="intro">按统计周期倒序查看历期开源周报。</p>
     <div class="archive-summary">当前共收录 <strong>{len(reports)} 期</strong>，最新一期为 <strong>{escape(latest)}</strong>。</div>
     <ul>

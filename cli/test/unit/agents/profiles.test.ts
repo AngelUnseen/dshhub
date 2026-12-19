@@ -51,7 +51,7 @@ describe('agent profiles', () => {
   })
 
   test('DeepSeek Harness exposes and detects its project and user skills directories', async () => {
-    const base = await mkdtemp(join(tmpdir(), 'skillhub-dsh-profile-'))
+    const base = await mkdtemp(join(tmpdir(), 'dshhub-dsh-profile-'))
     const cwd = join(base, 'repo')
     const home = join(base, 'home')
     const projectRoot = `${cwd}/.dsh/skills`
@@ -90,7 +90,7 @@ describe('agent profiles', () => {
   })
 
   test('Pi exposes and detects its project and user skills directories', async () => {
-    const base = await mkdtemp(join(tmpdir(), 'skillhub-pi-profile-'))
+    const base = await mkdtemp(join(tmpdir(), 'dshhub-pi-profile-'))
     const cwd = join(base, 'repo')
     const home = join(base, 'home')
     const projectRoot = `${cwd}/.pi/skills`
@@ -147,7 +147,7 @@ describe('agent profiles', () => {
   })
 
   test('AStudio is detected only when the user .acode skills directory exists', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-astudio-home-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-astudio-home-'))
     const profile = profileMap.get('astudio')!
     const nativeRootDir = join(home, '.acode', 'skills')
     const profileRootDir = nativeRootDir.replace(/\\/g, '/')

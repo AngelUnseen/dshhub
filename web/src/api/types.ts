@@ -279,7 +279,7 @@ export interface SkillSummary {
   avatarUrl?: string | null
 }
 
-export type LabelItem = Omit<components['schemas']['SkillLabelDto'], 'slug' | 'type' | 'displayName'> & {
+export type LabelItem = Omit<components['schemas']['LabelDto'], 'slug' | 'type' | 'displayName'> & {
   slug: string
   type: 'RECOMMENDED' | 'PRIVILEGED' | string
   displayName: string
@@ -611,6 +611,23 @@ export interface SkillDeleteResult {
   deleted?: boolean
 }
 
+/**
+ * 审核详情的插件版本视图。
+ *
+ * <p>与技能侧 `ReviewSkillDetail` 同一个骨架：`plugin` ↔ `skill`、`presentation` 的四个字段
+ * （含 `overviewSource`）、`visibilityChange`、`comparison` 都是同一份契约记录，
+ * 只有 `build`（源码指纹 / 构建器）是插件独有的构建链证据。
+ *
+ * <p>展示三段与变更对照收敛到技能侧同一组手写类型（`ReviewPresentation` / `ReviewComparison`），
+ * 生成契约里可选的字段在这里变成「有则齐全」，两个页面因此可以共用同一个渲染骨架与对照面板。
+ */
+export type ReviewPluginDetail = Omit<components['schemas']['ReviewPluginDetailResponse'],
+  'presentation' | 'comparison' | 'fileListing'> & {
+  files?: components['schemas']['PluginFileResponse'][] | null
+  presentation?: ReviewPresentation | null
+  comparison?: ReviewComparison | null
+}
+
 export interface ReviewTask {
   displayName?: string | null
   summary?: string | null
@@ -629,7 +646,7 @@ export interface ReviewTask {
   reviewComment?: string
   submittedAt: string
   reviewedAt?: string
-  subjectType?: 'SKILL_VERSION' | 'SUITE_VERSION' | 'SKILL_METADATA'
+  subjectType?: 'SKILL_VERSION' | 'SUITE_VERSION' | 'SKILL_METADATA' | 'PLUGIN_VERSION'
   subjectId?: number | null
   subjectVersionId?: number | null
   subjectSlug?: string | null
@@ -694,10 +711,19 @@ export type ReviewPresentation = {
   [K in keyof Required<components['schemas']['ReviewPresentation']>]: Required<components['schemas']['ReviewPresentation']>[K] | null
 }
 
-export type ReviewComparison = Omit<Required<components['schemas']['ReviewComparison']>, 'baseline' | 'current' | 'files'> & {
+/** 对照两侧的版本事实：条目数、体积、本次变更说明。 */
+export type ReviewVersionStats = {
+  [K in keyof Required<components['schemas']['ReviewVersionStats']>]: Required<components['schemas']['ReviewVersionStats']>[K] | null
+}
+
+export type ReviewComparison = Omit<Required<components['schemas']['ReviewComparison']>,
+  'baseline' | 'current' | 'files' | 'baselineStats' | 'currentStats'> & {
   baseline: ReviewPresentation
   current: ReviewPresentation
   files: Required<components['schemas']['ReviewFileChange']>[]
+  /** 旧契约没有这两项：页面据此回落到 `versions[]` 里的同名字段。 */
+  baselineStats?: ReviewVersionStats | null
+  currentStats?: ReviewVersionStats | null
 }
 
 export interface ReviewAvatarChange {

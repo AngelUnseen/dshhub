@@ -29,7 +29,7 @@ async function login(env: { home: string }, registryUrl: string) {
 }
 
 async function makeTempDir(...files: Array<[string, string]>) {
-  const dir = await mkdtemp(join(tmpdir(), 'skillhub-publish-dir-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dshhub-publish-dir-'))
   for (const [name, content] of files) {
     await writeFile(join(dir, name), content)
   }
@@ -37,7 +37,7 @@ async function makeTempDir(...files: Array<[string, string]>) {
 }
 
 async function makeTempZip(name: string) {
-  const dir = await mkdtemp(join(tmpdir(), 'skillhub-publish-zip-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dshhub-publish-zip-'))
   const zipPath = join(dir, name)
   const bytes = zipSync({ 'SKILL.md': new TextEncoder().encode('# Demo') })
   await writeFile(zipPath, bytes)
@@ -45,7 +45,7 @@ async function makeTempZip(name: string) {
 }
 
 async function makeTempTxt(name: string) {
-  const dir = await mkdtemp(join(tmpdir(), 'skillhub-publish-txt-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dshhub-publish-txt-'))
   const txtPath = join(dir, name)
   await writeFile(txtPath, 'not a zip')
   return txtPath
@@ -117,7 +117,7 @@ describe('publish command — P0', () => {
     expect(registry.received.publish!.visibility).toBe('PUBLIC')
   })
 
-  test('directory publish excludes local SkillHub installation metadata', async () => {
+  test('directory publish excludes local DSHHub installation metadata', async () => {
     const env = await createTempHome()
     registry = await startFakeRegistry({ token: 'sk_ok' })
     await login(env, registry.url)
@@ -376,7 +376,7 @@ describe('publish command — content shape', () => {
     try {
       await login(env, server.url)
 
-      const dir = await mkdtemp(join(tmpdir(), 'skillhub-publish-nested-'))
+      const dir = await mkdtemp(join(tmpdir(), 'dshhub-publish-nested-'))
       await writeFile(join(dir, 'SKILL.md'), '# nested')
       await mkdir(join(dir, 'references'), { recursive: true })
       await writeFile(join(dir, 'references', 'a.md'), 'aa')
@@ -416,7 +416,7 @@ describe('publish command — content shape', () => {
     try {
       await login(env, server.url)
 
-      const dir = await mkdtemp(join(tmpdir(), 'skillhub-publish-hidden-'))
+      const dir = await mkdtemp(join(tmpdir(), 'dshhub-publish-hidden-'))
       await writeFile(join(dir, 'SKILL.md'), '# h')
       await writeFile(join(dir, '.DS_Store'), 'macos junk')
       await writeFile(join(dir, '.editorconfig'), 'root = true\n')
@@ -448,7 +448,7 @@ describe('publish command — content shape', () => {
     registry = await startFakeRegistry({ token: 'sk_ok' })
     await login(env, registry.url)
 
-    const dir = await mkdtemp(join(tmpdir(), 'skillhub-publish-empty-'))
+    const dir = await mkdtemp(join(tmpdir(), 'dshhub-publish-empty-'))
 
     const result = await runCli(['publish', dir, '--registry', registry.url], {
       HOME: env.home, USERPROFILE: env.home

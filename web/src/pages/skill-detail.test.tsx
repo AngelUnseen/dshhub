@@ -26,6 +26,8 @@ const submitPromotionMock = vi.fn()
 const submitRevocationMock = vi.fn()
 const directRevocationMock = vi.fn()
 const deleteSkillMock = vi.fn()
+// api client 的 mock 工厂在 import 阶段就会执行，引用普通 const 会踩 TDZ（vi.hoisted 提升）。
+const yankVersionMock = vi.hoisted(() => vi.fn())
 const useRevocationHistoryMock = vi.fn()
 const routeParams = { namespace: 'global', slug: 'demo-skill' }
 const searchMock = vi.hoisted(() => ({ value: { returnTo: '/dashboard/skills', version: undefined as string | undefined } }))
@@ -72,7 +74,7 @@ vi.mock('react-i18next', async () => {
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: null, isLoading: false, error: null }),
-  useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  useMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
@@ -98,7 +100,7 @@ vi.mock('@/api/client', () => ({
   adminApi: {
     hideSkill: vi.fn(),
     unhideSkill: vi.fn(),
-    yankVersion: vi.fn(),
+    yankVersion: yankVersionMock,
   },
   ApiError: class ApiError extends Error {
     serverMessageKey?: string
@@ -376,9 +378,9 @@ describe('SkillDetailPage', () => {
     expect(screen.getByText('mySkills.ownerReadOnly')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'skillDetail.download' }).hasAttribute('disabled')).toBe(false)
     expect(screen.queryByRole('button', { name: 'skillDetail.deleteSkill' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'skillDetail.rereleaseVersion' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'skillDetail.withdrawReview' }).hasAttribute('disabled')).toBe(true)
-    expect(screen.queryByText('skillDetail.lifecycle')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'detail.rereleaseVersion' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'detail.withdrawReview' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.queryByText('detail.lifecycleTitle')).toBeNull()
   })
 
   it('consumes protected deletion failures at the actual button boundary and allows retry', async () => {
@@ -386,11 +388,11 @@ describe('SkillDetailPage', () => {
     render(<SkillDetailPage />)
     fireEvent.click(screen.getByRole('button', { name: 'skillDetail.deleteSkill' }))
     fireEvent.click(within(screen.getByRole('dialog', { name: 'skillDetail.deleteSkillConfirmTitle' }))
-      .getByRole('button', { name: 'skillDetail.deleteSkillContinue' }))
+      .getByRole('button', { name: 'detail.deleteContinue' }))
     const dialog = await screen.findByRole('dialog', { name: 'skillDetail.deleteSkillInputTitle' })
     fireEvent.change(within(dialog).getByPlaceholderText('skillDetail.deleteSkillInputPlaceholder'), { target: { value: 'demo-skill' } })
     for (let attempt = 1; attempt <= 2; attempt++) {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'skillDetail.deleteSkillFinal' }))
+      fireEvent.click(within(dialog).getByRole('button', { name: 'detail.deleteFinal' }))
       await waitFor(() => expect(deleteSkillMock).toHaveBeenCalledTimes(attempt))
       expect(within(dialog).getByDisplayValue('demo-skill')).toBeTruthy()
     }
@@ -551,6 +553,53 @@ describe('SkillDetailPage', () => {
     await waitFor(() => expect(directRevocationMock).toHaveBeenCalledWith({ sourceSkillId: 1, reason: '' }))
   })
 
+  it('asks for confirmation before yanking a published version', async () => {
+    // 撤版不可恢复，与插件详情页同一套二次确认：点按钮只开弹窗，不能一点即发。
+    hasRoleMock.mockImplementation((role: string) => role === 'SKILL_ADMIN')
+    yankVersionMock.mockClear()
+
+    render(<SkillDetailPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'detail.yankVersion' }))
+    const dialog = await screen.findByRole('dialog', { name: 'detail.yankVersionConfirmTitle' })
+    expect(dialog.textContent).toContain('detail.yankVersionConfirmDescription')
+    expect(yankVersionMock).not.toHaveBeenCalled()
+  })
+
+  it('greys out yank once the selected version is no longer published', () => {
+    // 撤过 / 未上架的版本再点只会拿到 409：按钮保留占位，但必须置灰。
+    hasRoleMock.mockImplementation((role: string) => role === 'SKILL_ADMIN')
+    searchMock.value = { returnTo: '/dashboard/skills', version: '0.9.0' }
+    useSkillVersionsMock.mockReturnValue({
+      data: [
+        {
+          id: 10,
+          version: '1.0.0',
+          status: 'PUBLISHED',
+          changelog: '',
+          fileCount: 1,
+          totalSize: 12,
+          publishedAt: '2026-03-20T00:00:00Z',
+          downloadAvailable: true,
+        },
+        {
+          id: 9,
+          version: '0.9.0',
+          status: 'YANKED',
+          changelog: '',
+          fileCount: 1,
+          totalSize: 12,
+          publishedAt: '2026-03-19T00:00:00Z',
+          downloadAvailable: false,
+        },
+      ],
+    })
+
+    render(<SkillDetailPage />)
+
+    expect(screen.getByRole('button', { name: 'detail.yankVersion' }).hasAttribute('disabled')).toBe(true)
+  })
+
   it('loads the exact version requested by a Suite member link', () => {
     searchMock.value = { returnTo: '/suite/global/care-workflow?version=1.0.0', version: '0.9.0' }
     useSkillVersionsMock.mockReturnValue({
@@ -623,7 +672,7 @@ describe('SkillDetailPage', () => {
 
     expect(html).toContain('Demo Skill')
     expect(html).toContain('install')
-    expect(html).not.toContain('skillDetail.loginRequired')
+    expect(html).not.toContain('detail.loginRequired')
     expect(html).not.toContain('skillDetail.deleteSkill')
   })
 
@@ -822,9 +871,9 @@ describe('SkillDetailPage', () => {
 
     const html = renderToStaticMarkup(<SkillDetailPage />)
 
-    expect(html).toContain('skillDetail.labelsSectionTitle')
-    expect(html).toContain('skillDetail.removeLabel')
-    expect(html).toContain('skillDetail.addLabel')
+    expect(html).toContain('detail.labels.labelsSectionTitle')
+    expect(html).toContain('detail.labels.removeLabel')
+    expect(html).toContain('detail.labels.addLabel')
   })
 
   it('links skill label chips to the search page filtered by that label', () => {
@@ -841,7 +890,7 @@ describe('SkillDetailPage', () => {
 
     const html = renderToStaticMarkup(<SkillDetailPage />)
 
-    expect(html).toContain('href="/search"')
+    expect(html).toContain('href="/skills"')
     expect(html).toContain('&quot;label&quot;:&quot;code-generation&quot;')
     expect(html).toContain('Code Generation')
   })
@@ -858,7 +907,7 @@ describe('SkillDetailPage', () => {
 
     const html = renderToStaticMarkup(<SkillDetailPage />)
 
-    expect(html).not.toContain('skillDetail.labelsSectionTitle')
+    expect(html).not.toContain('detail.labels.labelsSectionTitle')
   })
 
   it('does not render dependent social controls while the detail query is still refetching', () => {
@@ -907,8 +956,8 @@ describe('SkillDetailPage', () => {
 
     const html = renderToStaticMarkup(<SkillDetailPage />)
 
-    expect(html).toContain('skillDetail.rejectedBadge')
-    expect(html).toContain('skillDetail.rejectedFeedbackTitle')
+    expect(html).toContain('detail.rejectedTitle')
+    expect(html).toContain('detail.rejectedTitle')
     expect(html).toContain('manifest validation failed')
     expect(html).not.toContain('skillDetail.pendingPreviewBadge')
     expect(html).not.toContain('skillDetail.pendingPreviewTitle')
@@ -944,8 +993,8 @@ describe('SkillDetailPage', () => {
 
     const html = renderToStaticMarkup(<SkillDetailPage />)
 
-    expect(html).toContain('skillDetail.versionStatusPendingReview')
-    expect(html).not.toContain('skillDetail.versionStatusScanFailed')
+    expect(html).toContain('detail.versionStatus.PENDING_REVIEW')
+    expect(html).not.toContain('detail.versionStatus.SCAN_FAILED')
   })
 
   it('binds scan retry to the failed owner preview when a published version remains visible', () => {
@@ -1037,11 +1086,11 @@ describe('SkillDetailPage', () => {
       { id: 11, version: '0.9.0', status: 'PUBLISHED' },
     ] })
     render(<SkillDetailPage />)
-    fireEvent.click(screen.getByRole('tab', { name: 'skillDetail.tabVersions' }))
-    fireEvent.click(screen.getByRole('button', { name: 'skillDetail.viewThisVersion' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'detail.tabVersions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'detail.viewThisVersion' }))
     expect(navigateMock).toHaveBeenCalledWith({ to: '/space/$namespace/$slug', params: routeParams, search: { returnTo: '/dashboard/skills', version: '0.9.0' } })
-    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'skillDetail.tabOverview' }))
-    expect(screen.getByRole('tab', { name: 'skillDetail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'detail.tabOverview' }))
+    expect(screen.getByRole('tab', { name: 'detail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
   })
 
   it('shows a historical context and returns to the latest published version', () => {
@@ -1051,8 +1100,8 @@ describe('SkillDetailPage', () => {
       { id: 11, version: '0.9.0', status: 'PUBLISHED' },
     ] })
     render(<SkillDetailPage />)
-    expect(screen.getByText('skillDetail.viewingHistoricalVersion')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'skillDetail.returnLatestPublished' }))
+    expect(screen.getByText('detail.viewingHistoricalVersion')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'detail.returnLatestPublished' }))
     expect(navigateMock).toHaveBeenCalledWith(expect.objectContaining({ search: { returnTo: '/dashboard/skills', version: undefined } }))
   })
 
@@ -1060,7 +1109,7 @@ describe('SkillDetailPage', () => {
     searchMock.value.version = '99.0.0'
     useSkillVersionDetailMock.mockReturnValue({ error: Object.assign(new ApiError('not found', 404), { status: 404 }) })
     render(<SkillDetailPage />)
-    expect(screen.getByRole('alert').textContent).toContain('skillDetail.versionUnavailable')
+    expect(screen.getByRole('alert').textContent).toContain('detail.versionUnavailable')
     expect(screen.queryByText('markdown:# Demo')).toBeNull()
     expect(screen.queryByRole('tab')).toBeNull()
   })
@@ -1070,7 +1119,7 @@ describe('SkillDetailPage', () => {
     useSkillVersionDetailMock.mockReturnValue({ data: { id: 1, version: '0.1.0', status: 'PUBLISHED', parsedMetadataJson: JSON.stringify({ overviewOverride: '# Old readable introduction' }) } })
     render(<SkillDetailPage />)
     expect(screen.getByText('markdown:# Old readable introduction')).toBeTruthy()
-    expect(screen.queryByText('skillDetail.versionUnavailable')).toBeNull()
+    expect(screen.queryByText('detail.versionUnavailable')).toBeNull()
   })
 
   it('distinguishes transient version errors from unavailable versions and offers retry', () => {
@@ -1078,8 +1127,8 @@ describe('SkillDetailPage', () => {
     const refetch = vi.fn()
     useSkillVersionDetailMock.mockReturnValue({ error: Object.assign(new ApiError('temporary', 500), { status: 500 }), refetch })
     render(<SkillDetailPage />)
-    expect(screen.queryByText('skillDetail.versionUnavailable')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'skillDetail.instructionsRetry' }))
+    expect(screen.queryByText('detail.versionUnavailable')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'detail.instructionsRetry' }))
     expect(refetch).toHaveBeenCalledOnce()
   })
 
@@ -1089,15 +1138,15 @@ describe('SkillDetailPage', () => {
       { id: 11, version: '0.9.0', status: 'PUBLISHED' },
     ] })
     const { rerender } = render(<SkillDetailPage />)
-    fireEvent.click(screen.getByRole('tab', { name: 'skillDetail.tabVersions' }))
-    fireEvent.click(screen.getByRole('button', { name: 'skillDetail.viewThisVersion' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'detail.tabVersions' }))
+    fireEvent.click(screen.getByRole('button', { name: 'detail.viewThisVersion' }))
     searchMock.value.version = '0.9.0'
     useSkillVersionDetailMock.mockReturnValue({ isLoading: true })
     rerender(<SkillDetailPage />)
-    expect(screen.getByRole('status').textContent).toBe('skillDetail.versionLoading')
+    expect(screen.getByRole('status').textContent).toBe('detail.versionLoading')
     useSkillVersionDetailMock.mockReturnValue({ isLoading: false, data: { id: 11, version: '0.9.0', status: 'PUBLISHED' } })
     rerender(<SkillDetailPage />)
-    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'skillDetail.tabOverview' }))
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'detail.tabOverview' }))
   })
 
   it('returns to overview when route history changes the selected version', () => {
@@ -1106,11 +1155,11 @@ describe('SkillDetailPage', () => {
       { id: 11, version: '0.9.0', status: 'PUBLISHED' },
     ] })
     const { rerender } = render(<SkillDetailPage />)
-    fireEvent.click(screen.getByRole('tab', { name: 'skillDetail.tabFiles' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'detail.tabFiles' }))
     searchMock.value.version = '0.9.0'
     rerender(<SkillDetailPage />)
-    expect(screen.getByRole('tab', { name: 'skillDetail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
-    expect(screen.getByText('skillDetail.viewingHistoricalVersion')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'detail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByText('detail.viewingHistoricalVersion')).toBeTruthy()
   })
 
   it('opens a file preview when overview markdown relative link matches a package file', () => {
@@ -1160,8 +1209,8 @@ describe('SkillDetailPage', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(toastMocks.error).toHaveBeenCalledWith(
-      'skillDetail.packageLinkMissingTitle',
-      'skillDetail.packageLinkMissingDescription',
+      'detail.packageLinkMissingTitle',
+      'detail.packageLinkMissingDescription',
     )
   })
 

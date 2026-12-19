@@ -10,6 +10,7 @@ import { Pagination } from '@/shared/components/pagination'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import { CreateNamespaceDialog } from '@/features/namespace/create-namespace-dialog'
 import { useMyNamespacesPage } from '@/shared/hooks/use-namespace-queries'
+import { namespaceRoleLabel } from '@/shared/lib/namespace-role'
 export { executeNamespaceAction, resolveNamespaceActionCopy } from '@/features/namespace/namespace-actions'
 
 /** Namespace summaries; management actions live inside the namespace. */
@@ -121,7 +122,7 @@ export function MyNamespacesPage() {
                       {resolveHint(namespace.status, namespace.type)}
                     </div>
                     <div className="mt-3 border-t border-border/50 pt-3 text-xs uppercase tracking-[0.18em] text-muted-foreground/80">
-                      {t('myNamespaces.roleLabel')}: {namespace.currentUserRole === 'OWNER' ? t('members.roleOwner') : namespace.currentUserRole === 'ADMIN' ? t('members.roleAdmin') : namespace.currentUserRole === 'MEMBER' ? t('members.roleMember') : t('myNamespaces.roleUnknown')}
+                      {t('myNamespaces.roleLabel')}: {namespaceRoleLabel(t, namespace.currentUserRole)}
                     </div>
                   </div>
                 </div>

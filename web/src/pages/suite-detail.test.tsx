@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }))
-const originalRuntimeConfig = window.__SKILLHUB_RUNTIME_CONFIG__
+const originalRuntimeConfig = window.__DSHHUB_RUNTIME_CONFIG__
 const originalExecCommand = Object.getOwnPropertyDescriptor(document, 'execCommand')
 
 vi.mock('@/shared/lib/toast', () => ({
@@ -134,7 +134,7 @@ describe('SuiteDetailPage', () => {
     }
     mocks.suiteLabels = []
     mocks.versions = []
-    window.__SKILLHUB_RUNTIME_CONFIG__ = originalRuntimeConfig
+    window.__DSHHUB_RUNTIME_CONFIG__ = originalRuntimeConfig
   })
 
   it('shows Suite labels and separates overview, members, and versions', () => {
@@ -241,7 +241,7 @@ describe('SuiteDetailPage', () => {
       const selected = document.querySelector('textarea')
       expect(selected).toBeInstanceOf(HTMLTextAreaElement)
       expect(selected?.value).toBe(
-        `skillhub suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
+        `dshhub suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
       )
       return true
     })
@@ -266,7 +266,7 @@ describe('SuiteDetailPage', () => {
 
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('suite.commandCopied'))
     expect(writeText).toHaveBeenCalledWith(
-      `skillhub suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
+      `dshhub suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
     )
   })
 

@@ -11,7 +11,7 @@ export type { Inventory, InventoryItem, InventoryTarget } from '../stores/invent
 export { acquireSkillTargetLock, orderSkillTargetLocks } from '../services/skill-target-lock'
 export { snapshotSkillDirectory } from '../services/skill-fingerprint'
 export type { AgentCandidate } from '../agents/types'
-export type { ResolveResponse } from '../clients/skillhub-client'
+export type { ResolveResponse } from '../clients/dshhub-client'
 export type { InstallTransactionObserver, InstallStaging, InstallPreparation, InstallMove, InstallCommit, InstallCleanup, InstallTransactionWarning } from '../services/install-transaction'
 export { OperationStore, OperationStoreError, operationRequestDigest } from './operation-store'
 export type { OperationRequest, OperationRecord, OperationStatus, AcceptedOperationInput } from './operation-store'

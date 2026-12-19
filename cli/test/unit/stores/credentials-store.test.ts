@@ -18,7 +18,7 @@ describe('CredentialsStore', () => {
     const env = await createTempHome()
     const store = new CredentialsStore(env.home)
     await Bun.write(store.path, JSON.stringify({
-      user: { token: 'third-party-token', host: 'https://api.skillhub.cn' }
+      user: { token: 'third-party-token', host: 'https://api.dshhub.cn' }
     }))
 
     expect(await store.getToken('https://registry.example.com')).toBeUndefined()
@@ -28,7 +28,7 @@ describe('CredentialsStore', () => {
     const env = await createTempHome()
     const store = new CredentialsStore(env.home)
     await Bun.write(store.path, JSON.stringify({
-      user: { token: 'third-party-token', host: 'https://api.skillhub.cn' },
+      user: { token: 'third-party-token', host: 'https://api.dshhub.cn' },
       futureField: { enabled: true }
     }))
 
@@ -36,7 +36,7 @@ describe('CredentialsStore', () => {
 
     const saved = JSON.parse(await readFile(store.path, 'utf-8'))
     expect(saved).toEqual({
-      user: { token: 'third-party-token', host: 'https://api.skillhub.cn' },
+      user: { token: 'third-party-token', host: 'https://api.dshhub.cn' },
       futureField: { enabled: true },
       tokens: { 'https://registry.example.com': 'sk_test' }
     })
@@ -46,7 +46,7 @@ describe('CredentialsStore', () => {
     const env = await createTempHome()
     const store = new CredentialsStore(env.home)
     await Bun.write(store.path, JSON.stringify({
-      user: { token: 'third-party-token', host: 'https://api.skillhub.cn' },
+      user: { token: 'third-party-token', host: 'https://api.dshhub.cn' },
       tokens: {
         'https://registry-a.example.com': 'sk_a',
         'https://registry-b.example.com': 'sk_b'
@@ -57,7 +57,7 @@ describe('CredentialsStore', () => {
 
     const saved = JSON.parse(await readFile(store.path, 'utf-8'))
     expect(saved).toEqual({
-      user: { token: 'third-party-token', host: 'https://api.skillhub.cn' },
+      user: { token: 'third-party-token', host: 'https://api.dshhub.cn' },
       tokens: { 'https://registry-b.example.com': 'sk_b' }
     })
   })

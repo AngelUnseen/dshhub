@@ -1,11 +1,11 @@
-import { SkillHubClient } from '../clients/skillhub-client'
+import { DSHHubClient } from '../clients/dshhub-client'
 import { ConfigStore } from '../stores/config-store'
 import { CredentialsStore } from '../stores/credentials-store'
 import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
 
 export class AuthService {
-  private readonly clientFactory: (registry: string, token?: string) => SkillHubClient
+  private readonly clientFactory: (registry: string, token?: string) => DSHHubClient
   private readonly sleep: (milliseconds: number) => Promise<void>
   private readonly now: () => number
 
@@ -13,12 +13,12 @@ export class AuthService {
     private readonly configStore: ConfigStore,
     private readonly credentialsStore: CredentialsStore,
     options: {
-      clientFactory?: (registry: string, token?: string) => SkillHubClient
+      clientFactory?: (registry: string, token?: string) => DSHHubClient
       sleep?: (milliseconds: number) => Promise<void>
       now?: () => number
     } = {}
   ) {
-    this.clientFactory = options.clientFactory ?? ((registry, token) => new SkillHubClient(registry, token))
+    this.clientFactory = options.clientFactory ?? ((registry, token) => new DSHHubClient(registry, token))
     this.sleep = options.sleep ?? (milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds)))
     this.now = options.now ?? Date.now
   }
@@ -78,7 +78,7 @@ export class AuthService {
       }
     }
 
-    throw new CliError('device authorization expired', EXIT.auth, { registry, next: 'run `skillhub login` again' })
+    throw new CliError('device authorization expired', EXIT.auth, { registry, next: 'run `dshhub login` again' })
   }
 
   async logout(registry: string): Promise<void> {

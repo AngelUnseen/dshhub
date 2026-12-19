@@ -17,6 +17,11 @@ interface UploadZoneProps {
   previewError?: string
   /** Caller-specific package requirements; the shared default only describes ZIP. */
   formatHint?: string
+  /**
+   * 预检失败但调用方没给出具体文案时的兜底键。
+   * 两个发布页的包语义不同（技能包 vs 插件包），共享组件不能替调用方选文案。
+   */
+  previewErrorFallbackKey?: string
   isPackaging?: boolean
   onRemove?: () => void
   replaceActionId?: string
@@ -34,6 +39,7 @@ export function UploadZone({
   selectedFile,
   previewStatus = 'idle',
   previewError,
+  previewErrorFallbackKey = 'publish.packagePreviewFailed',
   formatHint,
   isPackaging = false,
   onRemove,
@@ -113,15 +119,17 @@ export function UploadZone({
     const files = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (unavailableRef.current) return
+    // 取消选择也会走到这里（Chrome 会以空 FileList 触发 change），它不是错误：
+    // 保留上一次的选择，不弹「未读取到文件」。只有真的读到文件才向下传。
     if (!files.length) {
-      setSelectionError('upload.errors.emptySelection')
+      setSelectionError(null)
       return
     }
     setSelectionError(null)
     onFolderSelect?.(files)
   }
 
-  const showError = selectionError ? t(selectionError) : !isPackaging && previewStatus === 'error' ? (previewError || t('publish.packagePreviewFailed')) : undefined
+  const showError = selectionError ? t(selectionError) : !isPackaging && previewStatus === 'error' ? (previewError || t(previewErrorFallbackKey)) : undefined
   const inlinePreviewError = !!selectedFile && !!showError && previewStatus === 'error' && !selectionError
   const dragging = isDragActive && selectionError !== 'upload.errors.folderDropUnsupported'
   const reading = isPackaging || previewStatus === 'reading'

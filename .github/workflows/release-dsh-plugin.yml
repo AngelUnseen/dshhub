@@ -48,7 +48,7 @@ jobs:
           node-version: '24.2.0'
       - uses: actions/download-artifact@v4
         with:
-          name: skillhub-dsh-development-package-ubuntu-latest-node-24.2.0
+          name: dshhub-dsh-development-package-ubuntu-latest-node-24.2.0
           path: candidate
       - name: Validate packed manifest
         env:
@@ -64,7 +64,7 @@ jobs:
         run: sha512sum *.tgz > SHA512SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: skillhub-dsh-release-candidate
+          name: dshhub-dsh-release-candidate
           path: candidate/
           if-no-files-found: error
 
@@ -80,7 +80,7 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
       - uses: actions/download-artifact@v4
         with:
-          name: skillhub-dsh-release-candidate
+          name: dshhub-dsh-release-candidate
           path: candidate
       - name: Publish the tested tarball
         working-directory: candidate

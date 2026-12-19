@@ -1,6 +1,6 @@
 # Claude + Codex Parallel Workflow
 
-This document defines the recommended way to run Claude and Codex in parallel on SkillHub without letting them overwrite each other.
+This document defines the recommended way to run Claude and Codex in parallel on DSHHub without letting them overwrite each other.
 
 Legacy aliases `agent-worktrees` and `agent-sync` still work as compatibility shims, but the canonical command set is `parallel-init`, `parallel-sync`, `parallel-up`, and `parallel-down`.
 
@@ -34,9 +34,9 @@ make parallel-init TASK=legal-pages
 
 This creates:
 
-- `../skillhub-claude-legal-pages`
-- `../skillhub-codex-legal-pages`
-- `../skillhub-integration-legal-pages`
+- `../dshhub-claude-legal-pages`
+- `../dshhub-codex-legal-pages`
+- `../dshhub-integration-legal-pages`
 
 And matching local branches:
 
@@ -47,8 +47,8 @@ And matching local branches:
 You can override the base branch or destination root:
 
 ```bash
-mkdir -p ../skillhub-worktrees
-make parallel-init TASK=legal-pages PARALLEL_BASE_REF=origin/main PARALLEL_WORKTREE_ROOT=../skillhub-worktrees
+mkdir -p ../dshhub-worktrees
+make parallel-init TASK=legal-pages PARALLEL_BASE_REF=origin/main PARALLEL_WORKTREE_ROOT=../dshhub-worktrees
 ```
 
 If you are iterating on this workflow itself before it lands on `origin/main`, create the worktrees from your current branch instead:
@@ -72,8 +72,8 @@ Avoid assigning the same file to both agents. If both agents must touch one file
 
 Run each agent only in its assigned worktree:
 
-- Claude works in `../skillhub-claude-<task>`
-- Codex works in `../skillhub-codex-<task>`
+- Claude works in `../dshhub-claude-<task>`
+- Codex works in `../dshhub-codex-<task>`
 
 Each agent should commit its own work before integration.
 
@@ -82,7 +82,7 @@ Each agent should commit its own work before integration.
 From the integration worktree:
 
 ```bash
-cd ../skillhub-integration-legal-pages
+cd ../dshhub-integration-legal-pages
 make parallel-up
 ```
 
@@ -99,7 +99,7 @@ The default source branches are:
 If you need manual control, you can still split the flow:
 
 ```bash
-cd ../skillhub-integration-legal-pages
+cd ../dshhub-integration-legal-pages
 make parallel-sync
 make dev-all
 ```
@@ -118,7 +118,7 @@ If a merge conflict happens, resolve it in the integration worktree. Do not reso
 Run the local stack only in the integration worktree:
 
 ```bash
-cd ../skillhub-integration-legal-pages
+cd ../dshhub-integration-legal-pages
 make parallel-up
 ```
 
@@ -167,7 +167,7 @@ For this repository, the simplest path is usually:
 
 ```bash
 make parallel-init TASK=legal-pages
-cd ../skillhub-integration-legal-pages
+cd ../dshhub-integration-legal-pages
 make parallel-up
 open http://localhost:3000
 make parallel-down

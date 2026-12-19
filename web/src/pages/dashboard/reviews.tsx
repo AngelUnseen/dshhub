@@ -26,10 +26,11 @@ import { ProfileReviewTable } from './profile-review-table'
 const PAGE_SIZE = 20
 
 export function reviewTaskKind(review: ReviewTask): string {
+  // 申请事项随任务落库；旧响应缺字段时才按主体类型兜底。
   if (review.reviewKind) return review.reviewKind
   if (review.subjectType === 'SUITE_VERSION') return 'SUITE_PUBLISH'
   if (review.subjectType === 'SKILL_METADATA') return review.requestedVisibility ? 'VISIBILITY_CHANGE' : 'AVATAR_CHANGE'
-  return 'SKILL_VERSION'
+  return review.requestedVisibility ? 'VISIBILITY_CHANGE' : 'FIRST_PUBLISH'
 }
 
 /** One authorized queue, regardless of namespace entry point. */
@@ -108,7 +109,7 @@ export function ReviewsPage() {
       <div className="min-w-0">
         <p className="break-words text-sm font-semibold">{name || t('reviewCenter.unknownObject')}</p>
         <p className="mt-1 break-all text-xs text-muted-foreground">@{review.namespace}/{slug}</p>
-        <p className="mt-1 break-words text-xs text-muted-foreground">{t(review.subjectType === 'SUITE_VERSION' ? 'suite.resourceTypeSuite' : 'suite.resourceTypeSkill')}{review.version ? ` · ${review.version}` : ''}</p>
+        <p className="mt-1 break-words text-xs text-muted-foreground">{t(review.subjectType === 'PLUGIN_VERSION' ? 'plugin.review.resourceType' : review.subjectType === 'SUITE_VERSION' ? 'suite.resourceTypeSuite' : 'suite.resourceTypeSkill')}{review.version ? ` · ${review.version}` : ''}</p>
       </div>
     </div>
   }

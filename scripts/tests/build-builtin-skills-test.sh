@@ -98,7 +98,7 @@ for forbidden in ("curl ", "wget ", "find ", "envsubst"):
     assert forbidden not in guide_setup, forbidden
 PY
 
-runtime_manifest="$REPO_ROOT/server/skillhub-app/src/main/resources/builtin-skills/manifest.json"
+runtime_manifest="$REPO_ROOT/server/dshhub-app/src/main/resources/builtin-skills/manifest.json"
 python3 - "$first/artifacts.json" "$runtime_manifest" <<'PY'
 import json
 import sys

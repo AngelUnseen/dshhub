@@ -7,7 +7,7 @@ import type { InventoryItem } from '../../../src/stores/inventory-store'
 
 const registry = 'https://registry.example'
 test('installed projection preserves both scopes and fixed versions without scanning other targets', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-projection-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-projection-')))
   try {
     const user = join(root, 'user')
     const project = join(root, 'project')
@@ -60,7 +60,7 @@ test('inventory failure is partial and escaping targets are reported without rea
 
 
 test('entry projection rejects missing, ambiguous and unsafe entries without inventing enabled state', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-projection-entry-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-projection-entry-')))
   try {
     const path = join(root, 'writer')
     const target = { version: '1.2.0', fingerprint: 'original', agent: 'dsh', rootDir: root,
@@ -87,7 +87,7 @@ test('entry projection rejects missing, ambiguous and unsafe entries without inv
 
 
 test('all-source projection keeps trusted source identity and default source filtering', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-all-sources-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-all-sources-')))
   try {
     const items: InventoryItem[] = []
     for (const [scope, source] of [['user', registry], ['project', 'https://other.example']] as const) {

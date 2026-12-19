@@ -71,6 +71,7 @@ export class SkillHubService extends TypertRemoteService {
   private sourceRevision = randomUUID();
   private registry?: RegistryAdapter;
   private sourceInput = '';
+  private locale = '';
   private readonly lifetime = new AbortController();
   private localRuntime?: LocalRuntime;
   private readonly favorites = new FavoritesStore();
@@ -153,6 +154,7 @@ export class SkillHubService extends TypertRemoteService {
         reason: 'INVALID_SOURCE', retryable: false,
       });
     }
+    registry?.setLocale(this.locale);
     for (const scan of this.installedUpdateScans.values()) scan.close();
     this.details.clear();
     this.selections.clear();
@@ -219,6 +221,17 @@ export class SkillHubService extends TypertRemoteService {
       configured: !!this.registry,
       detailTabs: { ...this.configuration.get().detailTabs },
     };
+  }
+
+  /**
+   * The Host UI language decides how the Registry localizes display names such as filter labels.
+   * Without it the request carries no preference and the server falls back to its own locale.
+   */
+  @Remote
+  setLocale(locale: string): string {
+    this.locale = typeof locale === 'string' ? locale.trim().slice(0, 64) : '';
+    this.registry?.setLocale(this.locale);
+    return this.locale;
   }
 
   @Remote
@@ -1117,7 +1130,7 @@ export class SkillHubService extends TypertRemoteService {
       throw new RemoteError('skillhub/context-stale', 'Removal target changed.', { retryable: false });
     }
     const paths = [target.root, baseline.target.path];
-    if (baseline.kind === 'uninstall') paths.push(join(dirname(target.root), '.skillhub-trash'));
+    if (baseline.kind === 'uninstall') paths.push(join(dirname(target.root), '.dshhub-trash'));
     await assertRemovalMutation(target.root, item.slug, randomUUID(), paths, currentPolicy);
     valid(); combined.throwIfAborted();
     const plan = this.removalPlans.issue(context, baseline);

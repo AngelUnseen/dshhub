@@ -1,7 +1,7 @@
 # Java / Spring 通用日志关联与链路追踪方案调研
 
 调研时间：2026-07-31
-适用基线：SkillHub，Spring Boot 3.2.3、Java 21、Logback、Micrometer Actuator
+适用基线：DSHHub，Spring Boot 3.2.3、Java 21、Logback、Micrometer Actuator
 
 ## 结论
 
@@ -15,7 +15,7 @@
 5. 日志只消费当前上下文中的 `traceId` / `spanId`，业务代码不操作 MDC。
 
 Spring Cloud Sleuth、手写 MDC/TID、TLog/TTL 和厂商 Agent 仍能见到，但不应作为
-SkillHub 新机制的协议核心。
+DSHHub 新机制的协议核心。
 
 ## 常见方案比较
 
@@ -51,7 +51,7 @@ SkillHub 新机制的协议核心。
 - Starter 主要面向 Native Image、Agent 启动开销不满足要求、已有其他 Java Agent，
   或需要通过 Spring 配置文件管理 OTel 的场景。
 - Java Agent 覆盖 Spring Web MVC、JDBC、Lettuce、Java Executors、Logback 等
-  SkillHub 关键边界。
+  DSHHub 关键边界。
 - Agent 的 Logback MDC 默认键为 `trace_id`、`span_id`、`trace_flags`；Micrometer
   默认键为 `traceId`、`spanId`。若支持两种运行模式，必须统一日志字段，不能让查询方
   感知两套命名。
@@ -73,9 +73,9 @@ SkillHub 新机制的协议核心。
 - Spring Petclinic Microservices 使用 Spring Boot tracing starter 和 Zipkin 后端，
   代表 Spring 原生集成路径。后端选择不同，但应用侧仍依赖 Spring 观测抽象。
 - RuoYi-Cloud-Plus 预留 SkyWalking Java Agent 和 OAP/UI，代表厂商 Agent 路径；
-  适用于组织已统一使用 SkyWalking 的情况，不适合作为 SkillHub 的内部协议。
+  适用于组织已统一使用 SkyWalking 的情况，不适合作为 DSHHub 的内部协议。
 
-## 对 SkillHub 的候选结论
+## 对 DSHHub 的候选结论
 
 应用代码的稳定边界应是 Spring 的 Observation/Tracing 抽象与 W3C 协议，而不是某个
 日志或 APM 产品：

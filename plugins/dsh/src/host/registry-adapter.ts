@@ -86,10 +86,17 @@ function segment(value: string): string {
   return encodeURIComponent(value);
 }
 
+/** Only a plain language tag is forwarded; anything else is dropped instead of becoming a header. */
+function normalizeLanguage(value: string | undefined): string {
+  const tag = value?.trim() ?? '';
+  return /^[A-Za-z0-9][A-Za-z0-9,;=._\- ]{0,63}$/u.test(tag) ? tag : '';
+}
+
 /** Anonymous, read-only Registry transport; no CLI auth/configuration side effects. */
 export class RegistryAdapter {
   readonly source: string;
   private retryAt = 0;
+  private language = '';
 
   constructor(source: string, private readonly fetchImpl: typeof fetch = fetch, private readonly timeoutMs = 30_000) {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) throw new RegistryError('INVALID_INPUT', false);
@@ -100,6 +107,11 @@ export class RegistryAdapter {
       throw new RegistryError('INVALID_SOURCE', false);
     }
     this.source = url.href.replace(/\/+$/u, '');
+  }
+
+  /** Registry-localized names (for example filter labels) follow the Host UI language. */
+  setLocale(locale: string): void {
+    this.language = normalizeLanguage(locale);
   }
 
   async search(query = '', signal?: AbortSignal): Promise<SearchResult> {
@@ -249,9 +261,11 @@ export class RegistryAdapter {
       requestSignal.throwIfAborted();
       const remaining = Math.ceil((this.retryAt - Date.now()) / 1000);
       if (remaining > 0) throw new RegistryError('RATE_LIMITED', true, 429, remaining);
+      const headers: Record<string, string> = { Accept: accept };
+      if (this.language) headers['Accept-Language'] = this.language;
       const response = await this.fetchImpl(`${this.source}${path}`, {
         method: 'GET', credentials: 'omit', redirect: 'error', signal: requestSignal,
-        headers: { Accept: accept },
+        headers,
       });
       if (!response.ok) {
         const status = response.status;

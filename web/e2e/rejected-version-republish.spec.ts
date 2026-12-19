@@ -86,7 +86,7 @@ test.describe('Rejected version replacement (Real API)', () => {
       await rejectedCard.getByRole('button', { name: 'Submission history' }).click()
       await expect(rejectedCard).toContainText('Rejected by Playwright E2E')
       await rejectedCard.getByRole('link', { name: 'Edit and resubmit' }).click()
-      await expect(page).toHaveURL(/\/dashboard\/publish/)
+      await expect(page).toHaveURL(/\/dashboard\/skills\/publish/)
       await expect(page.getByText(new RegExp(`Resubmit .* v${firstPublish.version}`))).toBeVisible()
 
       const replacement = await publisherBuilder.publishSkill(namespace.slug, {

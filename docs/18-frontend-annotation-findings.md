@@ -41,7 +41,7 @@ Suggested direction:
 Observed files:
 
 - `web/src/pages/landing.tsx`
-- `web/src/pages/search.tsx`
+- `web/src/pages/skills.tsx`
 - `web/src/pages/skill-detail.tsx`
 - `web/src/pages/dashboard.tsx`
 

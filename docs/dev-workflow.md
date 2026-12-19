@@ -1,6 +1,6 @@
 # Development Workflow
 
-This document describes the recommended workflow for developing SkillHub locally.
+This document describes the recommended workflow for developing DSHHub locally.
 
 ## Prerequisites
 
@@ -25,19 +25,27 @@ This starts:
 - Backend (Spring Boot) directly on your machine at http://localhost:8080
 - Frontend (Vite) directly on your machine at http://localhost:3000
 
-SkillHub now pins a shared Docker Compose project name for local development, so multiple git worktrees can reuse the same dependency containers instead of fighting over `5432`, `6379`, and `9000`.
+DSHHub now pins a shared Docker Compose project name for local development, so multiple git worktrees can reuse the same dependency containers instead of fighting over `5432`, `6379`, and `9000`.
 
 ### Backend restarts
 
 **Frontend:** Vite HMR is enabled by default. Save a file and the browser updates instantly.
 
-**Backend:** the local server now runs from a packaged Spring Boot jar instead of `spring-boot:run`. This avoids mixed classpaths across `skillhub-app`, `skillhub-auth`, `skillhub-domain`, and other sibling modules.
+**Backend:** the local server now runs from a packaged Spring Boot jar instead of `spring-boot:run`. This avoids mixed classpaths across `dshhub-app`, `dshhub-auth`, `dshhub-domain`, and other sibling modules.
 
 After editing backend code, restart the backend explicitly:
 
 ```bash
 make dev-server-restart
 ```
+
+`make dev-server-restart` only controls the backend that `make dev-all` started; its process
+tree is tracked in `.dev/server.pid`. The restart stops the whole tree, waits for the port to be
+released, rebuilds, starts a new JVM and only reports success once the new process answers
+`/actuator/health`. If `8080` is still served by a JVM that is not tracked (for example a
+foreground `make dev-server`), the command stops with an error instead of silently leaving the old
+backend running — stop that process, then retry. Build output goes to `.dev/server-build.log`; a
+build failure is printed there and the application log stays readable.
 
 If you are running the server in a foreground terminal instead of `make dev-all`, stop it and run `make dev-server` again. This rebuilds the backend modules before restart; duration depends on the machine and dependency cache.
 
@@ -73,6 +81,12 @@ or the Compose environment.
 | `make namespace-smoke`           | Run namespace workflow smoke test |
 | `make db-reset`                  | Reset database only              |
 
+`make dev-all-down` keeps the Compose volumes; `make dev-all-reset` deletes them. PostgreSQL
+credentials (`POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB`) are only applied by `initdb`
+on an **empty** data directory, so **changing them requires `make dev-all-reset`** — a retained
+volume keeps the old role, and the backend then fails with `password authentication failed`
+(28P01, returned even when the role does not exist). Nothing checks this at startup.
+
 ### Claude + Codex parallel workflow
 
 When two agents need to work in parallel, do not point both of them at the same checkout. Create isolated task worktrees instead:
@@ -86,7 +100,7 @@ That creates dedicated Claude, Codex, and integration worktrees as sibling direc
 After the one-time setup, switch to the integration worktree for the daily merge + verification loop:
 
 ```bash
-cd ../skillhub-integration-legal-pages
+cd ../dshhub-integration-legal-pages
 make parallel-up
 ```
 
@@ -97,7 +111,7 @@ Because all worktrees share the same local dependency project, you only need one
 If you need to inspect or resolve merge conflicts before starting the app, you can still split the flow manually:
 
 ```bash
-cd ../skillhub-integration-legal-pages
+cd ../dshhub-integration-legal-pages
 make parallel-sync
 make dev-all
 ```
@@ -182,11 +196,11 @@ make pr               # push + create PR
 
 ## Documentation changes
 
-The bilingual user-facing site lives in `docs/skillhub`; architecture and operator references live directly under `docs`. Keep Chinese and English workflows aligned and update the VitePress navigation when adding pages. Verify commands against the current source, not only older guides.
+The bilingual user-facing site lives in `docs/dshhub`; architecture and operator references live directly under `docs`. Keep Chinese and English workflows aligned and update the VitePress navigation when adding pages. Verify commands against the current source, not only older guides.
 
 ```bash
 # Install site dependencies from the repository lockfile
-npm --prefix docs/skillhub ci
+npm --prefix docs/dshhub ci
 make docs-build
 make docs-preview
 ```

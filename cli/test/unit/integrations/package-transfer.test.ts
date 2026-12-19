@@ -9,7 +9,7 @@ import { previewPackage } from '../../../src/integrations/package-transfer'
 import { InventoryStore } from '../../../src/stores/inventory-store'
 
 test('local import roundtrip preserves resources, isolates shared inventory and survives restart', async () => {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-transfer-')))
+  const home = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-transfer-')))
   try {
     const options = {stateDirectory: join(home, 'operations'), inventoryHome: join(home, 'shared')}
     let runtime = await openNativeRuntime(options)
@@ -78,7 +78,7 @@ test('local package seams reject market identities and forged metadata source', 
 })
 
 test('stale shared inventory claims prevent local import without modifying either source',async()=>{
-  const home=await realpath(await mkdtemp(join(tmpdir(),'skillhub-import-stale-')))
+  const home=await realpath(await mkdtemp(join(tmpdir(),'dshhub-import-stale-')))
   try {
     const options={stateDirectory:join(home,'operations'),inventoryHome:join(home,'shared')}
     const runtime=await openNativeRuntime(options)
@@ -97,7 +97,7 @@ test('stale shared inventory claims prevent local import without modifying eithe
 })
 
 test('native Registry install rejects a stale private local claim before network access',async()=>{
-  const home=await realpath(await mkdtemp(join(tmpdir(),'skillhub-market-stale-')))
+  const home=await realpath(await mkdtemp(join(tmpdir(),'dshhub-market-stale-')))
   try {
     const options={stateDirectory:join(home,'operations'),inventoryHome:join(home,'shared')}
     const runtime=await openNativeRuntime(options)

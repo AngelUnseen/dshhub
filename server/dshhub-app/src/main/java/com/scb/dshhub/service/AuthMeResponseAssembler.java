@@ -1,0 +1,32 @@
+package com.scb.dshhub.service;
+
+import com.scb.dshhub.auth.local.LocalCredentialRepository;
+import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.auth.settings.LocalAuthSettingsService;
+import com.scb.dshhub.dto.AuthMeResponse;
+import org.springframework.stereotype.Service;
+
+/**
+ * Builds the current-user API response with account capabilities derived from
+ * authoritative backend state.
+ */
+@Service
+public class AuthMeResponseAssembler {
+
+    private final LocalCredentialRepository localCredentialRepository;
+    private final LocalAuthSettingsService authSettings;
+
+    public AuthMeResponseAssembler(LocalCredentialRepository localCredentialRepository,
+                                   LocalAuthSettingsService authSettings) {
+        this.localCredentialRepository = localCredentialRepository;
+        this.authSettings = authSettings;
+    }
+
+    public AuthMeResponse from(PlatformPrincipal principal) {
+        return AuthMeResponse.from(
+                principal,
+                authSettings.current().passwordLoginEnabled()
+                        && localCredentialRepository.existsByUserId(principal.userId())
+        );
+    }
+}

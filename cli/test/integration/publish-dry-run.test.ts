@@ -24,7 +24,7 @@ async function login(env: { home: string }, registryUrl: string) {
 }
 
 async function makeTempDir(...files: Array<[string, string]>) {
-  const dir = await mkdtemp(join(tmpdir(), 'skillhub-dryrun-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dshhub-dryrun-'))
   for (const [name, content] of files) {
     await writeFile(join(dir, name), content)
   }

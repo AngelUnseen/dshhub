@@ -14,9 +14,9 @@ from context_pages import DEFAULT_LIMIT, page
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT = SCRIPT_DIR.parent.parent if SCRIPT_DIR.parent.name == '.trellis' else SCRIPT_DIR.parent
-DEFAULT_LIBRARY = ROOT / 'design-system/skillhub'
-PRIVATE_LIBRARY = ROOT / '.design_library/skillhub'
-REGISTRY = Path.home() / '.local/share/skillhub/design-library.json'
+DEFAULT_LIBRARY = ROOT / 'design-system/dshhub'
+PRIVATE_LIBRARY = ROOT / '.design_library/dshhub'
+REGISTRY = Path.home() / '.local/share/dshhub/design-library.json'
 
 
 def library_files(library):
@@ -145,7 +145,7 @@ def projection(library, refresh=False):
 def read(library, args):
     if not library.is_dir():
         raise ValueError('Design library not loaded. Place the selected library at '
-                         'design-system/skillhub/ or supply --library PATH. '
+                         'design-system/dshhub/ or supply --library PATH. '
                          'No design constraints were loaded.')
     if args.command == 'refresh':
         return projection(library, refresh=True)

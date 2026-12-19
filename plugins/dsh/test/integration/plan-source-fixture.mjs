@@ -17,7 +17,7 @@ export function apply(ctx, config) {
  return ()=>{clearTimeout(timer);abort.abort();};
 }
 async function run(ctx,root,signal) {
- assert.equal(await realpath(ctx.clientModules.clientPath('@astron-team/skillhub-dsh')),await realpath(join(root,'home/profiles/skillhub-m0/node_modules/@astron-team/skillhub-dsh/lib/client.js')));
+ assert.equal(await realpath(ctx.clientModules.clientPath('@scb/dshhub-dsh')),await realpath(join(root,'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh/lib/client.js')));
  const project=join(root,'conversation-install-'+randomUUID());
  await mkdir(project);
  const workspace=await ctx.workspaceRegistry.create(project);
@@ -51,7 +51,7 @@ async function run(ctx,root,signal) {
  await assert.rejects(ctx.sessionController.create({sessionId:created.sessionId,cwd:otherProject,agentPreset:'standard'}),
   error=>error.code==='session/conflict');
  assert.equal((await ctx.sessionController.resolveAgent(created.sessionId)).agent.session.header.cwd,project);
- const entries=[...ctx.loader.entries()].filter(entry=>entry.options.name==='@astron-team/skillhub-dsh');
+ const entries=[...ctx.loader.entries()].filter(entry=>entry.options.name==='@scb/dshhub-dsh');
  assert.equal(entries.length,1);const entry=entries[0];
  const originalConfig=structuredClone(entry.options.config);
  const plans=[];

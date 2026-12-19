@@ -8,7 +8,7 @@ function getAppBaseUrl(): string {
   if (typeof window === 'undefined') {
     return 'https://skill.xfyun.cn'
   }
-  const runtimeConfig = (window as unknown as Record<string, unknown>).__SKILLHUB_RUNTIME_CONFIG__ as { appBaseUrl?: string } | undefined
+  const runtimeConfig = (window as unknown as Record<string, unknown>).__DSHHUB_RUNTIME_CONFIG__ as { appBaseUrl?: string } | undefined
   return resolvePublicRegistryUrl(
     runtimeConfig?.appBaseUrl,
     `${window.location.protocol}//${window.location.host}`,

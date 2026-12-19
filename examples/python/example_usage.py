@@ -1,9 +1,9 @@
-"""Runnable examples for the SkillHub Python client.
+"""Runnable examples for the DSHHub Python client.
 
 Configure the target registry via environment variables:
 
-    export SKILLHUB_URL=https://skill.example.com
-    export SKILLHUB_TOKEN=<your-api-token>   # only needed for write operations
+    export DSHHUB_URL=https://skill.example.com
+    export DSHHUB_TOKEN=<your-api-token>   # only needed for write operations
 
 Then run:
 
@@ -16,7 +16,7 @@ from __future__ import annotations
 import os
 import sys
 
-from skillhub_client import SkillHubClient, SkillHubError
+from dshhub_client import DSHHubClient, DSHHubError
 
 
 def _pick(obj, *keys, default=None):
@@ -27,7 +27,7 @@ def _pick(obj, *keys, default=None):
     return default
 
 
-def demo_read(client: SkillHubClient) -> None:
+def demo_read(client: DSHHubClient) -> None:
     print(f"Searching {client.base_url} for skills matching 'email'...\n")
     result = client.search(keyword="email", size=5)
 
@@ -60,9 +60,9 @@ def demo_read(client: SkillHubClient) -> None:
         print(f"  downloaded -> {dest} ({size} bytes)")
 
 
-def demo_publish(client: SkillHubClient, zip_path: str, namespace: str) -> None:
+def demo_publish(client: DSHHubClient, zip_path: str, namespace: str) -> None:
     if not client.token:
-        sys.exit("Publishing requires SKILLHUB_TOKEN to be set.")
+        sys.exit("Publishing requires DSHHUB_TOKEN to be set.")
     print(f"Publishing {zip_path} to namespace '{namespace}'...")
     result = client.publish(zip_path, namespace)
     print(f"  published: {result}")
@@ -70,7 +70,7 @@ def demo_publish(client: SkillHubClient, zip_path: str, namespace: str) -> None:
 
 def main() -> None:
     try:
-        client = SkillHubClient()
+        client = DSHHubClient()
     except ValueError as exc:
         sys.exit(str(exc))
 
@@ -82,7 +82,7 @@ def main() -> None:
             demo_publish(client, args[1], args[2])
         else:
             demo_read(client)
-    except SkillHubError as exc:
+    except DSHHubError as exc:
         sys.exit(f"API error: {exc}")
 
 

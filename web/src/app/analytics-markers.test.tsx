@@ -40,9 +40,9 @@ describe('passive, caller-scoped analytics attributes', () => {
 
   it('marks only opted-in search forms and keeps typing/clear separate from submit', () => {
     const search = vi.fn()
-    const view = render(<SearchBar analyticsId="search.query.submit" onSearch={search} />)
+    const view = render(<SearchBar analyticsId="skill.query.submit" onSearch={search} />)
     const form = screen.getByRole('textbox').closest('form')!
-    expect(attr(form)).toBe('search.query.submit')
+    expect(attr(form)).toBe('skill.query.submit')
     expect(attr(screen.getByRole('button', { name: 'searchBar.button' }))).toBeNull()
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'not-an-analytics-field' } })
     fireEvent.click(screen.getByRole('button', { name: 'searchBar.clear' }))
@@ -53,7 +53,7 @@ describe('passive, caller-scoped analytics attributes', () => {
     expect(search).toHaveBeenCalledTimes(2)
     view.rerender(<SearchBar onSearch={search} />)
     expect(attr(form)).toBeNull()
-    view.rerender(<SearchBar analyticsId="search.query.submit" />)
+    view.rerender(<SearchBar analyticsId="skill.query.submit" />)
     expect(attr(form)).toBeNull()
   })
 
@@ -76,8 +76,8 @@ describe('passive, caller-scoped analytics attributes', () => {
   it.each(['en', 'zh'])('marks copy intents in %s without resource/command/prompt values', async language => {
     mocks.language = language
     mocks.copy.mockResolvedValue(undefined)
-    render(<InstallCommand namespace="fixture" slug="private-fixture" version="1.0" analyticsId="skill.command.copy" skillhubAnalyticsId="skill.command.skillhub.select" clawhubAnalyticsId="skill.command.clawhub.select" />)
-    expect(attr(screen.getByRole('tab', { name: 'skillDetail.installMethodSkillhub' }))).toBe('skill.command.skillhub.select')
+    render(<InstallCommand namespace="fixture" slug="private-fixture" version="1.0" analyticsId="skill.command.copy" dshhubAnalyticsId="skill.command.dshhub.select" clawhubAnalyticsId="skill.command.clawhub.select" />)
+    expect(attr(screen.getByRole('tab', { name: 'skillDetail.installMethodDshhub' }))).toBe('skill.command.dshhub.select')
     expect(attr(screen.getByRole('tab', { name: 'skillDetail.installMethodClawhub' }))).toBe('skill.command.clawhub.select')
     const copy = screen.getByRole('button', { name: 'copyButton.copy' })
     expect(attr(copy)).toBe('skill.command.copy')
@@ -142,12 +142,12 @@ describe('passive, caller-scoped analytics attributes', () => {
 
   it('pagination forwards intent to native controls, not its structural nav or disabled activation', () => {
     const change = vi.fn()
-    const view = render(<Pagination page={0} totalPages={3} onPageChange={change} analyticsId="search.results.paginate" />)
+    const view = render(<Pagination page={0} totalPages={3} onPageChange={change} analyticsId="skill.results.paginate" />)
     expect(attr(screen.getByRole('navigation'))).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'pagination.prev' }))
     expect(change).not.toHaveBeenCalled()
     const next = screen.getByRole('button', { name: 'pagination.next' })
-    expect(attr(next)).toBe('search.results.paginate')
+    expect(attr(next)).toBe('skill.results.paginate')
     fireEvent.click(next)
     expect(change).toHaveBeenCalledExactlyOnceWith(1)
     view.rerender(<Pagination page={0} totalPages={3} onPageChange={change} />)

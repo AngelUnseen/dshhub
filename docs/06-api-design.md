@@ -1,4 +1,4 @@
-# skillhub API 设计
+# dshhub API 设计
 
 ## 0. 标识类型约束
 
@@ -97,6 +97,13 @@ Token 错误保留原信封并增加 `errorCode`、`errorArgs`：缺能力为
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/v1/skills` | 搜索/列表（匿名仅返回 PUBLIC 技能） |
+| GET | `/api/web/plugins` | 搜索插件市场的公开插件，支持关键词、标签、排序和分页（市场列表只挂 web 前缀，与 `/api/web/skills` 同构） |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/file?path=...` | 读取插件版本的 README 快照（旧正文接口；`path` 只认包根 README 名，无 README 回 204）；其他文件使用下方 `/files` 接口 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/presentation` | 读取该版本冻结的自定义简介与概览（发布页更新时回填历史自定义内容）；权限与 `/file` 同一套闸门，未上架版本只对能管理的人开放；没有覆盖的字段为 `null`，不回落到包内容 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/overview` | 详情页读取选中版本冻结的有效概览（自定义覆盖优先，其次包内 `dsh.overview`）；不含 README 回退，权限与 `/presentation` 相同 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/files` | 详情页文件清单；使用详情页版本读取权限，返回文件条目及预览上限；历史版本从整包回退读取 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/files/content?path=...` | 详情页单文件文本预览；二进制文件仅返回类型信息，内容读取复核文件完整性 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/files/download?path=...` | 详情页单文件下载；使用相同版本与路径授权，保留文件读取审计 |
 | GET | `/api/v1/skills/{namespace}/{slug}` | 技能详情（PUBLIC 匿名可访问） |
 | GET | `/api/v1/skills/{namespace}/{slug}/versions` | 版本列表 |
 | GET | `/api/v1/skills/{namespace}/{slug}/versions/{version}` | 版本详情 |
@@ -112,6 +119,8 @@ Token 错误保留原信封并增加 `errorCode`、`errorArgs`：缺能力为
 | GET | `/api/v1/namespaces` | 公开命名空间列表 |
 | GET | `/api/v1/namespaces/{slug}` | 命名空间详情 |
 
+插件市场搜索使用查询参数 `q`、`namespace`、`label`、`include`、`sortBy`、`page` 和 `size`。重复传入 `label` 时匹配任一可筛选标签。传入 `include=labels` 时返回本页卡片的标签。响应数据包含 `items`、`total`、`page` 和 `size`。分页从 0 开始，默认每页 20 条，插件市场上限为 48 条。`sortBy` 支持 `newest`、`name` 和 `copyCount`。
+
 版本列表支持 `page`（从 0 开始）、`size` 和可选 `downloadableOnly`（缺省 `false`）。`true` 仅返回已发布、下载就绪且未撤回的版本，先过滤和排序后分页，`total` 为过滤后的数量。公开列表按发布时间倒序、空时间靠后，再按创建时间和 ID 倒序稳定排序。管理者缺省读取保留生命周期分组和未发布历史。过滤不探测对象存储，实际下载仍可能因文件缺失或网络错误失败。
 
 Public API 的可见性规则：
@@ -124,8 +133,8 @@ Public API 的可见性规则：
 ### 技能详情的公共页面地址
 
 `GET /api/v1/skills/{namespace}/{slug}` 的 `data.webUrl` 是可空的 URI 字符串，
-指向该技能的 SkillHub 网页详情，而非作者自定义外站地址，也不是 CLI `resolve` 响应字段。
-它只取自部署配置 `skillhub.public.base-url`（环境变量 `SKILLHUB_PUBLIC_BASE_URL`），
+指向该技能的 DSHHub 网页详情，而非作者自定义外站地址，也不是 CLI `resolve` 响应字段。
+它只取自部署配置 `dshhub.public.base-url`（环境变量 `DSHHUB_PUBLIC_BASE_URL`），
 不根据请求的 Host 或转发头推测地址，不改变技能原有访问权限。
 
 - 有效配置须为带主机的 HTTP(S) 地址，不能包含用户凭据、查询参数或片段。
@@ -135,8 +144,8 @@ Public API 的可见性规则：
 - 例如公开地址 `https://skills.example.com/portal/` 和技能 `team/demo`，
   返回 `https://skills.example.com/portal/space/team/demo`。
 
-实现与边界测试：[SkillWebUrls](../server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillWebUrls.java)、
-[SkillWebUrlsTest](../server/skillhub-app/src/test/java/com/iflytek/skillhub/service/SkillWebUrlsTest.java)。
+实现与边界测试：[SkillWebUrls](../server/dshhub-app/src/main/java/com/scb/dshhub/service/SkillWebUrls.java)、
+[SkillWebUrlsTest](../server/dshhub-app/src/test/java/com/scb/dshhub/service/SkillWebUrlsTest.java)。
 
 `GET /api/v1/skills/{namespace}/{slug}/versions/{version}` 的 `data` 字段除版本基础信息外，还必须包含：
 
@@ -154,7 +163,7 @@ Public API 的可见性规则：
 | GET | `/api/v1/auth/providers` | 可用的 OAuth Provider 列表（前端渲染登录按钮用） |
 | GET | `/api/v1/auth/methods` | 统一登录方式目录（密码/OAuth/direct/bootstrap 元数据） |
 | POST | `/api/v1/auth/direct/login` | 显式走直连认证 provider 的兼容登录入口（默认关闭） |
-| POST | `/api/v1/auth/session/bootstrap` | 显式尝试用外部被动会话换取 skillhub Session（默认关闭） |
+| POST | `/api/v1/auth/session/bootstrap` | 显式尝试用外部被动会话换取 dshhub Session（默认关闭） |
 
 `/api/v1/auth/providers` 响应示例：
 
@@ -216,7 +225,7 @@ Public API 的可见性规则：
 
 `/api/v1/auth/session/bootstrap` 协议约束：
 
-- 开源版默认关闭，需显式开启 `skillhub.auth.session-bootstrap.enabled=true`
+- 开源版默认关闭，需显式开启 `dshhub.auth.session-bootstrap.enabled=true`
 - 关闭时返回 `403`
 - provider 不存在时返回 `400`
 - 外部会话不存在或校验失败时返回 `401`
@@ -234,13 +243,15 @@ Public API 的可见性规则：
 
 `/api/v1/auth/direct/login` 协议约束：
 
-- 开源版默认关闭，需显式开启 `skillhub.auth.direct.enabled=true`
+- 开源版默认关闭，需显式开启 `dshhub.auth.direct.enabled=true`
 - 关闭时返回 `403`
 - provider 不存在时返回 `400`
 - 成功时返回与 `/api/v1/auth/me` 相同的用户结构，并建立标准 Session
 - `/api/v1/auth/local/login` 继续保留，作为现有本地账号入口
 
 ## 7.3 Authenticated API（需登录）
+
+个人工作台页面使用 `/api/web/me`。`/api/v1/me` 提供对应的版本化接口，各端点沿用各自的认证要求。插件列表和命名空间插件列表均要求登录会话。
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
@@ -252,8 +263,18 @@ Public API 的可见性规则：
 | GET | `/api/v1/skills/{skillId}/reviews/me` | 当前用户的评分与文字评价 |
 | PUT | `/api/v1/skills/{skillId}/reviews/me` | 新增或更新当前用户评价（`score` 1-5，`reviewText` 最长 2000） |
 | DELETE | `/api/v1/skills/{skillId}/reviews/me` | 删除文字评价并保留星级评分 |
-| GET | `/api/v1/me/stars` | 我的收藏列表 |
-| GET | `/api/v1/me/skills` | 我发布的技能列表 |
+| GET | `/api/v1/me/stars`、`/api/web/me/stars` | 我的收藏列表 |
+| GET | `/api/v1/me/skills`、`/api/web/me/skills` | 我发布的技能列表 |
+| GET | `/api/v1/me/subscriptions`、`/api/web/me/subscriptions` | 我的订阅列表 |
+| GET | `/api/v1/me/plugins`、`/api/web/me/plugins` | 我提交的插件列表 |
+
+“我的插件”要求登录，按可信身份查询本人提交的插件，包含未上架状态。
+查询参数为 `page`（默认 0）、`size`（默认 10，上限 48）以及可选的 `q`（关键词）、`namespace`（命名空间 slug）和 `filter`（与「我的技能」统一：`ALL`、`PENDING_REVIEW`、`PUBLISHED`、`REJECTED`、`ARCHIVED`、`HIDDEN`；空值或非法值按 `ALL` 处理）。
+筛选条件可组合，在分页前应用；省略 `filter` 时查询全部状态。插件状态到统一筛选值的映射为 `PENDING → PENDING_REVIEW`、`LISTED → PUBLISHED`、`BLOCKED → REJECTED`、`REMOVED → ARCHIVED`、`HIDDEN → HIDDEN`；`DRAFT` 只在 `ALL` 中出现。
+响应为 `PageResponse<PluginSummaryResponse>`，包含 `items`、`total`、`page`、`size`。
+个人摘要按需附带 `awaitingPublishVersion` 和 `publishError`，用于显示待发布版本和重试失败原因。
+
+空间管理页使用 `GET /api/web/plugins?namespace={slug}` 搜索（市场与空间列表共用同一端点）。对该空间的成员，服务端按插件可见性筛选，并在结果项的 `management` 字段返回生命周期、索引状态与管理能力。其他调用方只获得公开市场结果。搜索支持关键词、标签和分页，`include` 仅支持 `labels`。
 
 收藏与评分同样支持 `/api/web` 路由。上述 `GET` / `PUT star`、`GET` / `PUT rating`
 在读取状态或写入前，按技能详情的对象可见性策略检查当前用户、空间角色和平台角色。
@@ -369,13 +390,13 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 
 ### ClawHub CLI 协议兼容层
 
-一期不仅提供 skillhub 自有 CLI API，还必须暴露一组兼容 ClawHub CLI 的 registry API。
+一期不仅提供 dshhub 自有 CLI API，还必须暴露一组兼容 ClawHub CLI 的 registry API。
 
-- 目标：让现有 ClawHub CLI 可通过配置 registry base URL 直接对接 skillhub
+- 目标：让现有 ClawHub CLI 可通过配置 registry base URL 直接对接 dshhub
 - 范围：一期聚焦覆盖 ClawHub CLI 所依赖的核心接口：查询、版本解析、下载、发布、whoami
-- 要求：兼容层优先保持 ClawHub CLI 既有请求/响应语义；若内部领域模型不同，通过 adapter 层完成协议转换，而不是要求客户端适配 skillhub 私有协议
+- 要求：兼容层优先保持 ClawHub CLI 既有请求/响应语义；若内部领域模型不同，通过 adapter 层完成协议转换，而不是要求客户端适配 dshhub 私有协议
 - 要求：兼容层纳入 OpenAPI 或独立兼容协议文档，并作为正式对外契约维护
-- 要求：兼容层与 skillhub 自有 `/api/v1/**` 并存，二者共享同一套权限、审计、限流与领域服务
+- 要求：兼容层与 dshhub 自有 `/api/v1/**` 并存，二者共享同一套权限、审计、限流与领域服务
 - 非目标：前端页面不直接依赖兼容层；兼容层用于服务已有 ClawHub CLI 和相关自动化脚本
 
 兼容层最少需要覆盖的能力类别：
@@ -385,7 +406,7 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 - Publish workflow：包上传与发布结果返回
 - Integrity check：版本存在性校验、摘要/哈希比对、whoami/token 上下文确认
 
-如 ClawHub CLI 的现有协议与 skillhub 自有接口存在差异，文档以“兼容 ClawHub CLI 协议”为准，skillhub 内部 API 可继续保持当前风格。
+如 ClawHub CLI 的现有协议与 dshhub 自有接口存在差异，文档以“兼容 ClawHub CLI 协议”为准，dshhub 内部 API 可继续保持当前风格。
 
 ## 7.6 Admin API（需对应平台角色）
 
@@ -418,6 +439,7 @@ Admin API 按最小权限拆分，不再统一要求 SUPER_ADMIN：
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/v1/admin/users` | 用户列表 |
+| POST | `/api/v1/admin/users` | 创建本地账号（用户名、密码必填，邮箱可选；默认 USER 角色，状态 ACTIVE） |
 | GET | `/api/v1/admin/users/{id}` | 用户详情 |
 | PUT | `/api/v1/admin/users/{id}/role` | 修改用户角色（USER_ADMIN 不可分配 SUPER_ADMIN，也不可修改已有 SUPER_ADMIN 的角色状态） |
 | POST | `/api/v1/admin/users/{id}/approve` | 审批待准入用户 |
@@ -605,7 +627,7 @@ Parts:
 - 响应返回时将内部坐标转换为 canonical slug
 - 兼容层不暴露 namespace 概念，对 ClawHub CLI 透明
 - 发布时如果 canonical slug 包含 `--`，解析为团队空间发布；否则发布到全局空间
-- 兼容层的认证复用 skillhub Bearer Token 体系，ClawHub CLI 通过登录或配置 token 后即可使用
+- 兼容层的认证复用 dshhub Bearer Token 体系，ClawHub CLI 通过登录或配置 token 后即可使用
 
 ## 7.11 Rate Limiting
 
@@ -647,5 +669,33 @@ Parts:
 ### OpenAPI 文档分离
 
 生成两份独立的 OpenAPI spec：
-- `openapi-native.json`：skillhub Native API，用于前端 SDK 生成
+- `openapi-native.json`：dshhub Native API，用于前端 SDK 生成
 - `openapi-compat-clawhub.json`：ClawHub 兼容层 API，用于兼容性测试和文档
+
+### 插件头像独立维护
+
+- `POST /api/web/plugins/{namespace}/{slug}/avatar`：JSON 请求体为 `{ "uploadId": "..." }`，消费当前用户通过 `/plugins/avatar-uploads` 暂存的未过期、未消费头像，直接替换当前头像。
+- `DELETE /api/web/plugins/{namespace}/{slug}/avatar`：清除当前头像；无头像时重复调用成功，不重复记录删除审计。
+- 两个接口同时提供 `/api/v1/plugins` 前缀，沿用统一响应信封。仅插件所有者可操作；沿用团队退出后的只读约束，归档或隐藏的插件不可操作。
+- 独立操作不创建插件版本或审核任务，成功后立即生效，分别记录 `SUBMIT_PLUGIN_AVATAR`、`DELETE_PLUGIN_AVATAR` 审计并标记插件索引需要刷新。随新版本提交的头像仍在版本上架后生效。
+- 保存与随版本上架生效的头像都使用新的不可变图标对象键 `dsh/icons/{16hex}.png`；包内声明的 icon 仅在插件尚无头像时以固定键 `dsh/icons/{pluginKey}.{ext}` 兜底。数据库事务失败时清理新对象，提交后清理已消费的私有暂存与被替换的旧公开图标，清理失败进入现有插件对象清理补偿通道。清除头像会清空指针并删除当前公开图标，历史版本资产不保留对象。
+
+### 插件更新发布的目标保护与头像动作
+
+- `POST /api/web/plugins/{namespace}/publish` 新增两个可选参数：`expectedSlug`、`expectedPackageName`。带任一参数时，服务端在解析包之后、受理之前比对包坐标，不一致直接 400，不创建版本、不落对象——用于防止「更新 A 插件」时误传 B 的包。
+- `avatarAction` 增加 `REMOVE`：只允许在更新场景出现，且与 `avatarUploadId` 互斥（`REPLACE` 必须带、其余必须不带）。
+- `REMOVE` 冻结在版本上（`sourcePayload.avatarAction = REMOVE`），在该版本上架（同步上架 / 审核通过直接上架 / 代发完成）时清空 `plugin.active_avatar_id`，并抑制包内图标的兜底写入；否则删除会被新包的图标立刻覆盖回来。
+- 版本详情与版本列表仍不解释 `avatarAction`：它只影响上架那一刻的头像落点，不是版本展示字段。
+
+### 插件包预检（与技能侧 `package-preview` 同构）
+
+- `POST /api/web/plugins/package-preview`（同时提供 `/api/v1/plugins/package-preview`）取代原 `POST /api/web/plugins/preview`：包文件传 `file`，Git 传 `gitUrl`，两者互斥且必须提供一个（同时给时 Git 优先）。`file` **只收 tarball**（`npm pack` 产出的 `.tgz` / `.tar.gz`）：作者手上现成的产物就是它，平台也只分发 tarball，所以不存在需要同时维护的第二条上传口径。载体按**字节头**判定（`1f 8b` 为 gzip），不认文件名后缀：`.tgz` 的 MIME 在浏览器里不稳定。
+  - **ZIP 被拒**（`PLUGIN_PACKAGE_TGZ_REQUIRED`，reason `ZIP_NOT_ACCEPTED`）：一个合法 zip 不是「包不安全」，不该落进 `PLUGIN_ARCHIVE_UNSAFE` 的「包含不安全的路径或链接」。作者要做的只是 `npm pack`，这条码给出的是那一步。
+  - 认不出字节头的输入（`.rar`/`.7z`、误传的源码文件）仍是 `PLUGIN_ARCHIVE_UNSAFE` / `UNREADABLE`。
+- 响应收敛为包内自带的六个平铺字段：`name`、`displayName`、`description`、`shortDescription`、`overview`、`version`。不再返回 `passed`、`errors`、`warnings`、`sha512`、`packageName`、`sourceType`、`entryCount`、`uncompressedBytes`、`resolved`、`presentation`，也没有任何嵌套报告结构：预检不落指纹、不记来源，写权限与去重都在受理时判定。
+- `overview` 与发布受理共用同一条回落链：包内 `dsh.overview` 优先，其次包根目录 README 正文（按 README 上限取快照、再截到概览上限 20 000 字符）。这一层必须由服务端做——Git 来源的包在浏览器里拿不到 README；技能侧则由前端解压读 `SKILL.md` 补齐，两条实现各自完成同一件事，预检响应形状保持不变。
+- 包不合规不再以「200 + `passed=false`」返回，而是 400 `error.plugin.publish.package.invalid`，`msg` 为本地化文案、`details` 不带字段级报告。覆盖：缺根目录 `package.json`、清单不可解析、缺 `dsh.bundle` 声明、`dsh.bundle.patch` 声明的文件不存在、补丁 YAML 不是「操作 → 目标模块」的结构（操作只认 `insert` / `override` / `remove` / `disabled`）、`engines.dsh` 版本范围非法、**清单声明的入口文件不在包内**（`exports["."]` 及其 `default` 条件、`main`、`dsh.main` 三处声明都要落地）。
+  - 入口这一条针对「把源码树当包传上来」：`package.json` 的 `exports` 指着 `./lib/index.js`，包里却只有 `src/`。受理放过、扫描才发现，用户要等一个恢复窗口才知道原因，所以必须在受理就拒绝，并在错误句子里直接写明「先构建、传构建产物」。`exports` 的子路径（`./client`、`./types`）不是根入口，缺了不拒包。
+- `dsh.bundle.patch` 支持单个路径或有序路径数组，只按声明路径检查实际文件，不再固定要求根目录 `cordis.patch.yml`。
+- 需要用户确认的预检提示不随预检下发：受理时若仍有未确认提示，返回 400 `PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED`，`details.unconfirmed` 为提示码数组；前端展示清单，用户确认后带 `confirmWarnings` 重发同一次受理请求。
+- 受理（`POST /plugins/{namespace}/publish`）复用同一套包校验：先解析一次 `package.json`，再让校验器与建版本共用这次解析结果。

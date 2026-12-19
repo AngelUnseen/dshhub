@@ -1,6 +1,6 @@
-# SkillHub 内置优质 Skills 建设计划
+# DSHHub 内置优质 Skills 建设计划
 
-> 目标：为 SkillHub 默认内置 30～50 个优质 Skill，让开发者部署完成后立即有一批覆盖工作与生活的实用内容可以发现、安装和使用。
+> 目标：为 DSHHub 默认内置 30～50 个优质 Skill，让开发者部署完成后立即有一批覆盖工作与生活的实用内容可以发现、安装和使用。
 >
 > 更新日期：2026-07-30
 >
@@ -12,7 +12,7 @@
 
 ## 1. 要做什么
 
-SkillHub 已经支持通过 manifest 将远程 Skill 包同步到 `@global`。这项工作不再建设新的分发
+DSHHub 已经支持通过 manifest 将远程 Skill 包同步到 `@global`。这项工作不再建设新的分发
 系统，而是直接利用现有能力补充内容：
 
 1. 收集一批成熟、实用的 Skill。
@@ -20,18 +20,18 @@ SkillHub 已经支持通过 manifest 将远程 Skill 包同步到 `@global`。�
 3. 将审查后源码、来源和回归用例纳入开源仓库。
 4. 确定性打包并上传官方云存储。
 5. 将不可变 URL 和制品 SHA-256 加入
-   `server/skillhub-app/src/main/resources/builtin-skills/manifest.json`。
-6. 随 SkillHub 默认部署同步到 `@global`。
+   `server/dshhub-app/src/main/resources/builtin-skills/manifest.json`。
+6. 随 DSHHub 默认部署同步到 `@global`。
 
-目标总量为 30～50 个。当前已有的 `skillhub-hello` 和 `agentguard` 也需要重新检查，通过质量
+目标总量为 30～50 个。当前已有的 `dshhub-hello` 和 `agentguard` 也需要重新检查，通过质量
 标准后才计入目标数量。
 
-这里的“开箱即用”是指 Skill 在部署完成后已经存在于 SkillHub 注册中心，用户可以直接查看和
+这里的“开箱即用”是指 Skill 在部署完成后已经存在于 DSHHub 注册中心，用户可以直接查看和
 安装；不会自动安装到用户的 Agent，也不会自动执行。
 
 ## 2. Skill 组合
 
-部署 SkillHub 的人通常是开发者或平台管理员，但内置 Skill 的使用者和使用场景不应局限于研发。
+部署 DSHHub 的人通常是开发者或平台管理员，但内置 Skill 的使用者和使用场景不应局限于研发。
 内容组合应同时覆盖日常生活、办公协作、学习研究、旅行活动和专业工作，让新实例具备通用价值。
 最终数量不必严格平均，但要避免全部集中在同一类。
 
@@ -55,9 +55,9 @@ SkillHub 已经支持通过 manifest 将远程 Skill 包同步到 `@global`。�
 1. 已经在真实工作或生活场景中使用过的内部或社区 Skill。
 2. 有清晰开源许可证、维护记录和实际用户的公开 Skill，优先从 Awesome Copilot、
    OpenClaw、Anthropic、Education Agent Skills 和 Mercury 等可追溯上游仓库逐项筛选。
-3. 针对缺失的高频场景，由 SkillHub 团队整理或开发。
+3. 针对缺失的高频场景，由 DSHHub 团队整理或开发。
 
-使用第三方 Skill 时必须保留原作者、来源链接和许可证，不将第三方内容伪装成 SkillHub 原创。
+使用第三方 Skill 时必须保留原作者、来源链接和许可证，不将第三方内容伪装成 DSHHub 原创。
 不接受付费预装、广告 Skill 或只有产品宣传作用的内容。
 
 可以先建立 60～80 个候选池，再从中筛选 30～50 个正式内置。候选数量不是目标，最终质量才是。
@@ -91,7 +91,7 @@ Catalog 按单个 Skill 的许可证筛选。Anthropic 的 `docx`、`pdf`、`ppt
 - 未经用户确认自动下单、付款、预订、发布内容或发送消息。
 - 依赖已经失效的工具、链接或服务。
 - 无法通过真实任务复现。
-- 长期无人维护，且 SkillHub 团队也不准备接管。
+- 长期无人维护，且 DSHHub 团队也不准备接管。
 
 ## 5. 上架流程
 
@@ -128,7 +128,7 @@ Catalog 按单个 Skill 的许可证筛选。Anthropic 的 `docx`、`pdf`、`ppt
 ### 第二批：扩充到 30 个
 
 - 补齐办公、写作、学习、旅行、数据分析和专业工作场景。
-- 对旅行和日常生活等公开候选较弱的场景，适配合适上游或由 SkillHub 维护少量原创 Skill。
+- 对旅行和日常生活等公开候选较弱的场景，适配合适上游或由 DSHHub 维护少量原创 Skill。
 - 清理第一批中实际效果不佳或维护困难的 Skill。
 - 30 个全部通过干净环境安装和调用检查后，作为首个正式目标发布。
 
@@ -169,4 +169,4 @@ Catalog 按单个 Skill 的许可证筛选。Anthropic 的 `docx`、`pdf`、`ppt
 - 不为了数量批量生成、复制或搬运低质量 Skill。
 
 本项工作的重点就是：选出 30～50 个真正有用的 Skill，检查好、维护好，并通过现有内置机制
-随 SkillHub 默认提供。
+随 DSHHub 默认提供。

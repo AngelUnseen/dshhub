@@ -16,7 +16,7 @@
 
 ## 项目经验：Maven 多模块旧缓存
 
-仅在 app 下执行 `./mvnw -pl skillhub-app clean test` 可能使用本地仓库中陈旧的依赖产物，出现误导性的符号或签名不匹配。
+仅在 app 下执行 `./mvnw -pl dshhub-app clean test` 可能使用本地仓库中陈旧的依赖产物，出现误导性的符号或签名不匹配。
 使用仓库 `make test-backend-app`（含依赖模块）或更广的 `make test-backend`；故障排查先确认实际构建模块，不能通过改业务代码迎合旧产物。
 命令实现以 [Makefile](../../../Makefile) 为准。
 

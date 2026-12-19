@@ -31,7 +31,7 @@ function getRegistryUrl(): string {
   }
 
   return resolvePublicRegistryUrl(
-    window.__SKILLHUB_RUNTIME_CONFIG__?.appBaseUrl,
+    window.__DSHHUB_RUNTIME_CONFIG__?.appBaseUrl,
     `${window.location.protocol}//${window.location.host}`,
   )
 }
@@ -158,7 +158,7 @@ function CliAccessPanel() {
             <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
             <span className="h-3 w-3 rounded-full bg-[#28c840]" />
           </div>
-          <span className="ml-2 font-mono text-xs text-muted-foreground">Terminal — {settings.siteName ?? 'skillhub'}</span>
+          <span className="ml-2 font-mono text-xs text-muted-foreground">Terminal — {settings.siteName ?? 'dshhub'}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="font-mono text-[10px] text-muted-foreground">zsh</span>
@@ -174,10 +174,10 @@ function CliAccessPanel() {
           <div className="flex items-start gap-2">
             <span className="select-none font-bold text-emerald-600 dark:text-emerald-400">$</span>
             <div className="flex-1">
-              <span className="text-neutral-800 dark:text-neutral-200">npx -y @astron-team/skillhub@0.1.12 --version</span>
+              <span className="text-neutral-800 dark:text-neutral-200">npx -y @scb/dshhub@0.1.12 --version</span>
               <button data-analytics-id="guide.command.copy"
                 type="button"
-                onClick={() => handleCopy('npx -y @astron-team/skillhub@0.1.12 --version', 0)}
+                onClick={() => handleCopy('npx -y @scb/dshhub@0.1.12 --version', 0)}
                 className="ml-2 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground align-middle transition-[color,background-color,transform] hover:bg-neutral-100 hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-neutral-800"
               >
                 {copiedIdx === 0 ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
@@ -185,7 +185,7 @@ function CliAccessPanel() {
               </button>
             </div>
           </div>
-          <div className="pl-5 text-muted-foreground">SkillHub CLI 0.1.12</div>
+          <div className="pl-5 text-muted-foreground">DSHHub CLI 0.1.12</div>
         </div>
 
         {/* Search */}
@@ -193,10 +193,10 @@ function CliAccessPanel() {
           <div className="flex items-start gap-2">
             <span className="select-none font-bold text-emerald-600 dark:text-emerald-400">$</span>
             <div className="flex-1">
-              <span className="text-neutral-800 dark:text-neutral-200">npx -y @astron-team/skillhub@0.1.12 search weather \</span>
+              <span className="text-neutral-800 dark:text-neutral-200">npx -y @scb/dshhub@0.1.12 search weather \</span>
               <button data-analytics-id="guide.command.copy"
                 type="button"
-                onClick={() => handleCopy(`npx -y @astron-team/skillhub@0.1.12 search weather --registry ${registryUrl} --limit 5`, 1)}
+                onClick={() => handleCopy(`npx -y @scb/dshhub@0.1.12 search weather --registry ${registryUrl} --limit 5`, 1)}
                 className="ml-2 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground align-middle transition-[color,background-color,transform] hover:bg-neutral-100 hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-neutral-800"
               >
                 {copiedIdx === 1 ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
@@ -232,10 +232,10 @@ function CliAccessPanel() {
           <div className="flex items-start gap-2">
             <span className="select-none font-bold text-emerald-600 dark:text-emerald-400">$</span>
             <div className="flex-1">
-              <span className="text-neutral-800 dark:text-neutral-200">npx -y @astron-team/skillhub@0.1.12 install @global/weather \</span>
+              <span className="text-neutral-800 dark:text-neutral-200">npx -y @scb/dshhub@0.1.12 install @global/weather \</span>
               <button data-analytics-id="guide.command.copy"
                 type="button"
-                onClick={() => handleCopy(`npx -y @astron-team/skillhub@0.1.12 install @global/weather --dir ./skills --registry ${registryUrl}`, 2)}
+                onClick={() => handleCopy(`npx -y @scb/dshhub@0.1.12 install @global/weather --dir ./skills --registry ${registryUrl}`, 2)}
                 className="ml-2 inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground align-middle transition-[color,background-color,transform] hover:bg-neutral-100 hover:text-foreground active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-neutral-800"
               >
                 {copiedIdx === 2 ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}

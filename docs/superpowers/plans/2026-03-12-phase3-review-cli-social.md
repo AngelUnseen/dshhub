@@ -41,7 +41,7 @@
 ### Task 1: 数据库迁移脚本
 
 **Files:**
-- Create: `server/skillhub-app/src/main/resources/db/migration/V3__phase3_review_social_tables.sql`
+- Create: `server/dshhub-app/src/main/resources/db/migration/V3__phase3_review_social_tables.sql`
 
 - [ ] **Step 1: 创建数据库迁移脚本**
 
@@ -138,13 +138,13 @@ CREATE INDEX idx_idempotency_record_status_created ON idempotency_record(status,
 
 - [ ] **Step 4: 验证表结构**
 
-运行：`psql -d skillhub -c "\d review_task"`
+运行：`psql -d dshhub -c "\d review_task"`
 预期：显示表结构，包含 partial unique index
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/resources/db/migration/V3__phase3_review_social_tables.sql
+git add server/dshhub-app/src/main/resources/db/migration/V3__phase3_review_social_tables.sql
 git commit -m "feat(db): add Phase 3 database migration
 
 - Add review_task table with partial unique index
@@ -156,16 +156,16 @@ git commit -m "feat(db): add Phase 3 database migration
 ### Task 2: 审核流程领域实体
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTask.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTaskStatus.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionRequest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTask.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTaskStatus.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/PromotionRequest.java`
 
 - [ ] **Step 1: 创建 ReviewTaskStatus 枚举**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTaskStatus.java`:
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTaskStatus.java`:
 
 ```java
-package com.iflytek.skillhub.domain.review;
+package com.iflytek.dshhub.domain.review;
 
 public enum ReviewTaskStatus {
     PENDING,
@@ -176,10 +176,10 @@ public enum ReviewTaskStatus {
 
 - [ ] **Step 2: 创建 ReviewTask 实体**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTask.java`:
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTask.java`:
 
 ```java
-package com.iflytek.skillhub.domain.review;
+package com.iflytek.dshhub.domain.review;
 
 import jakarta.persistence.*;
 import java.time.Instant;
@@ -250,10 +250,10 @@ public class ReviewTask {
 
 - [ ] **Step 3: 创建 PromotionRequest 实体**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionRequest.java`:
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/PromotionRequest.java`:
 
 ```java
-package com.iflytek.skillhub.domain.review;
+package com.iflytek.dshhub.domain.review;
 
 import jakarta.persistence.*;
 import java.time.Instant;
@@ -341,7 +341,7 @@ public class PromotionRequest {
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/
 git commit -m "feat(domain): add review entities
 
 - Add ReviewTaskStatus enum
@@ -352,17 +352,17 @@ git commit -m "feat(domain): add review entities
 ### Task 3: Repository 层实现
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTaskRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/ReviewTaskJpaRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionRequestRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/PromotionRequestJpaRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTaskRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/ReviewTaskJpaRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/PromotionRequestRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/PromotionRequestJpaRepository.java`
 
 - [ ] **Step 1: 创建 ReviewTaskRepository 接口**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTaskRepository.java`:
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTaskRepository.java`:
 
 ```java
-package com.iflytek.skillhub.domain.review;
+package com.iflytek.dshhub.domain.review;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -382,14 +382,14 @@ public interface ReviewTaskRepository {
 
 - [ ] **Step 2: 创建 ReviewTaskJpaRepository 实现**
 
-创建 `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/ReviewTaskJpaRepository.java`:
+创建 `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/ReviewTaskJpaRepository.java`:
 
 ```java
-package com.iflytek.skillhub.infra.jpa;
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.review.ReviewTask;
-import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
-import com.iflytek.skillhub.domain.review.ReviewTaskStatus;
+import com.iflytek.dshhub.domain.review.ReviewTask;
+import com.iflytek.dshhub.domain.review.ReviewTaskRepository;
+import com.iflytek.dshhub.domain.review.ReviewTaskStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -429,10 +429,10 @@ public interface ReviewTaskJpaRepository extends JpaRepository<ReviewTask, Long>
 
 - [ ] **Step 3: 创建 PromotionRequestRepository 接口和实现**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionRequestRepository.java`:
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/PromotionRequestRepository.java`:
 
 ```java
-package com.iflytek.skillhub.domain.review;
+package com.iflytek.dshhub.domain.review;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -448,14 +448,14 @@ public interface PromotionRequestRepository {
 }
 ```
 
-创建 `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/PromotionRequestJpaRepository.java`:
+创建 `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/PromotionRequestJpaRepository.java`:
 
 ```java
-package com.iflytek.skillhub.infra.jpa;
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.review.PromotionRequest;
-import com.iflytek.skillhub.domain.review.PromotionRequestRepository;
-import com.iflytek.skillhub.domain.review.ReviewTaskStatus;
+import com.iflytek.dshhub.domain.review.PromotionRequest;
+import com.iflytek.dshhub.domain.review.PromotionRequestRepository;
+import com.iflytek.dshhub.domain.review.ReviewTaskStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -501,8 +501,8 @@ public interface PromotionRequestJpaRepository extends JpaRepository<PromotionRe
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/*Repository.java
-git add server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/*Repository.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/*Repository.java
+git add server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/*Repository.java
 git commit -m "feat(repo): add review repositories
 
 - Add ReviewTaskRepository with optimistic lock update
@@ -513,18 +513,18 @@ git commit -m "feat(repo): add review repositories
 ### Task 4: 审核权限检查器
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewPermissionChecker.java`
-- Create: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/review/ReviewPermissionCheckerTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewPermissionChecker.java`
+- Create: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/review/ReviewPermissionCheckerTest.java`
 
 - [ ] **Step 1: 编写权限检查器测试**
 
 创建测试文件，验证权限逻辑：
 
 ```java
-package com.iflytek.skillhub.domain.review;
+package com.iflytek.dshhub.domain.review;
 
-import com.iflytek.skillhub.domain.namespace.NamespaceRole;
-import com.iflytek.skillhub.domain.namespace.NamespaceType;
+import com.iflytek.dshhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.namespace.NamespaceType;
 import org.junit.jupiter.api.Test;
 import java.util.Map;
 import java.util.Set;
@@ -588,13 +588,13 @@ class ReviewPermissionCheckerTest {
 
 - [ ] **Step 3: 实现权限检查器**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewPermissionChecker.java`:
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewPermissionChecker.java`:
 
 ```java
-package com.iflytek.skillhub.domain.review;
+package com.iflytek.dshhub.domain.review;
 
-import com.iflytek.skillhub.domain.namespace.NamespaceRole;
-import com.iflytek.skillhub.domain.namespace.NamespaceType;
+import com.iflytek.dshhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.namespace.NamespaceType;
 import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.Set;
@@ -647,8 +647,8 @@ public class ReviewPermissionChecker {
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewPermissionChecker.java
-git add server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/review/ReviewPermissionCheckerTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewPermissionChecker.java
+git add server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/review/ReviewPermissionCheckerTest.java
 git commit -m "feat(review): add permission checker with tests
 
 - Implement ReviewPermissionChecker
@@ -660,15 +660,15 @@ git commit -m "feat(review): add permission checker with tests
 ### Task 5: 审核服务实现（核心逻辑）
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewService.java`
-- Create: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/review/ReviewServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewService.java`
+- Create: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/review/ReviewServiceTest.java`
 
 由于篇幅限制，这里提供关键方法的实现框架：
 
 - [ ] **Step 1: 创建 ReviewService 接口**
 
 ```java
-package com.iflytek.skillhub.domain.review;
+package com.iflytek.dshhub.domain.review;
 
 public interface ReviewService {
     ReviewTask submitReview(Long skillVersionId, Long namespaceId, String userId);
@@ -700,18 +700,18 @@ git commit -m "feat(review): implement review service
 ### Task 6: PromotionService（提升流程服务）
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionRequest.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionRequestRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionStatus.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/service/PromotionService.java`
-- Create: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/promotion/service/PromotionServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionRequest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionRequestRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionStatus.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/service/PromotionService.java`
+- Create: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/promotion/service/PromotionServiceTest.java`
 
 - [ ] **Step 1: 创建 PromotionStatus 枚举**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionStatus.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionStatus.java`：
 
 ```java
-package com.iflytek.skillhub.domain.promotion;
+package com.iflytek.dshhub.domain.promotion;
 
 public enum PromotionStatus {
     PENDING,
@@ -723,10 +723,10 @@ public enum PromotionStatus {
 
 - [ ] **Step 2: 创建 PromotionRequest 实体**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionRequest.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionRequest.java`：
 
 ```java
-package com.iflytek.skillhub.domain.promotion;
+package com.iflytek.dshhub.domain.promotion;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -886,10 +886,10 @@ public class PromotionRequest {
 
 - [ ] **Step 3: 创建 PromotionRequestRepository**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionRequestRepository.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionRequestRepository.java`：
 
 ```java
-package com.iflytek.skillhub.domain.promotion;
+package com.iflytek.dshhub.domain.promotion;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -915,18 +915,18 @@ public interface PromotionRequestRepository extends JpaRepository<PromotionReque
 
 - [ ] **Step 4: 创建 PromotionService**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/service/PromotionService.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/service/PromotionService.java`：
 
 ```java
-package com.iflytek.skillhub.domain.promotion.service;
+package com.iflytek.dshhub.domain.promotion.service;
 
-import com.iflytek.skillhub.domain.event.PromotionApprovedEvent;
-import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.promotion.PromotionRequest;
-import com.iflytek.skillhub.domain.promotion.PromotionRequestRepository;
-import com.iflytek.skillhub.domain.promotion.PromotionStatus;
-import com.iflytek.skillhub.domain.skill.*;
+import com.iflytek.dshhub.domain.event.PromotionApprovedEvent;
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.promotion.PromotionRequest;
+import com.iflytek.dshhub.domain.promotion.PromotionRequestRepository;
+import com.iflytek.dshhub.domain.promotion.PromotionStatus;
+import com.iflytek.dshhub.domain.skill.*;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -1162,10 +1162,10 @@ public class PromotionService {
 
 - [ ] **Step 5: 创建 PromotionApprovedEvent**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/PromotionApprovedEvent.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/PromotionApprovedEvent.java`：
 
 ```java
-package com.iflytek.skillhub.domain.event;
+package com.iflytek.dshhub.domain.event;
 
 public record PromotionApprovedEvent(
         Long promotionId,
@@ -1177,17 +1177,17 @@ public record PromotionApprovedEvent(
 
 - [ ] **Step 6: 编写 PromotionService 测试**
 
-创建 `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/promotion/service/PromotionServiceTest.java`：
+创建 `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/promotion/service/PromotionServiceTest.java`：
 
 ```java
-package com.iflytek.skillhub.domain.promotion.service;
+package com.iflytek.dshhub.domain.promotion.service;
 
-import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.promotion.PromotionRequest;
-import com.iflytek.skillhub.domain.promotion.PromotionRequestRepository;
-import com.iflytek.skillhub.domain.promotion.PromotionStatus;
-import com.iflytek.skillhub.domain.skill.*;
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.promotion.PromotionRequest;
+import com.iflytek.dshhub.domain.promotion.PromotionRequestRepository;
+import com.iflytek.dshhub.domain.promotion.PromotionStatus;
+import com.iflytek.dshhub.domain.skill.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1317,31 +1317,31 @@ class PromotionServiceTest {
 ### Task 7: ReviewController + PromotionController（审核和提升 REST API）
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/ReviewController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/PromotionController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ReviewTaskRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ReviewTaskResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ReviewActionRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PromotionRequestDto.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PromotionResponseDto.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PromotionActionRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/ReviewController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/PromotionController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ReviewTaskRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ReviewTaskResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ReviewActionRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PromotionRequestDto.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PromotionResponseDto.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PromotionActionRequest.java`
 
 - [ ] **Step 1: 创建 Review DTOs**
 
-创建 `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ReviewTaskRequest.java`：
+创建 `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ReviewTaskRequest.java`：
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 public record ReviewTaskRequest(
         Long skillVersionId
 ) {}
 ```
 
-创建 `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ReviewTaskResponse.java`：
+创建 `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ReviewTaskResponse.java`：
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 import java.time.LocalDateTime;
 
@@ -1362,10 +1362,10 @@ public record ReviewTaskResponse(
 ) {}
 ```
 
-创建 `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ReviewActionRequest.java`：
+创建 `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ReviewActionRequest.java`：
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 public record ReviewActionRequest(
         String comment
@@ -1374,10 +1374,10 @@ public record ReviewActionRequest(
 
 - [ ] **Step 2: 创建 Promotion DTOs**
 
-创建 `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PromotionRequestDto.java`：
+创建 `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PromotionRequestDto.java`：
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 public record PromotionRequestDto(
         Long sourceSkillId,
@@ -1386,10 +1386,10 @@ public record PromotionRequestDto(
 ) {}
 ```
 
-创建 `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PromotionResponseDto.java`：
+创建 `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PromotionResponseDto.java`：
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 import java.time.LocalDateTime;
 
@@ -1412,10 +1412,10 @@ public record PromotionResponseDto(
 ) {}
 ```
 
-创建 `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PromotionActionRequest.java`：
+创建 `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PromotionActionRequest.java`：
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 public record PromotionActionRequest(
         String comment
@@ -1424,26 +1424,26 @@ public record PromotionActionRequest(
 
 - [ ] **Step 3: 创建 ReviewController**
 
-创建 `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/ReviewController.java`：
+创建 `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/ReviewController.java`：
 
 ```java
-package com.iflytek.skillhub.controller.portal;
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.auth.rbac.RbacService;
-import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.review.ReviewTask;
-import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
-import com.iflytek.skillhub.domain.review.service.ReviewService;
-import com.iflytek.skillhub.domain.skill.Skill;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
-import com.iflytek.skillhub.dto.ReviewActionRequest;
-import com.iflytek.skillhub.dto.ReviewTaskRequest;
-import com.iflytek.skillhub.dto.ReviewTaskResponse;
+import com.iflytek.dshhub.auth.rbac.RbacService;
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.review.ReviewTask;
+import com.iflytek.dshhub.domain.review.ReviewTaskRepository;
+import com.iflytek.dshhub.domain.review.service.ReviewService;
+import com.iflytek.dshhub.domain.skill.Skill;
+import com.iflytek.dshhub.domain.skill.SkillRepository;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.SkillVersionRepository;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.dto.ReviewActionRequest;
+import com.iflytek.dshhub.dto.ReviewTaskRequest;
+import com.iflytek.dshhub.dto.ReviewTaskResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
@@ -1539,7 +1539,7 @@ public class ReviewController {
             boolean isSkillAdmin = rbacService.hasRole(userId, "SKILL_ADMIN");
             if (isSkillAdmin) {
                 // SKILL_ADMIN can see all pending reviews
-                tasks = reviewTaskRepository.findByStatus(com.iflytek.skillhub.domain.review.ReviewStatus.PENDING, PageRequest.of(page, size));
+                tasks = reviewTaskRepository.findByStatus(com.iflytek.dshhub.domain.review.ReviewStatus.PENDING, PageRequest.of(page, size));
             } else {
                 // Regular users see reviews for namespaces they manage
                 tasks = Page.empty();
@@ -1609,27 +1609,27 @@ public class ReviewController {
 
 - [ ] **Step 4: 创建 PromotionController**
 
-创建 `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/PromotionController.java`：
+创建 `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/PromotionController.java`：
 
 ```java
-package com.iflytek.skillhub.controller.portal;
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.auth.rbac.RbacService;
-import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.promotion.PromotionRequest;
-import com.iflytek.skillhub.domain.promotion.PromotionRequestRepository;
-import com.iflytek.skillhub.domain.promotion.PromotionStatus;
-import com.iflytek.skillhub.domain.promotion.service.PromotionService;
-import com.iflytek.skillhub.domain.skill.Skill;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
-import com.iflytek.skillhub.dto.PromotionActionRequest;
-import com.iflytek.skillhub.dto.PromotionRequestDto;
-import com.iflytek.skillhub.dto.PromotionResponseDto;
+import com.iflytek.dshhub.auth.rbac.RbacService;
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.promotion.PromotionRequest;
+import com.iflytek.dshhub.domain.promotion.PromotionRequestRepository;
+import com.iflytek.dshhub.domain.promotion.PromotionStatus;
+import com.iflytek.dshhub.domain.promotion.service.PromotionService;
+import com.iflytek.dshhub.domain.skill.Skill;
+import com.iflytek.dshhub.domain.skill.SkillRepository;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.SkillVersionRepository;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.dto.PromotionActionRequest;
+import com.iflytek.dshhub.dto.PromotionRequestDto;
+import com.iflytek.dshhub.dto.PromotionResponseDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
@@ -1773,15 +1773,15 @@ public class PromotionController {
 
 - [ ] **Step 5: 编写 Controller 集成测试**
 
-创建 `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/portal/ReviewControllerTest.java`：
+创建 `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/portal/ReviewControllerTest.java`：
 
 ```java
-package com.iflytek.skillhub.controller.portal;
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.domain.review.ReviewStatus;
-import com.iflytek.skillhub.domain.review.ReviewTask;
-import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
-import com.iflytek.skillhub.domain.review.service.ReviewService;
+import com.iflytek.dshhub.domain.review.ReviewStatus;
+import com.iflytek.dshhub.domain.review.ReviewTask;
+import com.iflytek.dshhub.domain.review.ReviewTaskRepository;
+import com.iflytek.dshhub.domain.review.service.ReviewService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -1845,16 +1845,16 @@ class ReviewControllerTest {
 ### Task 8: 发布流程改造（修改 SkillPublishService）
 
 **Files:**
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersionStatus.java`
-- Create: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceReviewTest.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersionStatus.java`
+- Create: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceReviewTest.java`
 
 - [ ] **Step 1: 修改 SkillVersionStatus 枚举（已完成）**
 
-确认 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersionStatus.java` 已包含 `PENDING_REVIEW`：
+确认 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersionStatus.java` 已包含 `PENDING_REVIEW`：
 
 ```java
-package com.iflytek.skillhub.domain.skill;
+package com.iflytek.dshhub.domain.skill;
 
 public enum SkillVersionStatus {
     DRAFT,
@@ -1866,7 +1866,7 @@ public enum SkillVersionStatus {
 
 - [ ] **Step 2: 修改 SkillPublishService 创建 PENDING_REVIEW 版本**
 
-修改 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java`：
+修改 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java`：
 
 在 `publishFromEntries` 方法中，找到创建 `SkillVersion` 的代码（约第 120 行）：
 
@@ -1946,8 +1946,8 @@ reviewTaskRepository.save(reviewTask);
 同时需要在文件顶部添加 import：
 
 ```java
-import com.iflytek.skillhub.domain.review.ReviewTask;
-import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
+import com.iflytek.dshhub.domain.review.ReviewTask;
+import com.iflytek.dshhub.domain.review.ReviewTaskRepository;
 ```
 
 - [ ] **Step 4: 修改 SkillPublishedEvent 的触发时机**
@@ -1968,24 +1968,24 @@ eventPublisher.publishEvent(new SkillPublishedEvent(skill.getId(), version.getId
 
 - [ ] **Step 5: 编写测试验证发布流程改造**
 
-创建 `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceReviewTest.java`：
+创建 `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceReviewTest.java`：
 
 ```java
-package com.iflytek.skillhub.domain.skill.service;
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
-import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.namespace.NamespaceRole;
-import com.iflytek.skillhub.domain.review.ReviewTask;
-import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
-import com.iflytek.skillhub.domain.skill.*;
-import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
-import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
-import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
-import com.iflytek.skillhub.domain.skill.validation.PrePublishValidator;
-import com.iflytek.skillhub.domain.skill.validation.SkillPackageValidator;
-import com.iflytek.skillhub.storage.ObjectStorageService;
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.review.ReviewTask;
+import com.iflytek.dshhub.domain.review.ReviewTaskRepository;
+import com.iflytek.dshhub.domain.skill.*;
+import com.iflytek.dshhub.domain.skill.metadata.SkillMetadata;
+import com.iflytek.dshhub.domain.skill.metadata.SkillMetadataParser;
+import com.iflytek.dshhub.domain.skill.validation.PackageEntry;
+import com.iflytek.dshhub.domain.skill.validation.PrePublishValidator;
+import com.iflytek.dshhub.domain.skill.validation.SkillPackageValidator;
+import com.iflytek.dshhub.storage.ObjectStorageService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -2043,7 +2043,7 @@ class SkillPublishServiceReviewTest {
         
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, publisherId))
-                .thenReturn(Optional.of(mock(com.iflytek.skillhub.domain.namespace.NamespaceMember.class)));
+                .thenReturn(Optional.of(mock(com.iflytek.dshhub.domain.namespace.NamespaceMember.class)));
         
         SkillMetadata metadata = new SkillMetadata("test-skill", "1.0.0", "Test Skill", "Description", null, null, null);
         when(skillMetadataParser.parse(any())).thenReturn(metadata);
@@ -2082,7 +2082,7 @@ class SkillPublishServiceReviewTest {
         
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, publisherId))
-                .thenReturn(Optional.of(mock(com.iflytek.skillhub.domain.namespace.NamespaceMember.class)));
+                .thenReturn(Optional.of(mock(com.iflytek.dshhub.domain.namespace.NamespaceMember.class)));
         
         SkillMetadata metadata = new SkillMetadata("test-skill", "1.0.0", "Test Skill", "Description", null, null, null);
         when(skillMetadataParser.parse(any())).thenReturn(metadata);
@@ -2117,7 +2117,7 @@ class SkillPublishServiceReviewTest {
 - [ ] **Step 6: 运行测试验证**
 
 ```bash
-cd /Users/xudongsun/github/skillhub/server
+cd /Users/xudongsun/github/dshhub/server
 ./mvnw test -Dtest=SkillPublishServiceReviewTest
 ```
 
@@ -2127,21 +2127,21 @@ cd /Users/xudongsun/github/skillhub/server
 ### Task 9: 审核事件监听器（Event Listeners）
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/ReviewApprovedEvent.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/ReviewRejectedEvent.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/PromotionApprovedEvent.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/event/ReviewEventListener.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/event/PromotionEventListener.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLog.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLogRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditAction.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/ReviewApprovedEvent.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/ReviewRejectedEvent.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/PromotionApprovedEvent.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/event/ReviewEventListener.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/event/PromotionEventListener.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLog.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLogRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditAction.java`
 
 - [ ] **Step 1: 创建审核事件类**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/ReviewApprovedEvent.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/ReviewApprovedEvent.java`：
 
 ```java
-package com.iflytek.skillhub.domain.event;
+package com.iflytek.dshhub.domain.event;
 
 public record ReviewApprovedEvent(
         Long reviewTaskId,
@@ -2152,10 +2152,10 @@ public record ReviewApprovedEvent(
 ) {}
 ```
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/ReviewRejectedEvent.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/ReviewRejectedEvent.java`：
 
 ```java
-package com.iflytek.skillhub.domain.event;
+package com.iflytek.dshhub.domain.event;
 
 public record ReviewRejectedEvent(
         Long reviewTaskId,
@@ -2166,10 +2166,10 @@ public record ReviewRejectedEvent(
 ) {}
 ```
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/PromotionApprovedEvent.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/PromotionApprovedEvent.java`：
 
 ```java
-package com.iflytek.skillhub.domain.event;
+package com.iflytek.dshhub.domain.event;
 
 public record PromotionApprovedEvent(
         Long promotionRequestId,
@@ -2182,10 +2182,10 @@ public record PromotionApprovedEvent(
 
 - [ ] **Step 2: 创建 AuditLog 实体和枚举**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditAction.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditAction.java`：
 
 ```java
-package com.iflytek.skillhub.domain.audit;
+package com.iflytek.dshhub.domain.audit;
 
 public enum AuditAction {
     REVIEW_SUBMITTED,
@@ -2201,10 +2201,10 @@ public enum AuditAction {
 }
 ```
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLog.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLog.java`：
 
 ```java
-package com.iflytek.skillhub.domain.audit;
+package com.iflytek.dshhub.domain.audit;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -2307,10 +2307,10 @@ public class AuditLog {
 }
 ```
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLogRepository.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLogRepository.java`：
 
 ```java
-package com.iflytek.skillhub.domain.audit;
+package com.iflytek.dshhub.domain.audit;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -2322,21 +2322,21 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
 - [ ] **Step 3: 创建 ReviewEventListener**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/event/ReviewEventListener.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/event/ReviewEventListener.java`：
 
 ```java
-package com.iflytek.skillhub.domain.review.event;
+package com.iflytek.dshhub.domain.review.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.iflytek.skillhub.domain.audit.AuditAction;
-import com.iflytek.skillhub.domain.audit.AuditLog;
-import com.iflytek.skillhub.domain.audit.AuditLogRepository;
-import com.iflytek.skillhub.domain.event.ReviewApprovedEvent;
-import com.iflytek.skillhub.domain.event.ReviewRejectedEvent;
-import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
-import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
+import com.iflytek.dshhub.domain.audit.AuditAction;
+import com.iflytek.dshhub.domain.audit.AuditLog;
+import com.iflytek.dshhub.domain.audit.AuditLogRepository;
+import com.iflytek.dshhub.domain.event.ReviewApprovedEvent;
+import com.iflytek.dshhub.domain.event.ReviewRejectedEvent;
+import com.iflytek.dshhub.domain.event.SkillPublishedEvent;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.SkillVersionRepository;
+import com.iflytek.dshhub.domain.skill.SkillVersionStatus;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -2367,7 +2367,7 @@ public class ReviewEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     @Transactional
     public void onReviewApproved(ReviewApprovedEvent event) {
         // 1. Update version status to PUBLISHED
@@ -2407,7 +2407,7 @@ public class ReviewEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     @Transactional
     public void onReviewRejected(ReviewRejectedEvent event) {
         // 1. Update version status to REJECTED
@@ -2442,17 +2442,17 @@ public class ReviewEventListener {
 
 - [ ] **Step 4: 创建 PromotionEventListener**
 
-创建 `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/event/PromotionEventListener.java`：
+创建 `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/event/PromotionEventListener.java`：
 
 ```java
-package com.iflytek.skillhub.domain.promotion.event;
+package com.iflytek.dshhub.domain.promotion.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.iflytek.skillhub.domain.audit.AuditAction;
-import com.iflytek.skillhub.domain.audit.AuditLog;
-import com.iflytek.skillhub.domain.audit.AuditLogRepository;
-import com.iflytek.skillhub.domain.event.PromotionApprovedEvent;
-import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
+import com.iflytek.dshhub.domain.audit.AuditAction;
+import com.iflytek.dshhub.domain.audit.AuditLog;
+import com.iflytek.dshhub.domain.audit.AuditLogRepository;
+import com.iflytek.dshhub.domain.event.PromotionApprovedEvent;
+import com.iflytek.dshhub.domain.event.SkillPublishedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -2480,7 +2480,7 @@ public class PromotionEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     @Transactional
     public void onPromotionApproved(PromotionApprovedEvent event) {
         // 1. Write audit log
@@ -2516,10 +2516,10 @@ public class PromotionEventListener {
 
 - [ ] **Step 5: 配置异步执行器（如果尚未配置）**
 
-检查是否存在 `server/skillhub-app/src/main/java/com/iflytek/skillhub/config/AsyncConfig.java`，如果不存在则创建：
+检查是否存在 `server/dshhub-app/src/main/java/com/iflytek/dshhub/config/AsyncConfig.java`，如果不存在则创建：
 
 ```java
-package com.iflytek.skillhub.config;
+package com.iflytek.dshhub.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -2532,8 +2532,8 @@ import java.util.concurrent.Executor;
 @EnableAsync
 public class AsyncConfig {
 
-    @Bean(name = "skillhubEventExecutor")
-    public Executor skillhubEventExecutor() {
+    @Bean(name = "dshhubEventExecutor")
+    public Executor dshhubEventExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(4);
         executor.setMaxPoolSize(8);
@@ -2547,21 +2547,21 @@ public class AsyncConfig {
 
 - [ ] **Step 6: 编写测试验证事件监听器**
 
-创建 `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/review/event/ReviewEventListenerTest.java`：
+创建 `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/review/event/ReviewEventListenerTest.java`：
 
 ```java
-package com.iflytek.skillhub.domain.review.event;
+package com.iflytek.dshhub.domain.review.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.iflytek.skillhub.domain.audit.AuditAction;
-import com.iflytek.skillhub.domain.audit.AuditLog;
-import com.iflytek.skillhub.domain.audit.AuditLogRepository;
-import com.iflytek.skillhub.domain.event.ReviewApprovedEvent;
-import com.iflytek.skillhub.domain.event.ReviewRejectedEvent;
-import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
-import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
+import com.iflytek.dshhub.domain.audit.AuditAction;
+import com.iflytek.dshhub.domain.audit.AuditLog;
+import com.iflytek.dshhub.domain.audit.AuditLogRepository;
+import com.iflytek.dshhub.domain.event.ReviewApprovedEvent;
+import com.iflytek.dshhub.domain.event.ReviewRejectedEvent;
+import com.iflytek.dshhub.domain.event.SkillPublishedEvent;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.SkillVersionRepository;
+import com.iflytek.dshhub.domain.skill.SkillVersionStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -2674,7 +2674,7 @@ class ReviewEventListenerTest {
 在项目根目录执行：
 
 ```bash
-cd /Users/xudongsun/github/skillhub/server
+cd /Users/xudongsun/github/dshhub/server
 ./mvnw clean compile -DskipTests
 ```
 
@@ -2739,51 +2739,51 @@ check_class() {
 FAILED=0
 
 echo "1. 检查数据库迁移脚本..."
-check_file "skillhub-app/src/main/resources/db/migration/V3__phase3_review_social_tables.sql" || FAILED=1
+check_file "dshhub-app/src/main/resources/db/migration/V3__phase3_review_social_tables.sql" || FAILED=1
 echo ""
 
 echo "2. 检查 Review 实体和 Repository..."
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTask.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTaskRepository.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewStatus.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTask.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTaskRepository.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewStatus.java" || FAILED=1
 echo ""
 
 echo "3. 检查 Promotion 实体和 Repository..."
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionRequest.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionRequestRepository.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/PromotionStatus.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionRequest.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionRequestRepository.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/PromotionStatus.java" || FAILED=1
 echo ""
 
 echo "4. 检查权限检查服务..."
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/service/ReviewPermissionService.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/service/ReviewPermissionService.java" || FAILED=1
 echo ""
 
 echo "5. 检查 ReviewService..."
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/service/ReviewService.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/service/ReviewService.java" || FAILED=1
 echo ""
 
 echo "6. 检查 PromotionService..."
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/service/PromotionService.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/service/PromotionService.java" || FAILED=1
 echo ""
 
 echo "7. 检查 Controllers 和 DTOs..."
-check_file "skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/ReviewController.java" || FAILED=1
-check_file "skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/PromotionController.java" || FAILED=1
-check_file "skillhub-app/src/main/java/com/iflytek/skillhub/dto/ReviewTaskRequest.java" || FAILED=1
-check_file "skillhub-app/src/main/java/com/iflytek/skillhub/dto/ReviewTaskResponse.java" || FAILED=1
-check_file "skillhub-app/src/main/java/com/iflytek/skillhub/dto/PromotionRequestDto.java" || FAILED=1
-check_file "skillhub-app/src/main/java/com/iflytek/skillhub/dto/PromotionResponseDto.java" || FAILED=1
+check_file "dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/ReviewController.java" || FAILED=1
+check_file "dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/PromotionController.java" || FAILED=1
+check_file "dshhub-app/src/main/java/com/iflytek/dshhub/dto/ReviewTaskRequest.java" || FAILED=1
+check_file "dshhub-app/src/main/java/com/iflytek/dshhub/dto/ReviewTaskResponse.java" || FAILED=1
+check_file "dshhub-app/src/main/java/com/iflytek/dshhub/dto/PromotionRequestDto.java" || FAILED=1
+check_file "dshhub-app/src/main/java/com/iflytek/dshhub/dto/PromotionResponseDto.java" || FAILED=1
 echo ""
 
 echo "8. 检查 SkillPublishService 改造..."
-if grep -q "PENDING_REVIEW" "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java" 2>/dev/null; then
+if grep -q "PENDING_REVIEW" "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java" 2>/dev/null; then
     echo -e "${GREEN}✓${NC} SkillPublishService 已改造为创建 PENDING_REVIEW 状态"
 else
     echo -e "${RED}✗${NC} SkillPublishService 未改造"
     FAILED=1
 fi
 
-if grep -q "ReviewTaskRepository" "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java" 2>/dev/null; then
+if grep -q "ReviewTaskRepository" "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java" 2>/dev/null; then
     echo -e "${GREEN}✓${NC} SkillPublishService 已集成 ReviewTaskRepository"
 else
     echo -e "${RED}✗${NC} SkillPublishService 未集成 ReviewTaskRepository"
@@ -2792,25 +2792,25 @@ fi
 echo ""
 
 echo "9. 检查事件和监听器..."
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/ReviewApprovedEvent.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/ReviewRejectedEvent.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/PromotionApprovedEvent.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/event/ReviewEventListener.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/promotion/event/PromotionEventListener.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/ReviewApprovedEvent.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/ReviewRejectedEvent.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/PromotionApprovedEvent.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/event/ReviewEventListener.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/promotion/event/PromotionEventListener.java" || FAILED=1
 echo ""
 
 echo "10. 检查 AuditLog..."
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLog.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLogRepository.java" || FAILED=1
-check_file "skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditAction.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLog.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLogRepository.java" || FAILED=1
+check_file "dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditAction.java" || FAILED=1
 echo ""
 
 echo "11. 检查测试文件..."
-check_file "skillhub-domain/src/test/java/com/iflytek/skillhub/domain/review/service/ReviewServiceTest.java" || FAILED=1
-check_file "skillhub-domain/src/test/java/com/iflytek/skillhub/domain/promotion/service/PromotionServiceTest.java" || FAILED=1
-check_file "skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceReviewTest.java" || FAILED=1
-check_file "skillhub-domain/src/test/java/com/iflytek/skillhub/domain/review/event/ReviewEventListenerTest.java" || FAILED=1
-check_file "skillhub-domain/src/test/java/com/iflytek/skillhub/domain/promotion/event/PromotionEventListenerTest.java" || FAILED=1
+check_file "dshhub-domain/src/test/java/com/iflytek/dshhub/domain/review/service/ReviewServiceTest.java" || FAILED=1
+check_file "dshhub-domain/src/test/java/com/iflytek/dshhub/domain/promotion/service/PromotionServiceTest.java" || FAILED=1
+check_file "dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceReviewTest.java" || FAILED=1
+check_file "dshhub-domain/src/test/java/com/iflytek/dshhub/domain/review/event/ReviewEventListenerTest.java" || FAILED=1
+check_file "dshhub-domain/src/test/java/com/iflytek/dshhub/domain/promotion/event/PromotionEventListenerTest.java" || FAILED=1
 echo ""
 
 echo "=========================================="
@@ -3061,17 +3061,17 @@ Phase 3 Chunk 1 实现了完整的审核流程核心功能：
 ### Task 1: SkillStar 和 SkillRating 领域实体
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/SkillStar.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/SkillRating.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/SkillStarRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/SkillRatingRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/JpaSkillStarRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/JpaSkillRatingRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/SkillStar.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/SkillRating.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/SkillStarRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/SkillRatingRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/JpaSkillStarRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/JpaSkillRatingRepository.java`
 
 - [ ] **Step 1: 创建 SkillStar 实体**
 
 ```java
-package com.iflytek.skillhub.domain.social;
+package com.iflytek.dshhub.domain.social;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -3110,7 +3110,7 @@ public class SkillStar {
 - [ ] **Step 2: 创建 SkillRating 实体**
 
 ```java
-package com.iflytek.skillhub.domain.social;
+package com.iflytek.dshhub.domain.social;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -3166,7 +3166,7 @@ public class SkillRating {
 
 `SkillStarRepository.java`:
 ```java
-package com.iflytek.skillhub.domain.social;
+package com.iflytek.dshhub.domain.social;
 
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -3183,7 +3183,7 @@ public interface SkillStarRepository {
 
 `SkillRatingRepository.java`:
 ```java
-package com.iflytek.skillhub.domain.social;
+package com.iflytek.dshhub.domain.social;
 
 import java.util.Optional;
 
@@ -3199,10 +3199,10 @@ public interface SkillRatingRepository {
 
 `JpaSkillStarRepository.java`:
 ```java
-package com.iflytek.skillhub.infra.jpa;
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.social.SkillStar;
-import com.iflytek.skillhub.domain.social.SkillStarRepository;
+import com.iflytek.dshhub.domain.social.SkillStar;
+import com.iflytek.dshhub.domain.social.SkillStarRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.Optional;
@@ -3219,10 +3219,10 @@ public interface JpaSkillStarRepository extends JpaRepository<SkillStar, Long>, 
 
 `JpaSkillRatingRepository.java`:
 ```java
-package com.iflytek.skillhub.infra.jpa;
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.social.SkillRating;
-import com.iflytek.skillhub.domain.social.SkillRatingRepository;
+import com.iflytek.dshhub.domain.social.SkillRating;
+import com.iflytek.dshhub.domain.social.SkillRatingRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -3247,42 +3247,42 @@ public interface JpaSkillRatingRepository extends JpaRepository<SkillRating, Lon
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/
-git add server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/JpaSkillStar*
-git add server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/JpaSkillRating*
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/
+git add server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/JpaSkillStar*
+git add server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/JpaSkillRating*
 git commit -m "feat(social): add SkillStar and SkillRating entities and repositories"
 ```
 
 ### Task 2: SkillStarService 和 SkillRatingService
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/SkillStarService.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/SkillRatingService.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/event/SkillStarredEvent.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/event/SkillUnstarredEvent.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/event/SkillRatedEvent.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/social/SkillStarServiceTest.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/social/SkillRatingServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/SkillStarService.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/SkillRatingService.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/event/SkillStarredEvent.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/event/SkillUnstarredEvent.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/event/SkillRatedEvent.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/social/SkillStarServiceTest.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/social/SkillRatingServiceTest.java`
 
 - [ ] **Step 1: 创建领域事件类**
 
 `SkillStarredEvent.java`:
 ```java
-package com.iflytek.skillhub.domain.social.event;
+package com.iflytek.dshhub.domain.social.event;
 
 public record SkillStarredEvent(Long skillId, String userId) {}
 ```
 
 `SkillUnstarredEvent.java`:
 ```java
-package com.iflytek.skillhub.domain.social.event;
+package com.iflytek.dshhub.domain.social.event;
 
 public record SkillUnstarredEvent(Long skillId, String userId) {}
 ```
 
 `SkillRatedEvent.java`:
 ```java
-package com.iflytek.skillhub.domain.social.event;
+package com.iflytek.dshhub.domain.social.event;
 
 public record SkillRatedEvent(Long skillId, String userId, short score) {}
 ```
@@ -3290,10 +3290,10 @@ public record SkillRatedEvent(Long skillId, String userId, short score) {}
 - [ ] **Step 2: 编写 SkillStarService 测试**
 
 ```java
-package com.iflytek.skillhub.domain.social;
+package com.iflytek.dshhub.domain.social;
 
-import com.iflytek.skillhub.domain.social.event.SkillStarredEvent;
-import com.iflytek.skillhub.domain.social.event.SkillUnstarredEvent;
+import com.iflytek.dshhub.domain.social.event.SkillStarredEvent;
+import com.iflytek.dshhub.domain.social.event.SkillUnstarredEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -3366,16 +3366,16 @@ class SkillStarServiceTest {
 
 - [ ] **Step 3: 运行测试验证失败**
 
-运行：`cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillStarServiceTest`
+运行：`cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillStarServiceTest`
 预期：编译失败，SkillStarService 不存在
 
 - [ ] **Step 4: 实现 SkillStarService**
 
 ```java
-package com.iflytek.skillhub.domain.social;
+package com.iflytek.dshhub.domain.social;
 
-import com.iflytek.skillhub.domain.social.event.SkillStarredEvent;
-import com.iflytek.skillhub.domain.social.event.SkillUnstarredEvent;
+import com.iflytek.dshhub.domain.social.event.SkillStarredEvent;
+import com.iflytek.dshhub.domain.social.event.SkillUnstarredEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -3416,15 +3416,15 @@ public class SkillStarService {
 
 - [ ] **Step 5: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillStarServiceTest`
+运行：`cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillStarServiceTest`
 预期：5 个测试全部 PASS
 
 - [ ] **Step 6: 编写 SkillRatingService 测试**
 
 ```java
-package com.iflytek.skillhub.domain.social;
+package com.iflytek.dshhub.domain.social;
 
-import com.iflytek.skillhub.domain.social.event.SkillRatedEvent;
+import com.iflytek.dshhub.domain.social.event.SkillRatedEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
@@ -3486,9 +3486,9 @@ class SkillRatingServiceTest {
 - [ ] **Step 7: 实现 SkillRatingService**
 
 ```java
-package com.iflytek.skillhub.domain.social;
+package com.iflytek.dshhub.domain.social;
 
-import com.iflytek.skillhub.domain.social.event.SkillRatedEvent;
+import com.iflytek.dshhub.domain.social.event.SkillRatedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -3530,35 +3530,35 @@ public class SkillRatingService {
 
 - [ ] **Step 8: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillRatingServiceTest`
+运行：`cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillRatingServiceTest`
 预期：4 个测试全部 PASS
 
 - [ ] **Step 9: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/event/
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/SkillStarService.java
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/social/SkillRatingService.java
-git add server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/social/
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/event/
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/SkillStarService.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/social/SkillRatingService.java
+git add server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/social/
 git commit -m "feat(social): add SkillStarService and SkillRatingService with events"
 ```
 
 ### Task 3: 异步事件监听器（计数器更新）
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/listener/SkillStarEventListener.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/listener/SkillRatingEventListener.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/listener/SkillStarEventListenerTest.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/listener/SkillRatingEventListenerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/listener/SkillStarEventListener.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/listener/SkillRatingEventListener.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/listener/SkillStarEventListenerTest.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/listener/SkillRatingEventListenerTest.java`
 
 - [ ] **Step 1: 编写 SkillStarEventListener 测试**
 
 ```java
-package com.iflytek.skillhub.app.listener;
+package com.iflytek.dshhub.app.listener;
 
-import com.iflytek.skillhub.domain.social.SkillStarRepository;
-import com.iflytek.skillhub.domain.social.event.SkillStarredEvent;
-import com.iflytek.skillhub.domain.social.event.SkillUnstarredEvent;
+import com.iflytek.dshhub.domain.social.SkillStarRepository;
+import com.iflytek.dshhub.domain.social.event.SkillStarredEvent;
+import com.iflytek.dshhub.domain.social.event.SkillUnstarredEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
@@ -3592,11 +3592,11 @@ class SkillStarEventListenerTest {
 - [ ] **Step 2: 实现 SkillStarEventListener**
 
 ```java
-package com.iflytek.skillhub.app.listener;
+package com.iflytek.dshhub.app.listener;
 
-import com.iflytek.skillhub.domain.social.SkillStarRepository;
-import com.iflytek.skillhub.domain.social.event.SkillStarredEvent;
-import com.iflytek.skillhub.domain.social.event.SkillUnstarredEvent;
+import com.iflytek.dshhub.domain.social.SkillStarRepository;
+import com.iflytek.dshhub.domain.social.event.SkillStarredEvent;
+import com.iflytek.dshhub.domain.social.event.SkillUnstarredEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -3634,10 +3634,10 @@ public class SkillStarEventListener {
 - [ ] **Step 3: 编写 SkillRatingEventListener 测试**
 
 ```java
-package com.iflytek.skillhub.app.listener;
+package com.iflytek.dshhub.app.listener;
 
-import com.iflytek.skillhub.domain.social.SkillRatingRepository;
-import com.iflytek.skillhub.domain.social.event.SkillRatedEvent;
+import com.iflytek.dshhub.domain.social.SkillRatingRepository;
+import com.iflytek.dshhub.domain.social.event.SkillRatedEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
@@ -3667,10 +3667,10 @@ class SkillRatingEventListenerTest {
 - [ ] **Step 4: 实现 SkillRatingEventListener**
 
 ```java
-package com.iflytek.skillhub.app.listener;
+package com.iflytek.dshhub.app.listener;
 
-import com.iflytek.skillhub.domain.social.SkillRatingRepository;
-import com.iflytek.skillhub.domain.social.event.SkillRatedEvent;
+import com.iflytek.dshhub.domain.social.SkillRatingRepository;
+import com.iflytek.dshhub.domain.social.event.SkillRatedEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
@@ -3700,31 +3700,31 @@ public class SkillRatingEventListener {
 
 - [ ] **Step 5: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest="SkillStarEventListenerTest,SkillRatingEventListenerTest"`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest="SkillStarEventListenerTest,SkillRatingEventListenerTest"`
 预期：3 个测试全部 PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/listener/Skill*EventListener.java
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/listener/Skill*EventListenerTest.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/listener/Skill*EventListener.java
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/listener/Skill*EventListenerTest.java
 git commit -m "feat(social): add async event listeners for star_count and rating_avg"
 ```
 
 ### Task 4: SkillStarController 和 SkillRatingController
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/SkillStarController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/SkillRatingController.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/SkillStarControllerTest.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/SkillRatingControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/SkillStarController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/SkillRatingController.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/SkillStarControllerTest.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/SkillRatingControllerTest.java`
 
 - [ ] **Step 1: 编写 SkillStarController 测试**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
-import com.iflytek.skillhub.domain.social.SkillStarService;
+import com.iflytek.dshhub.domain.social.SkillStarService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -3765,9 +3765,9 @@ class SkillStarControllerTest {
 - [ ] **Step 2: 实现 SkillStarController**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
-import com.iflytek.skillhub.domain.social.SkillStarService;
+import com.iflytek.dshhub.domain.social.SkillStarService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -3806,9 +3806,9 @@ public class SkillStarController {
 - [ ] **Step 3: 编写 SkillRatingController 测试**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
-import com.iflytek.skillhub.domain.social.SkillRatingService;
+import com.iflytek.dshhub.domain.social.SkillRatingService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -3858,9 +3858,9 @@ class SkillRatingControllerTest {
 - [ ] **Step 4: 实现 SkillRatingController**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
-import com.iflytek.skillhub.domain.social.SkillRatingService;
+import com.iflytek.dshhub.domain.social.SkillRatingService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -3897,16 +3897,16 @@ public class SkillRatingController {
 
 - [ ] **Step 5: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest="SkillStarControllerTest,SkillRatingControllerTest"`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest="SkillStarControllerTest,SkillRatingControllerTest"`
 预期：6 个测试全部 PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/SkillStar*
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/SkillRating*
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/SkillStar*
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/SkillRating*
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/SkillStar*
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/SkillRating*
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/SkillStar*
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/SkillRating*
 git commit -m "feat(social): add SkillStar and SkillRating controllers"
 ```
 
@@ -5501,28 +5501,28 @@ EOF
 **范围：** OAuth Device Flow + CLI API 端点
 
 **验收标准：**
-1. CLI 运行 `skillhub login`，获取 device code 和 user code
+1. CLI 运行 `dshhub login`，获取 device code 和 user code
 2. CLI 打开浏览器，跳转到授权页面
 3. 用户输入 user code，确认授权
 4. CLI 轮询获取 token，保存到本地配置文件
-5. CLI 运行 `skillhub whoami`，返回当前用户信息
-6. CLI 运行 `skillhub publish`，上传技能包，提交审核
-7. CLI 运行 `skillhub resolve @team-ai/my-skill`，返回版本信息
-8. CLI 运行 `skillhub check skill.zip`，返回校验结果
+5. CLI 运行 `dshhub whoami`，返回当前用户信息
+6. CLI 运行 `dshhub publish`，上传技能包，提交审核
+7. CLI 运行 `dshhub resolve @team-ai/my-skill`，返回版本信息
+8. CLI 运行 `dshhub check skill.zip`，返回校验结果
 9. 所有 CLI API 端点测试通过
 
 ### Task 1: Device Flow 数据模型和 Redis 存储
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/device/DeviceCodeData.java`
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/device/DeviceCodeStatus.java`
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/device/DeviceCodeResponse.java`
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/device/DeviceTokenResponse.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/device/DeviceCodeData.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/device/DeviceCodeStatus.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/device/DeviceCodeResponse.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/device/DeviceTokenResponse.java`
 
 - [ ] **Step 1: 创建 DeviceCodeStatus 枚举**
 
 ```java
-package com.iflytek.skillhub.auth.device;
+package com.iflytek.dshhub.auth.device;
 
 public enum DeviceCodeStatus {
     PENDING,
@@ -5534,7 +5534,7 @@ public enum DeviceCodeStatus {
 - [ ] **Step 2: 创建 DeviceCodeData**
 
 ```java
-package com.iflytek.skillhub.auth.device;
+package com.iflytek.dshhub.auth.device;
 
 import java.io.Serializable;
 
@@ -5566,7 +5566,7 @@ public class DeviceCodeData implements Serializable {
 - [ ] **Step 3: 创建 DeviceCodeResponse**
 
 ```java
-package com.iflytek.skillhub.auth.device;
+package com.iflytek.dshhub.auth.device;
 
 public record DeviceCodeResponse(
     String deviceCode,
@@ -5580,7 +5580,7 @@ public record DeviceCodeResponse(
 - [ ] **Step 4: 创建 DeviceTokenResponse**
 
 ```java
-package com.iflytek.skillhub.auth.device;
+package com.iflytek.dshhub.auth.device;
 
 public record DeviceTokenResponse(
     String accessToken,
@@ -5599,26 +5599,26 @@ public record DeviceTokenResponse(
 
 - [ ] **Step 5: 编译验证**
 
-运行：`cd server && ./mvnw compile -pl skillhub-auth`
+运行：`cd server && ./mvnw compile -pl dshhub-auth`
 预期：编译成功
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/device/
+git add server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/device/
 git commit -m "feat(cli): add Device Flow data models"
 ```
 
 ### Task 2: DeviceAuthService 实现
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/device/DeviceAuthService.java`
-- Test: `server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/device/DeviceAuthServiceTest.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/device/DeviceAuthService.java`
+- Test: `server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/device/DeviceAuthServiceTest.java`
 
 - [ ] **Step 1: 编写 DeviceAuthService 测试**
 
 ```java
-package com.iflytek.skillhub.auth.device;
+package com.iflytek.dshhub.auth.device;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -5687,13 +5687,13 @@ class DeviceAuthServiceTest {
 
 - [ ] **Step 2: 运行测试验证失败**
 
-运行：`cd server && ./mvnw test -pl skillhub-auth -Dtest=DeviceAuthServiceTest`
+运行：`cd server && ./mvnw test -pl dshhub-auth -Dtest=DeviceAuthServiceTest`
 预期：编译失败，DeviceAuthService 不存在
 
 - [ ] **Step 3: 实现 DeviceAuthService**
 
 ```java
-package com.iflytek.skillhub.auth.device;
+package com.iflytek.dshhub.auth.device;
 
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
@@ -5788,32 +5788,32 @@ public class DeviceAuthService {
 
 - [ ] **Step 4: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-auth -Dtest=DeviceAuthServiceTest`
+运行：`cd server && ./mvnw test -pl dshhub-auth -Dtest=DeviceAuthServiceTest`
 预期：4 个测试全部 PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/device/DeviceAuthService.java
-git add server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/device/DeviceAuthServiceTest.java
+git add server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/device/DeviceAuthService.java
+git add server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/device/DeviceAuthServiceTest.java
 git commit -m "feat(cli): implement DeviceAuthService with Redis storage"
 ```
 
 ### Task 3: Device Auth Controller 层
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/DeviceAuthController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/DeviceAuthWebController.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/DeviceAuthControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/DeviceAuthController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/DeviceAuthWebController.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/DeviceAuthControllerTest.java`
 
 - [ ] **Step 1: 编写 DeviceAuthController 测试**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
-import com.iflytek.skillhub.auth.device.DeviceAuthService;
-import com.iflytek.skillhub.auth.device.DeviceCodeResponse;
-import com.iflytek.skillhub.auth.device.DeviceTokenResponse;
+import com.iflytek.dshhub.auth.device.DeviceAuthService;
+import com.iflytek.dshhub.auth.device.DeviceCodeResponse;
+import com.iflytek.dshhub.auth.device.DeviceTokenResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -5859,11 +5859,11 @@ class DeviceAuthControllerTest {
 - [ ] **Step 2: 实现 DeviceAuthController**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
-import com.iflytek.skillhub.auth.device.DeviceAuthService;
-import com.iflytek.skillhub.auth.device.DeviceCodeResponse;
-import com.iflytek.skillhub.auth.device.DeviceTokenResponse;
+import com.iflytek.dshhub.auth.device.DeviceAuthService;
+import com.iflytek.dshhub.auth.device.DeviceCodeResponse;
+import com.iflytek.dshhub.auth.device.DeviceTokenResponse;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -5892,9 +5892,9 @@ public class DeviceAuthController {
 - [ ] **Step 3: 实现 DeviceAuthWebController**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
-import com.iflytek.skillhub.auth.device.DeviceAuthService;
+import com.iflytek.dshhub.auth.device.DeviceAuthService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -5924,27 +5924,27 @@ public class DeviceAuthWebController {
 
 - [ ] **Step 4: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=DeviceAuthControllerTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=DeviceAuthControllerTest`
 预期：2 个测试全部 PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/DeviceAuth*
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/DeviceAuth*
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/DeviceAuth*
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/DeviceAuth*
 git commit -m "feat(cli): add Device Auth controllers"
 ```
 
 ### Task 4: CLI API 端点（whoami + resolve + check）
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/CliApiController.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/CliApiControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/CliApiController.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/CliApiControllerTest.java`
 
 - [ ] **Step 1: 编写 CliApiController 测试**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -5989,7 +5989,7 @@ class CliApiControllerTest {
 - [ ] **Step 2: 实现 CliApiController**
 
 ```java
-package com.iflytek.skillhub.app.controller;
+package com.iflytek.dshhub.app.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -6044,14 +6044,14 @@ public class CliApiController {
 
 - [ ] **Step 3: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=CliApiControllerTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=CliApiControllerTest`
 预期：3 个测试全部 PASS
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/CliApiController.java
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/CliApiControllerTest.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/CliApiController.java
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/CliApiControllerTest.java
 git commit -m "feat(cli): add CLI API endpoints (whoami, resolve, check, publish)"
 ```
 
@@ -6291,14 +6291,14 @@ git commit -m "feat(cli): add Device Auth frontend page"
 ### Task 1: CanonicalSlugMapper 实现
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/CanonicalSlugMapper.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/SkillCoordinate.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/compat/CanonicalSlugMapperTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/CanonicalSlugMapper.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/SkillCoordinate.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/compat/CanonicalSlugMapperTest.java`
 
 - [ ] **Step 1: 编写 CanonicalSlugMapper 测试**
 
 ```java
-package com.iflytek.skillhub.app.compat;
+package com.iflytek.dshhub.app.compat;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -6342,13 +6342,13 @@ class CanonicalSlugMapperTest {
 
 - [ ] **Step 2: 运行测试验证失败**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=CanonicalSlugMapperTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=CanonicalSlugMapperTest`
 预期：编译失败
 
 - [ ] **Step 3: 创建 SkillCoordinate record**
 
 ```java
-package com.iflytek.skillhub.app.compat;
+package com.iflytek.dshhub.app.compat;
 
 public record SkillCoordinate(String namespaceSlug, String skillSlug) {}
 ```
@@ -6356,7 +6356,7 @@ public record SkillCoordinate(String namespaceSlug, String skillSlug) {}
 - [ ] **Step 4: 实现 CanonicalSlugMapper**
 
 ```java
-package com.iflytek.skillhub.app.compat;
+package com.iflytek.dshhub.app.compat;
 
 import org.springframework.stereotype.Component;
 
@@ -6385,32 +6385,32 @@ public class CanonicalSlugMapper {
 
 - [ ] **Step 5: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=CanonicalSlugMapperTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=CanonicalSlugMapperTest`
 预期：5 个测试全部 PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/compat/
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/compat/
 git commit -m "feat(compat): add CanonicalSlugMapper with tests"
 ```
 
 ### Task 2: Well-Known 端点 + 兼容层 DTO
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/WellKnownController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/dto/ClawHubSearchResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/dto/ClawHubSkillItem.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/dto/ClawHubResolveResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/dto/ClawHubPublishResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/dto/ClawHubWhoamiResponse.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/compat/WellKnownControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/WellKnownController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/dto/ClawHubSearchResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/dto/ClawHubSkillItem.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/dto/ClawHubResolveResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/dto/ClawHubPublishResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/dto/ClawHubWhoamiResponse.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/compat/WellKnownControllerTest.java`
 
 - [ ] **Step 1: 编写 WellKnownController 测试**
 
 ```java
-package com.iflytek.skillhub.app.compat;
+package com.iflytek.dshhub.app.compat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -6436,7 +6436,7 @@ class WellKnownControllerTest {
 - [ ] **Step 2: 实现 WellKnownController**
 
 ```java
-package com.iflytek.skillhub.app.compat;
+package com.iflytek.dshhub.app.compat;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -6455,14 +6455,14 @@ public class WellKnownController {
 
 ```java
 // ClawHubSkillItem.java
-package com.iflytek.skillhub.app.compat.dto;
+package com.iflytek.dshhub.app.compat.dto;
 
 public record ClawHubSkillItem(
     String slug, String name, String description,
     String version, long downloads, int stars) {}
 
 // ClawHubSearchResponse.java
-package com.iflytek.skillhub.app.compat.dto;
+package com.iflytek.dshhub.app.compat.dto;
 
 import java.util.List;
 
@@ -6470,46 +6470,46 @@ public record ClawHubSearchResponse(
     List<ClawHubSkillItem> items, long total, int page, int size) {}
 
 // ClawHubResolveResponse.java
-package com.iflytek.skillhub.app.compat.dto;
+package com.iflytek.dshhub.app.compat.dto;
 
 public record ClawHubResolveResponse(
     String slug, String name, String version,
     String downloadUrl, int fileCount, long totalSize) {}
 
 // ClawHubPublishResponse.java
-package com.iflytek.skillhub.app.compat.dto;
+package com.iflytek.dshhub.app.compat.dto;
 
 public record ClawHubPublishResponse(String slug, String version, String status) {}
 
 // ClawHubWhoamiResponse.java
-package com.iflytek.skillhub.app.compat.dto;
+package com.iflytek.dshhub.app.compat.dto;
 
 public record ClawHubWhoamiResponse(String userId, String username, String email) {}
 ```
 
 - [ ] **Step 4: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=WellKnownControllerTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=WellKnownControllerTest`
 预期：PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/compat/
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/compat/
 git commit -m "feat(compat): add well-known endpoint and compat DTOs"
 ```
 
 ### Task 3: ClawHubCompatController 实现
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/ClawHubCompatController.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/compat/ClawHubCompatControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/ClawHubCompatController.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/compat/ClawHubCompatControllerTest.java`
 
 - [ ] **Step 1: 编写 ClawHubCompatController 测试**
 
 ```java
-package com.iflytek.skillhub.app.compat;
+package com.iflytek.dshhub.app.compat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -6552,9 +6552,9 @@ class ClawHubCompatControllerTest {
 - [ ] **Step 2: 实现 ClawHubCompatController**
 
 ```java
-package com.iflytek.skillhub.app.compat;
+package com.iflytek.dshhub.app.compat;
 
-import com.iflytek.skillhub.app.compat.dto.*;
+import com.iflytek.dshhub.app.compat.dto.*;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.*;
@@ -6579,7 +6579,7 @@ public class ClawHubCompatController {
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        // 调用 skillhub 搜索服务，转换为 canonical slug 格式
+        // 调用 dshhub 搜索服务，转换为 canonical slug 格式
         // TODO: 注入 SkillSearchAppService 并调用
         return new ClawHubSearchResponse(List.of(), 0, page, size);
     }
@@ -6624,14 +6624,14 @@ public class ClawHubCompatController {
 
 - [ ] **Step 3: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=ClawHubCompatControllerTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=ClawHubCompatControllerTest`
 预期：3 个测试全部 PASS
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/compat/ClawHubCompatController.java
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/compat/ClawHubCompatControllerTest.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/compat/ClawHubCompatController.java
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/compat/ClawHubCompatControllerTest.java
 git commit -m "feat(compat): add ClawHub compatibility controller"
 ```
 
@@ -6665,15 +6665,15 @@ git commit -m "feat(compat): add ClawHub compatibility controller"
 ### Task 1: IdempotencyRecord 实体和 Repository
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/idempotency/IdempotencyRecord.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/idempotency/IdempotencyStatus.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/idempotency/IdempotencyRecordRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/JpaIdempotencyRecordRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/idempotency/IdempotencyRecord.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/idempotency/IdempotencyStatus.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/idempotency/IdempotencyRecordRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/JpaIdempotencyRecordRepository.java`
 
 - [ ] **Step 1: 创建 IdempotencyStatus 枚举**
 
 ```java
-package com.iflytek.skillhub.domain.idempotency;
+package com.iflytek.dshhub.domain.idempotency;
 
 public enum IdempotencyStatus {
     PROCESSING,
@@ -6685,7 +6685,7 @@ public enum IdempotencyStatus {
 - [ ] **Step 2: 创建 IdempotencyRecord 实体**
 
 ```java
-package com.iflytek.skillhub.domain.idempotency;
+package com.iflytek.dshhub.domain.idempotency;
 
 import jakarta.persistence.*;
 import java.time.Instant;
@@ -6742,7 +6742,7 @@ public class IdempotencyRecord {
 - [ ] **Step 3: 创建 Repository 接口**
 
 ```java
-package com.iflytek.skillhub.domain.idempotency;
+package com.iflytek.dshhub.domain.idempotency;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -6760,9 +6760,9 @@ public interface IdempotencyRecordRepository {
 - [ ] **Step 4: 实现 JPA Repository**
 
 ```java
-package com.iflytek.skillhub.infra.jpa;
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.idempotency.*;
+import com.iflytek.dshhub.domain.idempotency.*;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -6808,24 +6808,24 @@ public interface JpaIdempotencyRecordRepository
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/idempotency/
-git add server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/JpaIdempotencyRecordRepository.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/idempotency/
+git add server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/JpaIdempotencyRecordRepository.java
 git commit -m "feat(idempotency): add IdempotencyRecord entity and repository"
 ```
 
 ### Task 2: IdempotencyInterceptor 实现
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/interceptor/IdempotencyInterceptor.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/config/WebMvcIdempotencyConfig.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/interceptor/IdempotencyInterceptorTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/interceptor/IdempotencyInterceptor.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/config/WebMvcIdempotencyConfig.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/interceptor/IdempotencyInterceptorTest.java`
 
 - [ ] **Step 1: 编写 IdempotencyInterceptor 测试**
 
 ```java
-package com.iflytek.skillhub.app.interceptor;
+package com.iflytek.dshhub.app.interceptor;
 
-import com.iflytek.skillhub.domain.idempotency.*;
+import com.iflytek.dshhub.domain.idempotency.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -6919,15 +6919,15 @@ class IdempotencyInterceptorTest {
 
 - [ ] **Step 2: 运行测试验证失败**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=IdempotencyInterceptorTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=IdempotencyInterceptorTest`
 预期：编译失败
 
 - [ ] **Step 3: 实现 IdempotencyInterceptor**
 
 ```java
-package com.iflytek.skillhub.app.interceptor;
+package com.iflytek.dshhub.app.interceptor;
 
-import com.iflytek.skillhub.domain.idempotency.*;
+import com.iflytek.dshhub.domain.idempotency.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -7029,10 +7029,10 @@ public class IdempotencyInterceptor implements HandlerInterceptor {
 - [ ] **Step 4: 注册拦截器**
 
 ```java
-package com.iflytek.skillhub.app.config;
+package com.iflytek.dshhub.app.config;
 
-import com.iflytek.skillhub.app.interceptor.IdempotencyInterceptor;
-import com.iflytek.skillhub.domain.idempotency.IdempotencyRecordRepository;
+import com.iflytek.dshhub.app.interceptor.IdempotencyInterceptor;
+import com.iflytek.dshhub.domain.idempotency.IdempotencyRecordRepository;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -7059,30 +7059,30 @@ public class WebMvcIdempotencyConfig implements WebMvcConfigurer {
 
 - [ ] **Step 5: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=IdempotencyInterceptorTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=IdempotencyInterceptorTest`
 预期：5 个测试全部 PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/interceptor/
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/config/WebMvcIdempotencyConfig.java
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/interceptor/
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/interceptor/
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/config/WebMvcIdempotencyConfig.java
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/interceptor/
 git commit -m "feat(idempotency): add IdempotencyInterceptor with Redis + PostgreSQL"
 ```
 
 ### Task 3: 幂等记录定时清理
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/task/IdempotencyCleanupTask.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/task/IdempotencyCleanupTaskTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/task/IdempotencyCleanupTask.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/task/IdempotencyCleanupTaskTest.java`
 
 - [ ] **Step 1: 编写清理任务测试**
 
 ```java
-package com.iflytek.skillhub.app.task;
+package com.iflytek.dshhub.app.task;
 
-import com.iflytek.skillhub.domain.idempotency.IdempotencyRecordRepository;
+import com.iflytek.dshhub.domain.idempotency.IdempotencyRecordRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
@@ -7117,9 +7117,9 @@ class IdempotencyCleanupTaskTest {
 - [ ] **Step 2: 实现清理任务**
 
 ```java
-package com.iflytek.skillhub.app.task;
+package com.iflytek.dshhub.app.task;
 
-import com.iflytek.skillhub.domain.idempotency.IdempotencyRecordRepository;
+import com.iflytek.dshhub.domain.idempotency.IdempotencyRecordRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -7156,29 +7156,29 @@ public class IdempotencyCleanupTask {
 
 - [ ] **Step 3: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest=IdempotencyCleanupTaskTest`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest=IdempotencyCleanupTaskTest`
 预期：2 个测试全部 PASS
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/task/
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/task/
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/task/
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/task/
 git commit -m "feat(idempotency): add cleanup scheduled tasks"
 ```
 
 ### Task 4: 管理后台 API（用户管理 + 审计日志）
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/admin/UserManagementController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/admin/AuditLogController.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/admin/UserManagementControllerTest.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/admin/AuditLogControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/admin/UserManagementController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/admin/AuditLogController.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/admin/UserManagementControllerTest.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/admin/AuditLogControllerTest.java`
 
 - [ ] **Step 1: 编写 UserManagementController 测试**
 
 ```java
-package com.iflytek.skillhub.app.controller.admin;
+package com.iflytek.dshhub.app.controller.admin;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7218,7 +7218,7 @@ class UserManagementControllerTest {
 - [ ] **Step 2: 实现 UserManagementController**
 
 ```java
-package com.iflytek.skillhub.app.controller.admin;
+package com.iflytek.dshhub.app.controller.admin;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -7269,7 +7269,7 @@ public class UserManagementController {
 - [ ] **Step 3: 编写 AuditLogController 测试**
 
 ```java
-package com.iflytek.skillhub.app.controller.admin;
+package com.iflytek.dshhub.app.controller.admin;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -7302,7 +7302,7 @@ class AuditLogControllerTest {
 - [ ] **Step 4: 实现 AuditLogController**
 
 ```java
-package com.iflytek.skillhub.app.controller.admin;
+package com.iflytek.dshhub.app.controller.admin;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -7333,14 +7333,14 @@ public class AuditLogController {
 
 - [ ] **Step 5: 运行测试验证通过**
 
-运行：`cd server && ./mvnw test -pl skillhub-app -Dtest="UserManagementControllerTest,AuditLogControllerTest"`
+运行：`cd server && ./mvnw test -pl dshhub-app -Dtest="UserManagementControllerTest,AuditLogControllerTest"`
 预期：5 个测试全部 PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/app/controller/admin/
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/app/controller/admin/
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/app/controller/admin/
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/app/controller/admin/
 git commit -m "feat(admin): add UserManagement and AuditLog controllers"
 ```
 

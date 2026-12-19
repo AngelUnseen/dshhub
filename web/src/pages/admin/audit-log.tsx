@@ -1,17 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Card } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { Button } from '@/shared/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  normalizeSelectValue,
-} from '@/shared/ui/select'
+import { SearchableSelect, type SearchableSelectGroup } from '@/shared/ui/searchable-select'
 import {
   Table,
   TableBody,
@@ -20,28 +13,92 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table'
+import { Tooltip } from '@/shared/ui/tooltip'
 import { useAuditLog } from '@/features/admin/use-audit-log'
+import { resolveAuditActionLabel } from '@/features/governance/audit-action-label'
 
-const ACTION_OPTIONS = [
-  { value: '', labelKey: 'auditLog.filterAll' },
-  { value: 'CLI_PUBLISH', labelKey: 'auditLog.filterCliPublish' },
-  { value: 'COMPAT_PUBLISH', labelKey: 'auditLog.filterCompatPublish' },
-  { value: 'REVIEW_SUBMIT', labelKey: 'auditLog.filterReviewSubmit' },
-  { value: 'REVIEW_APPROVE', labelKey: 'auditLog.filterReviewApprove' },
-  { value: 'REVIEW_REJECT', labelKey: 'auditLog.filterReviewReject' },
-  { value: 'PROMOTION_SUBMIT', labelKey: 'auditLog.filterPromotionSubmit' },
-  { value: 'PROMOTION_APPROVE', labelKey: 'auditLog.filterPromotionApprove' },
-  { value: 'PROMOTION_REJECT', labelKey: 'auditLog.filterPromotionReject' },
-  { value: 'REPORT_SKILL', labelKey: 'auditLog.filterReportSkill' },
-  { value: 'RESOLVE_SKILL_REPORT', labelKey: 'auditLog.filterResolveSkillReport' },
-  { value: 'DISMISS_SKILL_REPORT', labelKey: 'auditLog.filterDismissSkillReport' },
-  { value: 'HIDE_SKILL', labelKey: 'auditLog.filterHideSkill' },
-  { value: 'ARCHIVE_SKILL', labelKey: 'auditLog.filterArchiveSkill' },
-  { value: 'UNHIDE_SKILL', labelKey: 'auditLog.filterUnhideSkill' },
-  { value: 'UNARCHIVE_SKILL', labelKey: 'auditLog.filterUnarchiveSkill' },
-  { value: 'YANK_SKILL_VERSION', labelKey: 'auditLog.filterYankVersion' },
-  { value: 'REBUILD_SEARCH_INDEX', labelKey: 'auditLog.filterRebuildSearchIndex' },
-] as const
+interface AuditActionGroup {
+  /** 分组标题的 i18n 键；顺序即下拉里的分组顺序。 */
+  labelKey: string
+  actions: readonly string[]
+}
+
+/**
+ * 筛选项的动作码。技能与插件两侧成对出现：漏一侧会让管理员在审计页
+ * 找不到对应动作，只能改用全量列表翻页。
+ *
+ * 这里刻意不列全部动作码——头像机审、文件浏览这类高频噪声动作留在
+ * 全量列表里，筛选只暴露治理与生命周期主干。
+ */
+const ACTION_GROUPS: readonly AuditActionGroup[] = [
+  {
+    labelKey: 'auditLog.filterGroup.skillGovernance',
+    actions: [
+      'SUBMIT_SKILL_REVIEW',
+      'CONFIRM_SKILL_PUBLISH',
+      'RERELEASE_SKILL_VERSION',
+      'DELETE_SKILL_VERSION',
+      'DELETE_SKILL_HARD',
+      'REVOKE_SKILL_PROMOTION_TARGET',
+      'YANK_SKILL_VERSION',
+      'HIDE_SKILL',
+      'UNHIDE_SKILL',
+      'ARCHIVE_SKILL',
+      'UNARCHIVE_SKILL',
+      'CHANGE_SKILL_VISIBILITY',
+      'SUBMIT_SKILL_VISIBILITY',
+    ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.pluginGovernance',
+    actions: [
+      'SUBMIT_PLUGIN_REVIEW',
+      'CONFIRM_PLUGIN_PUBLISH',
+      'RERELEASE_PLUGIN_VERSION',
+      'DELETE_PLUGIN_VERSION',
+      'DELETE_PLUGIN_HARD',
+      'CHANGE_PLUGIN_VISIBILITY',
+      'SUBMIT_PLUGIN_VISIBILITY',
+      'YANK_PLUGIN_VERSION',
+      'HIDE_PLUGIN',
+      'UNHIDE_PLUGIN',
+      'ARCHIVE_PLUGIN',
+      'UNARCHIVE_PLUGIN',
+    ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.security',
+    actions: ['RETRY_SECURITY_SCAN'],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.review',
+    actions: [
+      'REVIEW_SUBMIT',
+      'REVIEW_APPROVE',
+      'REVIEW_REJECT',
+      'REVIEW_WITHDRAW',
+      'REPORT_SKILL',
+      'RESOLVE_SKILL_REPORT',
+      'DISMISS_SKILL_REPORT',
+    ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.promotion',
+    actions: [
+      'PROMOTION_SUBMIT',
+      'PROMOTION_APPROVE',
+      'PROMOTION_REJECT',
+      'PROMOTION_REVOCATION_SUBMIT',
+      'PROMOTION_REVOCATION_APPROVE',
+      'PROMOTION_REVOCATION_REJECT',
+      'PROMOTION_REVOCATION_DIRECT',
+    ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.platform',
+    actions: ['PUBLISH_SKILL_COMPAT', 'REBUILD_SEARCH_INDEX'],
+  },
+]
 
 /**
  * Admin audit log page with server-backed filtering. The route owns filter state
@@ -49,7 +106,6 @@ const ACTION_OPTIONS = [
  */
 export function AuditLogPage() {
   const { t, i18n } = useTranslation()
-  const allActionFilterValue = '__all_actions__'
   const [actionFilter, setActionFilter] = useState<string>('')
   const [userIdFilter, setUserIdFilter] = useState('')
   const [requestIdFilter, setRequestIdFilter] = useState('')
@@ -72,6 +128,19 @@ export function AuditLogPage() {
     page,
     size: 20,
   })
+
+  const actionGroups = useMemo<SearchableSelectGroup[]>(() => [
+    { options: [{ value: '', label: t('auditLog.filterAll'), keywords: 'all 全部' }] },
+    ...ACTION_GROUPS.map((group) => ({
+      label: t(group.labelKey),
+      options: group.actions.map((action) => ({
+        value: action,
+        label: resolveAuditActionLabel(action, t),
+        // 原始码作为检索词：英文界面下也能用 SUBMIT_REVIEW 这类码定位。
+        keywords: action,
+      })),
+    })),
+  ], [t])
 
   const formatDate = (dateString: string) => {
     return formatLocalDateTime(dateString, i18n.language)
@@ -113,27 +182,21 @@ export function AuditLogPage() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <Select
-            value={normalizeSelectValue(actionFilter) ?? allActionFilterValue}
+          <SearchableSelect
+            data-analytics-id="admin.audit.action.interact"
+            searchAnalyticsId="admin.audit.action.search"
+            aria-label={t('auditLog.actionFilterLabel')}
+            triggerClassName="w-[200px]"
+            value={actionFilter}
             onValueChange={(value) => {
-              setActionFilter(value === allActionFilterValue ? '' : value)
+              setActionFilter(value)
               setPage(0)
             }}
-          >
-            <SelectTrigger data-analytics-id="admin.audit.action.interact" className="w-[200px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ACTION_OPTIONS.map((option) => (
-                <SelectItem data-analytics-id={option.value === '' ? 'admin.audit.action.all' : option.value === 'CLI_PUBLISH' ? 'admin.audit.action.cli.publish' : option.value === 'COMPAT_PUBLISH' ? 'admin.audit.action.compat.publish' : option.value === 'REVIEW_SUBMIT' ? 'admin.audit.action.review.submit' : option.value === 'REVIEW_APPROVE' ? 'admin.audit.action.review.approve' : option.value === 'REVIEW_REJECT' ? 'admin.audit.action.review.reject' : option.value === 'PROMOTION_SUBMIT' ? 'admin.audit.action.promotion.submit' : option.value === 'PROMOTION_APPROVE' ? 'admin.audit.action.promotion.approve' : option.value === 'PROMOTION_REJECT' ? 'admin.audit.action.promotion.reject' : option.value === 'REPORT_SKILL' ? 'admin.audit.action.report' : option.value === 'RESOLVE_SKILL_REPORT' ? 'admin.audit.action.report.resolve' : option.value === 'DISMISS_SKILL_REPORT' ? 'admin.audit.action.report.dismiss' : option.value === 'HIDE_SKILL' ? 'admin.audit.action.hide' : option.value === 'ARCHIVE_SKILL' ? 'admin.audit.action.archive' : option.value === 'UNHIDE_SKILL' ? 'admin.audit.action.unhide' : option.value === 'UNARCHIVE_SKILL' ? 'admin.audit.action.unarchive' : option.value === 'YANK_SKILL_VERSION' ? 'admin.audit.action.version.yank' : 'admin.audit.action.search.rebuild'}
-                  key={option.value || allActionFilterValue}
-                  value={option.value || allActionFilterValue}
-                >
-                  {t(option.labelKey)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            groups={actionGroups}
+            placeholder={t('auditLog.filterAll')}
+            searchPlaceholder={t('auditLog.actionSearchPlaceholder')}
+            emptyText={t('auditLog.actionSearchEmpty')}
+          />
           <Input data-analytics-id="admin.audit.user.filter"
             placeholder={t('auditLog.userIdPlaceholder')}
             value={userIdFilter}
@@ -218,18 +281,26 @@ export function AuditLogPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.items.map((log) => (
-                  <TableRow key={log.id}>
-                    <TableCell>{formatDate(log.timestamp)}</TableCell>
-                    <TableCell className="font-medium">{log.action}</TableCell>
-                    <TableCell>{log.userId || '-'}</TableCell>
-                    <TableCell>{log.username || '-'}</TableCell>
-                    <TableCell>{log.ipAddress || '-'}</TableCell>
-                    <TableCell className="max-w-md truncate">
-                      {log.details || `${log.resourceType || '-'}:${log.resourceId || '-'}`}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {data.items.map((log) => {
+                  const detail = log.details || `${log.resourceType || '-'}:${log.resourceId || '-'}`
+                  return (
+                    <TableRow key={log.id}>
+                      <TableCell>{formatDate(log.timestamp)}</TableCell>
+                      {/* 操作列展示本地化名称；未知码回退原始码，便于发现漏配文案的动作。 */}
+                      <TableCell className="whitespace-nowrap font-medium">
+                        {resolveAuditActionLabel(log.action, t)}
+                      </TableCell>
+                      <TableCell>{log.userId || '-'}</TableCell>
+                      <TableCell>{log.username || '-'}</TableCell>
+                      <TableCell>{log.ipAddress || '-'}</TableCell>
+                      <TableCell className="max-w-md">
+                        <Tooltip content={detail} className="w-full">
+                          <span className="block w-full truncate text-left">{detail}</span>
+                        </Tooltip>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           </Card>

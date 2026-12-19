@@ -1,6 +1,6 @@
 # 邮件通知接入与使用
 
-SkillHub 可以通过部署方的 SMTP 服务发送业务通知。邮件与站内通知独立：关闭站内通知不会关闭邮件，删除站内消息也不会删除邮件批次明细。升级后邮件通知及所有用户的邮件类别默认关闭，不会自动给旧账号订阅。
+DSHHub 可以通过部署方的 SMTP 服务发送业务通知。邮件与站内通知独立：关闭站内通知不会关闭邮件，删除站内消息也不会删除邮件批次明细。升级后邮件通知及所有用户的邮件类别默认关闭，不会自动给旧账号订阅。
 
 SMTP 连接、TLS 和企业邮箱接入方式见 [SMTP 配置指南](19-smtp-password-reset-email-setup.md)。该指南中的密码重置验证码配置仍属于密码重置；业务通知与通知邮箱验证码使用本页说明的独立发件人配置，不改变登录或注册流程。
 
@@ -14,11 +14,11 @@ SMTP 连接、TLS 和企业邮箱接入方式见 [SMTP 配置指南](19-smtp-pas
 
 ```bash
 curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up \
-  --home /opt/skillhub \
+  --home /opt/dshhub \
   --public-url https://skills.example.com
 ```
 
-`/opt/skillhub` 和域名均为部署示例；执行账号必须能写入该目录并访问 Docker。成功后记录输出中的 **Runtime dir** 和 **Lifecycle commands**，后续优先复制该实例输出的生命周期命令。已有实例不得改用示例目录：`--home` 改变后可能操作另一套实例。未指定目录时，脚本默认使用 `${TMPDIR:-/tmp}/skillhub-runtime`，不是当前仓库目录或 `~/.skillhub`；正式部署必须使用可持久保存的明确目录。
+`/opt/dshhub` 和域名均为部署示例；执行账号必须能写入该目录并访问 Docker。成功后记录输出中的 **Runtime dir** 和 **Lifecycle commands**，后续优先复制该实例输出的生命周期命令。已有实例不得改用示例目录：`--home` 改变后可能操作另一套实例。未指定目录时，脚本默认使用 `${TMPDIR:-/tmp}/dshhub-runtime`，不是当前仓库目录或 `~/.skillhub`；正式部署必须使用可持久保存的明确目录。
 
 | 操作 | 保持的参数与配置 | 说明 |
 |---|---|---|
@@ -33,12 +33,12 @@ curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- u
 
 一键脚本只下载部署清单和环境模板，不下载 Makefile 或配置校验脚本。不要在 Runtime dir 运行 `make validate-release-config`，也不要重新复制模板覆盖已有配置。
 
-先在 **系统配置 → 业务邮件通知** 关闭平台邮件；初次安装默认关闭。已有数据库中的平台开关不受环境初值覆盖，因此不能只把 `SKILLHUB_NOTIFICATION_EMAIL_ENABLED` 改为 `false` 就认为已停止发送。
+先在 **系统配置 → 业务邮件通知** 关闭平台邮件；初次安装默认关闭。已有数据库中的平台开关不受环境初值覆盖，因此不能只把 `DSHHUB_NOTIFICATION_EMAIL_ENABLED` 改为 `false` 就认为已停止发送。
 
 进入实际 Runtime dir，编辑已有 `.env.release`。下列命令中的目录须替换为该实例记录的目录：
 
 ```bash
-cd /opt/skillhub
+cd /opt/dshhub
 chmod 600 .env.release
 vi .env.release
 ```
@@ -53,11 +53,11 @@ SPRING_MAIL_PASSWORD='replace-with-smtp-app-password'
 SPRING_MAIL_SMTP_AUTH=true
 SPRING_MAIL_SMTP_STARTTLS_ENABLE=false
 SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=true
-SKILLHUB_NOTIFICATION_EMAIL_FROM_ADDRESS=notifications@example.com
-SKILLHUB_NOTIFICATION_EMAIL_FROM_NAME=SkillHub
-SKILLHUB_NOTIFICATION_EMAIL_ENABLED=false
-SKILLHUB_NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES=60
-SKILLHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL=https://skills.example.com
+DSHHUB_NOTIFICATION_EMAIL_FROM_ADDRESS=notifications@example.com
+DSHHUB_NOTIFICATION_EMAIL_FROM_NAME=DSHHub
+DSHHUB_NOTIFICATION_EMAIL_ENABLED=false
+DSHHUB_NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES=60
+DSHHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL=https://skills.example.com
 ```
 
 以上均为占位值，发件地址必须得到 SMTP 账号许可。`465 + SSL` 需要 `STARTTLS=false`、`SSL_ENABLE=true`；服务商要求 `587 + STARTTLS` 时改为端口 `587`、`STARTTLS=true`、`SSL_ENABLE=false`。不配置 `SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST`，默认使用 JVM 证书信任库；不能用空字符串或 `*` 代替正常证书校验。旧配置中该变量的空值由包含本次修复的脚本移除，明确主机例外保留；旧脚本实例需先更新脚本或手动删除空行。
@@ -65,7 +65,7 @@ SKILLHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL=https://skills.example.com
 | 配置层 | 修改入口 | 生效与边界 |
 |---|---|---|
 | SMTP 地址、密码、TLS、发件人 | 原 `.env.release` | 重跑同实例 `up` 后重建受影响容器；只 `restart` 不重新注入环境 |
-| 平台开关、摘要窗口、站点地址的初值 | `SKILLHUB_NOTIFICATION_EMAIL_ENABLED` 等前三项 | 仅初始化缺失的数据库设置；不是覆盖后台的开关 |
+| 平台开关、摘要窗口、站点地址的初值 | `DSHHUB_NOTIFICATION_EMAIL_ENABLED` 等前三项 | 仅初始化缺失的数据库设置；不是覆盖后台的开关 |
 | 平台邮件策略 | 超级管理员的系统配置 | 保存到数据库后生效，普通重启和升级不覆盖 |
 | 用户邮箱证明与类别偏好 | 当前账号的通知设置 | 用户自行验邮并选择即时或摘要；管理员不能代订阅 |
 
@@ -75,7 +75,7 @@ SKILLHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL=https://skills.example.com
 
 ```bash
 curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up \
-  --home /opt/skillhub \
+  --home /opt/dshhub \
   --public-url https://skills.example.com
 ```
 
@@ -88,7 +88,7 @@ curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- u
 1. 超级管理员打开 **系统配置 → 业务邮件通知**，核对“SMTP 配置存在”，设置真实 Web 站点根地址和摘要窗口后启用。子路径必须包含在站点地址中，不能使用仅服务器自身可访问的 `localhost` 或 `127.0.0.1`；该地址不会自动配置 DNS、证书或反向代理。
 2. 测试账号进入 **通知设置**，核对该账号的脱敏邮箱，获取并填写通知邮箱验证码。真实邮箱收到验证码且页面显示“已验证”后，才证明应用到收件邮箱的该条路径可用；后台显示“SMTP 配置存在”不能替代这个验证。
 3. 将一个测试类别设为即时，产生一次新的发布或审核事件；核对真实收件、投递记录及邮件链接。再将该类别设为摘要，在同一窗口内产生两条事件并等窗口结束，核对合并内容。
-4. 用收到邮件的同一 SkillHub 账号打开明细，核对跳转目标；换另一个账号应被拒绝。测试结束后恢复测试偏好，再由用户自主订阅。
+4. 用收到邮件的同一 DSHHub 账号打开明细，核对跳转目标；换另一个账号应被拒绝。测试结束后恢复测试偏好，再由用户自主订阅。
 
 ### 升级、轮换与关闭
 
@@ -96,7 +96,7 @@ curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- u
 
 轮换 SMTP 密码或发件人时，先在后台关闭业务邮件并处理在途状态，再编辑原 `.env.release`、重跑同实例 **up**。先核对后端健康和 SMTP 配置；这一步不证明实际收件。随后在协调好的验证窗口重新启用平台邮件：未验邮测试账号先获取验证码并验邮，已验邮测试账号直接触发新业务事件，分别验证即时和摘要。平台关闭时通知邮箱验证码及业务邮件测试均不可用，不能把实际收件测试放在重新启用之前。验证失败时在后台再次关闭，按投递状态排查，不盲目重试 UNKNOWN。
 
-受控启用不是收件账号隔离开关；已经验邮并订阅的既有用户，在平台启用期间也可能收到其新事件。验证窗口须协调业务操作，测试完成后恢复测试账号偏好并按部署安排正常开放。SMTP 连接被密码重置邮件共用，修改会同时影响该通道；若启用密码重置，另显式配置获准的 `SKILLHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS`。仅轮换 SMTP 基础设施不要求把已验证用户全部重新验邮，但用户账号邮箱发生变化后必须重新验证。
+受控启用不是收件账号隔离开关；已经验邮并订阅的既有用户，在平台启用期间也可能收到其新事件。验证窗口须协调业务操作，测试完成后恢复测试账号偏好并按部署安排正常开放。SMTP 连接被密码重置邮件共用，修改会同时影响该通道；若启用密码重置，另显式配置获准的 `DSHHUB_AUTH_PASSWORD_RESET_FROM_ADDRESS`。仅轮换 SMTP 基础设施不要求把已验证用户全部重新验邮，但用户账号邮箱发生变化后必须重新验证。
 
 暂停业务邮件只需在后台关闭；不删除容器、数据库、队列或数据卷。关闭会取消尚未取得发送授权的项，已授权或 SMTP 已接受的邮件不能撤回，重新开启也不补发关闭期间事件。应用降级另按本页“可靠性与保留边界”处理，不能用退回镜像代替数据库及验邮证明的兼容检查。
 
@@ -129,7 +129,7 @@ curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- u
 
 套件审核结果通知发送给本次申请的提交者；批准和拒绝均产生独立结果通知，入口为“我的审核进度”。站内结果通知不要求邮箱验证，但仍受站内“审核”类别开关控制。业务邮件还必须同时满足平台已启用、该账号当前邮箱已验证、邮件“审核”类别设为即时或摘要；只配置 SMTP 不会自动订阅用户。
 
-即时邮件主题直接说明事项，摘要按窗口汇总。正文仅包含类别、固定事件类型说明、时间及数量，不复制资源名称、简介、概述或审核意见。邮件明细绑定收件的 SkillHub 账号；用其他账号打开同一链接不会获得访问权限，页面可退出切换账号。
+即时邮件主题直接说明事项，摘要按窗口汇总。正文仅包含类别、固定事件类型说明、时间及数量，不复制资源名称、简介、概述或审核意见。邮件明细绑定收件的 DSHHub 账号；用其他账号打开同一链接不会获得访问权限，页面可退出切换账号。
 
 “发布”类别同时包含作者的发布结果和订阅技能更新，建议使用摘要；目前不能为这两类分别设置频率。“审核”包括技能、套件及个人资料审核，并非只有技能审核。套件待审邮件按具体审核任务核对当前权限，任务撤回、处理或审核权被撤销后，尚未授权的项不再投递；邮件不复制套件名称或概述。密码重置、通知邮箱验证码等安全邮件始终即时发送，不参与业务摘要。
 
@@ -141,7 +141,7 @@ curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- u
 
 1. 在部署侧配置 SMTP、独立通知发件人、有限网络超时和真实公开站点根地址。不要把凭证提交进 Git，也不要在后台填 SMTP 密钥。
 2. 超级管理员打开 **系统配置 → 业务邮件通知**。
-3. 确认 SMTP 配置已存在，填写可信站点根地址（子路径部署须包含子路径，例如 `https://skills.example.com/skillhub`），设置摘要窗口后启用。
+3. 确认 SMTP 配置已存在，填写可信站点根地址（子路径部署须包含子路径，例如 `https://skills.example.com/dshhub`），设置摘要窗口后启用。
 4. 用测试账号完成验邮，分别验证即时和摘要，再让用户自主订阅。
 
 发送验证码的重发间隔仅限制同一账号申请验证码，不限制业务邮件批量处理。发送失败后仍保留防滥用冷却，页面会重新读取服务端截止时间并显示倒计时。
@@ -158,31 +158,31 @@ Compose 继续使用 `.env.release` 与 `compose.release.yml`。以下为本功�
 
 | 环境变量 | 默认值 / 用途 | 后续由谁管理 |
 |---|---|---|
-| `SKILLHUB_NOTIFICATION_EMAIL_ENABLED` | `false` | 仅初始化缺失的数据库设置，之后用后台 |
-| `SKILLHUB_NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES` | `60`，范围 5–1440 | 仅初始化缺失的数据库设置，之后用后台 |
-| `SKILLHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL` | 回退 `SKILLHUB_PUBLIC_BASE_URL` | 仅初始化缺失的数据库设置，之后用后台 |
-| `SKILLHUB_NOTIFICATION_EMAIL_FROM_ADDRESS` | Compose / application 缺省时回退 `SPRING_MAIL_USERNAME` | 部署侧；建议显式设置获 SMTP 许可的发件人 |
-| `SKILLHUB_NOTIFICATION_EMAIL_FROM_NAME` | `SkillHub` | 部署侧 |
+| `DSHHUB_NOTIFICATION_EMAIL_ENABLED` | `false` | 仅初始化缺失的数据库设置，之后用后台 |
+| `DSHHUB_NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES` | `60`，范围 5–1440 | 仅初始化缺失的数据库设置，之后用后台 |
+| `DSHHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL` | 回退 `DSHHUB_PUBLIC_BASE_URL` | 仅初始化缺失的数据库设置，之后用后台 |
+| `DSHHUB_NOTIFICATION_EMAIL_FROM_ADDRESS` | Compose / application 缺省时回退 `SPRING_MAIL_USERNAME` | 部署侧；建议显式设置获 SMTP 许可的发件人 |
+| `DSHHUB_NOTIFICATION_EMAIL_FROM_NAME` | `DSHHub` | 部署侧 |
 | `SPRING_MAIL_SMTP_CONNECTION_TIMEOUT_MS` | `5000`，连接超时毫秒 | 部署侧，共享 SMTP，也影响密码重置 |
 | `SPRING_MAIL_SMTP_READ_TIMEOUT_MS` | `10000`，读取超时毫秒 | 部署侧，共享 SMTP |
 | `SPRING_MAIL_SMTP_WRITE_TIMEOUT_MS` | `10000`，写入超时毫秒 | 部署侧，共享 SMTP |
-| `SKILLHUB_NOTIFICATION_EMAIL_DELIVERY_POLL_DELAY_MS` | `10000`，轮询毫秒；最小 100 | 部署侧 |
-| `SKILLHUB_NOTIFICATION_EMAIL_DELIVERY_LEASE_SECONDS` | `120`，租约秒；最小 30 | 部署侧；须覆盖有界 SMTP 尝试及确认开销 |
-| `SKILLHUB_NOTIFICATION_EMAIL_DELIVERY_RETRY_WINDOW_HOURS` | `24`，临时故障恢复重试窗口（小时） | 部署侧；自首次临时失败计时，不是送达时限保证 |
-| `SKILLHUB_NOTIFICATION_EMAIL_DELIVERY_BATCH_SIZE` | `20`，每轮领取批次数；范围 1–100 | 部署侧；不同于邮件内最多展开 50 条 |
-| `SKILLHUB_NOTIFICATION_EMAIL_DELIVERY_SENT_RETENTION_DAYS` | `30`，已发送 / 已抑制记录保留天数；最小 8 | 部署侧 |
-| `SKILLHUB_NOTIFICATION_EMAIL_DELIVERY_FAILED_RETENTION_DAYS` | `90`，失败 / 未知记录保留天数；最小 8 | 部署侧 |
+| `DSHHUB_NOTIFICATION_EMAIL_DELIVERY_POLL_DELAY_MS` | `10000`，轮询毫秒；最小 100 | 部署侧 |
+| `DSHHUB_NOTIFICATION_EMAIL_DELIVERY_LEASE_SECONDS` | `120`，租约秒；最小 30 | 部署侧；须覆盖有界 SMTP 尝试及确认开销 |
+| `DSHHUB_NOTIFICATION_EMAIL_DELIVERY_RETRY_WINDOW_HOURS` | `24`，临时故障恢复重试窗口（小时） | 部署侧；自首次临时失败计时，不是送达时限保证 |
+| `DSHHUB_NOTIFICATION_EMAIL_DELIVERY_BATCH_SIZE` | `20`，每轮领取批次数；范围 1–100 | 部署侧；不同于邮件内最多展开 50 条 |
+| `DSHHUB_NOTIFICATION_EMAIL_DELIVERY_SENT_RETENTION_DAYS` | `30`，已发送 / 已抑制记录保留天数；最小 8 | 部署侧 |
+| `DSHHUB_NOTIFICATION_EMAIL_DELIVERY_FAILED_RETENTION_DAYS` | `90`，失败 / 未知记录保留天数；最小 8 | 部署侧 |
 
-这些参数的入口是 `server/skillhub-app/src/main/resources/application.yml`；Compose 透传在 `compose.release.yml`。前三项不会因重新部署覆盖已存在的 `notification.email` 设置，不要通过反复修改环境变量尝试改变已经保存的运行策略。
+这些参数的入口是 `server/dshhub-app/src/main/resources/application.yml`；Compose 透传在 `compose.release.yml`。前三项不会因重新部署覆盖已存在的 `notification.email` 设置，不要通过反复修改环境变量尝试改变已经保存的运行策略。
 
 非秘密配置示例（SMTP 凭证另用受控部署配置注入）：
 
 ```dotenv
-SKILLHUB_NOTIFICATION_EMAIL_ENABLED=false
-SKILLHUB_NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES=60
-SKILLHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL=https://skills.example.com/skillhub
-SKILLHUB_NOTIFICATION_EMAIL_FROM_ADDRESS=notifications@example.com
-SKILLHUB_NOTIFICATION_EMAIL_FROM_NAME=SkillHub
+DSHHUB_NOTIFICATION_EMAIL_ENABLED=false
+DSHHUB_NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES=60
+DSHHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL=https://skills.example.com/dshhub
+DSHHUB_NOTIFICATION_EMAIL_FROM_ADDRESS=notifications@example.com
+DSHHUB_NOTIFICATION_EMAIL_FROM_NAME=DSHHub
 SPRING_MAIL_SMTP_CONNECTION_TIMEOUT_MS=5000
 SPRING_MAIL_SMTP_READ_TIMEOUT_MS=10000
 SPRING_MAIL_SMTP_WRITE_TIMEOUT_MS=10000
@@ -198,9 +198,9 @@ Chart 提供 `notificationEmail` 的五个非秘密字段；SMTP 使用既有 `s
 notificationEmail:
   enabled: false
   digestWindowMinutes: 60
-  publicBaseUrl: "https://skills.example.com/skillhub"
+  publicBaseUrl: "https://skills.example.com/dshhub"
   fromAddress: "notifications@example.com"
-  fromName: "SkillHub"
+  fromName: "DSHHub"
 server:
   extraEnv:
     - name: SPRING_MAIL_HOST
@@ -214,18 +214,18 @@ server:
     - name: SPRING_MAIL_USERNAME
       valueFrom:
         secretKeyRef:
-          name: skillhub-smtp
+          name: dshhub-smtp
           key: username
     - name: SPRING_MAIL_PASSWORD
       valueFrom:
         secretKeyRef:
-          name: skillhub-smtp
+          name: dshhub-smtp
           key: password
 ```
 
-以上 Secret 名、键及域名是部署示例，Chart 不自动创建 `skillhub-smtp`。请显式填写 Helm 的 `fromAddress`；`publicBaseUrl` 留空时 Chart 回退顶层 `publicBaseUrl`。worker 和超时参数需调整时，也通过 `server.extraEnv` 增加上述对应环境变量，不需要为每项创建后台字段。
+以上 Secret 名、键及域名是部署示例，Chart 不自动创建 `dshhub-smtp`。请显式填写 Helm 的 `fromAddress`；`publicBaseUrl` 留空时 Chart 回退顶层 `publicBaseUrl`。worker 和超时参数需调整时，也通过 `server.extraEnv` 增加上述对应环境变量，不需要为每项创建后台字段。
 
-Chart 配置与安装方式见 [Helm 手册](../charts/skillhub/README.md)。渲染、Secret 注入、真实 SMTP 连通和企业邮箱收件是不同验证层次；通过 `helm template` 不能证明邮件实际发送成功。
+Chart 配置与安装方式见 [Helm 手册](../charts/dshhub/README.md)。渲染、Secret 注入、真实 SMTP 连通和企业邮箱收件是不同验证层次；通过 `helm template` 不能证明邮件实际发送成功。
 
 ## 投递状态与故障处理
 

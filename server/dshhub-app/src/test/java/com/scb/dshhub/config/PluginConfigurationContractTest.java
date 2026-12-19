@@ -1,0 +1,56 @@
+package com.scb.dshhub.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * 校验 T01 的 {@code dshhub.plugin.*} 配置骨架已补齐为 §11.1 冻结的完整变量集合，
+ * 同时不提前引入属于后续任务的行为。
+ */
+class PluginConfigurationContractTest {
+
+    private static final List<String> REQUIRED_ENV_VARS = List.of(
+            "DSHHUB_PLUGIN_NPM_REGISTRY_URL",
+            "DSHHUB_PLUGIN_NPM_PUBLISH_URL",
+            "DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME",
+            "DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD",
+            "DSHHUB_PLUGIN_GIT_ALLOWED_HOSTS",
+            "DSHHUB_PLUGIN_GIT_ALLOWED_PATH_PREFIXES",
+            "DSHHUB_PLUGIN_GIT_TRANSPORT",
+            "DSHHUB_PLUGIN_GIT_URL_TEMPLATES",
+            "DSHHUB_PLUGIN_GIT_SSH_USER",
+            "DSHHUB_PLUGIN_GIT_SSH_KEY_PATH",
+            "DSHHUB_PLUGIN_GIT_SSH_KEY_PATH_NEXT",
+            "DSHHUB_PLUGIN_GIT_KNOWN_HOSTS",
+            "DSHHUB_PLUGIN_GIT_HOST_KEY_PINS",
+            "DSHHUB_PLUGIN_NPM_PUBLISH_INTERVAL_MS",
+            "DSHHUB_PLUGIN_NPM_PUBLISH_BATCH_SIZE",
+            "DSHHUB_PLUGIN_NPM_PUBLISH_MAX_ATTEMPTS",
+            "DSHHUB_PLUGIN_NPM_PUBLISH_SCHEDULER_POOL_SIZE",
+            "DSHHUB_PLUGIN_INDEX_INTERVAL_MS",
+            "DSHHUB_PLUGIN_INDEX_LEASE",
+            "DSHHUB_PLUGIN_INDEX_CACHE_TTL",
+            "DSHHUB_PLUGIN_INDEX_MAX_BYTES");
+
+    @Test
+    void applicationYamlContainsTheCompleteFrozenPluginBlock() throws IOException {
+        String yaml = Files.readString(applicationYaml());
+
+        assertThat(yaml).contains("dshhub:").contains("  plugin:");
+        for (String envVar : REQUIRED_ENV_VARS) {
+            assertThat(yaml).as("missing configuration %s", envVar).contains(envVar);
+        }
+        assertThat(yaml).doesNotContain("skillhub:");
+        assertThat(yaml).doesNotContain("skillhub.plugin");
+    }
+
+    private static Path applicationYaml() {
+        Path root = Path.of("").toAbsolutePath().getParent().getParent();
+        return root.resolve("server/dshhub-app/src/main/resources/application.yml");
+    }
+}
