@@ -79,12 +79,14 @@ test.describe('Landing Navigation (Real API)', () => {
     await expect(page.getByTitle('Prompt copies: 5')).toBeVisible()
     const hidden = /fixture-(verdict|capability|red-line|evidence)|987654/
     await expect(page.locator('main')).not.toContainText(hidden)
-    await expect(page.getByRole('button', { name: 'Copy install prompt' })).toHaveCount(0)
+    await expect(page.getByTestId('install-for-dsh-button')).toHaveCount(0)
     await cardLink.click()
 
     await expect(page.getByRole('heading', { name: 'dsh-demo' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Copy install prompt' })).toHaveCount(1)
-    await expect(page.getByText('Current version 2.0.0')).toBeVisible()
+    // 当前详情页用侧栏整宽按钮，文案为 plugin.detail.copyForDsh.button。
+    await expect(page.getByTestId('install-for-dsh-button')).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Copy for DSH install' })).toBeVisible()
+    await expect(page.locator('main').getByText('v2.0.0', { exact: true }).first()).toBeVisible()
     await expect(page.locator('select,[role=listbox],input[type=radio],input[name=version]')).toHaveCount(0)
     // 详情页把标签和数值分成两个节点渲染，不再使用卡片上的 title 文案。
     await expect(page.locator('main').getByText('Prompt copies', { exact: true })).toBeVisible()
