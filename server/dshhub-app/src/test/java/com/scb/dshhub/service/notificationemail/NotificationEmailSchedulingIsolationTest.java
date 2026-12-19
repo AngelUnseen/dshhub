@@ -99,8 +99,12 @@ class NotificationEmailSchedulingIsolationTest {
         context.register(AuthoringExecutorConfig.class, AuthoringProperties.class, SchedulingConfig.class,
                 NotificationEmailExecutorConfig.class, NotificationEmailDeliveryScheduler.class);
         context.addApplicationListener(event -> {
-            if (event instanceof ContextClosedEvent)
+            if (event instanceof ContextClosedEvent) {
+                // 与 @EventListener(ContextClosedEvent) 的 stop() 顺序不保证：先停派发，
+                // 再放行被阻塞的 sender，避免 dispatch 循环在 stopping 置位前再次 claim。
+                dispatcher.stop();
                 closing.countDown();
+            }
         });
         try {
             context.refresh();

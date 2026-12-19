@@ -39,22 +39,22 @@ describe('landing quick start locales', () => {
   })
 
   it('keeps the native CLI guide bound to the selected registry', () => {
-    expect(skillGuideTemplate).toContain('name: dshhub-cli')
+    expect(skillGuideTemplate).toContain('name: skillhub-cli')
     expect(skillGuideTemplate).toContain('version: 2.0.2')
     expect(skillGuideTemplate).toContain('npm install --global @astron-team/skillhub')
     expect(skillGuideTemplate).not.toContain('@astron-team/skillhub@0.1.12')
     expect(skillGuideTemplate).toContain('the `registry` field in `~/.skillhub/config.json`')
-    expect(skillGuideTemplate).toContain('`http://localhost:8080`')
-    expect(skillGuideTemplate).not.toContain('${DSHHUB_PUBLIC_BASE_URL}')
+    expect(skillGuideTemplate).toContain('`https://skill.xfyun.cn`')
+    expect(skillGuideTemplate).not.toContain('${SKILLHUB_PUBLIC_BASE_URL}')
     expect(skillGuideTemplate).toContain('separately confirms removal of that exact identified launcher')
     expect(skillGuideTemplate).toContain('Never unlink an executable directly')
     expect(skillGuideTemplate).toContain('do not run the global installation or update yet')
     expect(skillGuideTemplate).toContain('resolved package metadata proves')
-    expect(skillGuideTemplate).toContain('even when it prints `DSHHub CLI <version>`')
-    expect(skillGuideTemplate).toContain('does not authorize removing another `dshhub` launcher')
+    expect(skillGuideTemplate).toContain('even when it prints `SkillHub CLI <version>`')
+    expect(skillGuideTemplate).toContain('does not authorize removing another `skillhub` launcher')
     expect(skillGuideTemplate).toContain('Treat `<registry>` below as a value to replace')
     expect(skillGuideTemplate.replace(/\r\n/g, '\n')).toContain([
-      'dshhub install @global/dshhub-cli \\',
+      'skillhub install @global/skillhub-cli \\',
       '  --scope user',
     ].join('\n'))
     expect(skillGuideTemplate).toContain('PowerShell 7')

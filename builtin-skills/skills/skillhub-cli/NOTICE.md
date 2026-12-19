@@ -6,11 +6,11 @@
 - Source path: `web/src/docs/skill.md`
 - License: Apache-2.0; see `LICENSE.txt`
 
-## DSHHub modifications
+## SkillHub modifications
 
-DSHHub adaptation version: `2.0.2`.
+SkillHub adaptation version: `2.0.2`.
 
-- Created a dedicated first-party CLI Skill instead of changing the existing ClawHub-oriented `dshhub-registry` Skill.
+- Created a dedicated first-party CLI Skill instead of changing the existing ClawHub-oriented `skillhub-registry` Skill.
 - Separated anonymous bootstrap guidance from the persistent Agent installation while keeping one instruction body.
 - Added CLI identity checks to avoid invoking an unrelated executable with the same name.
 - Added live-help verification and a reviewed operations reference for sync, publish, removal, repair, and troubleshooting.

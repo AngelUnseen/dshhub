@@ -24,6 +24,6 @@ test.describe('Search Flow (Real API)', () => {
     await page.goto('/skills?q=agent&sort=relevance&page=0&starredOnly=false')
 
     await page.getByRole('button', { name: 'Saved only', exact: true }).click()
-    await expect(page).toHaveURL(/\/login\?returnTo=%2Fsearch%3Fq%3Dagent%26sort%3Drelevance%26page%3D0%26starredOnly%3Dfalse$/)
+    await expect(page).toHaveURL(/\/login\?returnTo=%2Fskills%3Fq%3Dagent%26sort%3Drelevance%26page%3D0%26starredOnly%3Dfalse$/)
   })
 })

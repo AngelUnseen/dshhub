@@ -11,7 +11,7 @@ function buildUniqueUser() {
   }
 }
 
-test.describe('Register Email Required (Real API)', () => {
+test.describe('Register Email Optional (Real API)', () => {
   test.beforeEach(async ({ page }) => {
     await setEnglishLocale(page)
   })
@@ -31,19 +31,17 @@ test.describe('Register Email Required (Real API)', () => {
     expect(sessionResponse.status()).toBe(200)
   })
 
-  test('shows required validation when email is missing', async ({ page }) => {
+  test('registers successfully when email is omitted', async ({ page }) => {
+    const username = `e2e_no_email_${Date.now().toString(36)}`
     await page.goto('/register')
 
-    await page.getByLabel('Username').fill(`e2e_no_email_${Date.now().toString(36)}`)
+    await expect(page.getByRole('heading', { name: 'Create Account' })).toBeVisible()
+    await page.getByLabel('Username').fill(username)
     await page.getByLabel('Password').fill('Passw0rd!123')
     await page.getByRole('button', { name: 'Register & Login' }).click()
 
-    const isEmailMissing = await page.getByLabel('Email').evaluate((element) => {
-      const input = element as HTMLInputElement
-      return input.validity.valueMissing
-    })
-
-    expect(isEmailMissing).toBeTruthy()
-    await expect(page).toHaveURL(/\/register/)
+    await expect(page).toHaveURL('/')
+    const sessionResponse = await page.request.get('/api/v1/auth/me')
+    expect(sessionResponse.status()).toBe(200)
   })
 })

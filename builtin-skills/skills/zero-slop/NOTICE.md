@@ -7,9 +7,9 @@
 - Original Skill version: `2.10.2`
 - License: MIT; see `LICENSE.txt`
 
-## DSHHub modifications
+## SkillHub modifications
 
-DSHHub adaptation version: `2.10.2`.
+SkillHub adaptation version: `2.10.2`.
 
 - Reduced the upstream multi-surface distribution to one offline Skill workflow.
 - Retained the standard-library scorer, reviewed pattern data, deterministic fidelity check, and

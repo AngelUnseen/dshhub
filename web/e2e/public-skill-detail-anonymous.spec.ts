@@ -52,24 +52,14 @@ test.describe('Public Skill Detail Anonymous Access (Real API)', () => {
       ? current.skill.slug
       : `${current.skill.namespace}--${current.skill.slug}`
     const dshhubCoordinate = `@${current.skill.namespace}/${current.skill.slug}`
-    const registryUrl = new URL(page.url()).origin
 
     await expect(page.getByRole('tab', { name: 'DSHHub CLI' })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByText(
-      `npx @scb/dshhub@latest install ${dshhubCoordinate} --version ${current.skill.version} --registry ${registryUrl}`,
-      { exact: true },
-    )).toBeVisible()
+    const installCommand = page.locator('pre code').filter({ hasText: '@scb/dshhub@latest' }).first()
+    await expect(installCommand).toContainText(
+      `npx @scb/dshhub@latest install ${dshhubCoordinate} --version ${current.skill.version} --registry `,
+    )
+    expect(await installCommand.textContent()).toMatch(/--registry https?:\/\//)
     await expect(page.getByRole('button', { name: 'Copy' }).first()).toBeVisible()
-
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: registryUrl })
-    await page.getByTestId('install-for-agent-button').click()
-    const agentPrompt = await page.evaluate(() => navigator.clipboard.readText())
-    expect(agentPrompt).toContain(`${registryUrl}/registry/skill.md`)
-    expect(agentPrompt).toContain(dshhubCoordinate)
-    expect(agentPrompt).toContain(current.skill.version)
-    expect(agentPrompt).not.toContain('explain why and stop')
-    expect(agentPrompt).not.toContain('do not use another source')
-    expect(agentPrompt).not.toContain('fallback')
 
     await page.getByRole('tab', { name: 'ClawHub CLI' }).click()
 

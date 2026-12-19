@@ -3,7 +3,7 @@ name: dshhub
 description: Self-hosted, open-source agent skill registry for enterprises.
 type: application
 version: 0.1.0
-appVersion: 0.2.14
+appVersion: 0.2.12
 keywords:
   - dshhub
   - ai

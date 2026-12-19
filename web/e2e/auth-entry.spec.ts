@@ -32,9 +32,9 @@ test.describe('Auth Entry', () => {
     await expect(page.getByText('Username is required')).toBeVisible()
     await expect(page.getByText('Password is required')).toBeVisible()
 
-    await page.getByLabel('Email').fill('')
-    await page.getByLabel('Email').blur()
-    await expect(page.getByText('Email is required')).toBeVisible()
+    await page.locator('#register-email').fill('')
+    await page.locator('#register-email').blur()
+    await expect(page.getByText('Email is required')).toHaveCount(0)
   })
 
   test('shows configured OAuth methods without exposing unsupported organization discovery', async ({ page }) => {

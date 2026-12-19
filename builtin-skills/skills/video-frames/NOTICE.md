@@ -8,9 +8,9 @@
 - Original skill version: not declared in the upstream `SKILL.md`
 - License: MIT; see `LICENSE.txt`
 
-## DSHHub modifications
+## SkillHub modifications
 
-DSHHub adaptation version: `1.0.0`.
+SkillHub adaptation version: `1.0.0`.
 
 - Added explicit version and SPDX license metadata.
 - Removed OpenClaw-specific host and installation metadata and replaced `{baseDir}` examples with portable relative paths.

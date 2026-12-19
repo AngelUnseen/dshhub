@@ -20,23 +20,33 @@ test.describe('Landing Navigation (Real API)', () => {
 
   test('redirects anonymous publish attempts to login', async ({ page }) => {
     await page.goto('/')
-    await page.locator('footer').getByRole('link', { name: 'Publish Skill', exact: true }).click()
-    await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard%2Fpublish$/)
+    await page.locator('footer').getByRole('link', { name: 'Publish skill', exact: true }).click()
+    await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard%2Fskills%2Fpublish$/)
   })
 
   test('opens the plugin market without anonymous submission entries', async ({ page }) => {
+    await page.route('**/dsh/index.json', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{}',
+    }))
     await page.goto('/')
     await page.getByRole('link', { name: 'Plugin market', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Plugin market' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Index source' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible()
+    await expect(page.getByPlaceholder('Search plugin name or description…')).toBeVisible()
     await expect(page.getByRole('link', { name: 'My plugins' })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Submit a plugin' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Submit a plugin' })).toHaveCount(0)
+
+    // 索引源内容在弹窗里，匿名也可见；市场首屏只保留配置入口。
+    await page.getByRole('button', { name: 'Configure plugin index for DSH' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('heading', { name: 'Configure plugin index for DSH' })).toBeVisible()
+    await expect(dialog.getByRole('tab', { name: 'Manual setup' })).toBeVisible()
+    await expect(dialog.getByRole('tab', { name: 'Agent setup' })).toBeVisible()
   })
 
   test('keeps scan fields off the public market and detail pages', async ({ page }) => {
-    const plugin = { namespace: 'team', slug: 'demo', packageName: 'dsh-demo', latestVersion: '2.0.0', promptCopyCount: 5 }
+    const plugin = { namespace: 'team', slug: 'demo', displayName: 'dsh-demo', packageName: 'dsh-demo', latestVersion: '2.0.0', promptCopyCount: 5 }
     const hiddenFields = {
       verdict: 'fixture-verdict',
       capabilities: ['fixture-capability'],

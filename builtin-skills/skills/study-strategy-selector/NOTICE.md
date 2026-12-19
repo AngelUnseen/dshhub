@@ -10,7 +10,7 @@
 - License: Creative Commons Attribution-ShareAlike 4.0 International (`CC-BY-SA-4.0`);
   see `LICENSE.txt` and <https://creativecommons.org/licenses/by-sa/4.0/>
 
-DSHHub contributors substantially adapted the original work. Changes include simplifying
+SkillHub contributors substantially adapted the original work. Changes include simplifying
 platform-specific metadata and the prompt wrapper; adding prompt-injection, privacy,
 non-diagnosis, accessibility, and non-fabrication boundaries; removing fixed schedules and
 unsupported universal improvement claims; removing the “70% within 24 hours” and fixed percentage

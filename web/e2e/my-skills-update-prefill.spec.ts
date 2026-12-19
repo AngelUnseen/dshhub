@@ -27,7 +27,7 @@ test.describe('My Skills Update Prefill (Real API)', () => {
       await expect(skillCard).toBeVisible()
       await skillCard.getByRole('button', { name: 'Update', exact: true }).click()
 
-      await expect(page).toHaveURL(/\/dashboard\/publish/)
+      await expect(page).toHaveURL(/\/dashboard\/skills\/publish/)
 
       const currentUrl = new URL(page.url())
       expect(currentUrl.searchParams.get('namespace')).toBe(namespace.slug)
