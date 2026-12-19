@@ -27,6 +27,16 @@ published_port() {
   docker inspect --format '{{(index (index .NetworkSettings.Ports "80/tcp") 0).HostPort}}' "$1"
 }
 
+assert_guide_contains() {
+  guide_text=$1
+  expected=$2
+  label=$3
+  if ! printf '%s' "$guide_text" | grep -F -- "$expected" >/dev/null; then
+    echo "Agent guide missing $label: $expected" >&2
+    exit 1
+  fi
+}
+
 html="$tmp/html"
 mkdir -p "$html/assets" "$html/registry"
 printf '%s\n' 'INDEX_HTML_MARKER' >"$html/index.html"
@@ -115,14 +125,18 @@ fi
 # The Agent bootstrap guide derives a configured registry from the URL used to
 # fetch it and is reachable through its single route under the configured path.
 guide=$(curl -fsS "$base/dshhub/registry/skill.md")
-printf '%s' "$guide" | grep -F 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' >/dev/null
-printf '%s' "$guide" | grep -F '4. `http://localhost:8080`.' >/dev/null
-printf '%s' "$guide" | grep -F 'sibling `.skillhub/metadata.json`' >/dev/null
-printf '%s' "$guide" | grep -F '  --registry <registry> \' >/dev/null
-printf '%s' "$guide" | grep -F 'dshhub install @global/dshhub-cli' >/dev/null
-printf '%s' "$guide" | grep -F 'npm install --global @astron-team/skillhub' >/dev/null
-printf '%s' "$guide" | grep -F 'ask before querying another registry' >/dev/null
-printf '%s' "$guide" | grep -F 'dshhub login --registry <registry>' >/dev/null
+assert_guide_contains "$guide" 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' 'registry source hint'
+assert_guide_contains "$guide" '4. `https://skill.xfyun.cn`.' 'default registry'
+assert_guide_contains "$guide" 'sibling `.skillhub/metadata.json`' 'installed-skill metadata hint'
+assert_guide_contains "$guide" '  --registry <registry> \' 'registry option'
+assert_guide_contains "$guide" 'skillhub install @global/skillhub-cli' 'CLI connection command'
+assert_guide_contains "$guide" 'npm install --global @astron-team/skillhub' 'first-party CLI install'
+assert_guide_contains "$guide" 'ask before querying another registry' 'registry consent rule'
+assert_guide_contains "$guide" 'skillhub login --registry <registry>' 'login command'
+if printf '%s' "$guide" | grep -F 'skill.example.com' >/dev/null; then
+  echo 'Agent guide must not embed DSHHUB_PUBLIC_BASE_URL' >&2
+  exit 1
+fi
 cache_control=$(curl -sSI "$base/dshhub/registry/skill.md" | awk -F': ' 'tolower($1) == "cache-control" { print $2 }' | tr -d '\r')
 if [ "$cache_control" != 'no-cache' ]; then
   echo "Agent guide must be revalidated instead of cached indefinitely, got: $cache_control" >&2
@@ -181,9 +195,13 @@ until curl -fsS -o /dev/null "$default_base/nginx-health" 2>/dev/null; do
   sleep 1
 done
 default_guide=$(curl -fsS "$default_base/dshhub/registry/skill.md")
-printf '%s' "$default_guide" | grep -F 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' >/dev/null
+assert_guide_contains "$default_guide" 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' 'registry source hint'
 untrusted_https=$(curl -fsS -H 'X-Forwarded-Proto: https' "$default_base/dshhub/registry/skill.md")
-printf '%s' "$untrusted_https" | grep -F '4. `http://localhost:8080`.' >/dev/null
+if [ "$default_guide" != "$untrusted_https" ]; then
+  echo 'untrusted X-Forwarded-Proto must not change the Agent guide' >&2
+  exit 1
+fi
+assert_guide_contains "$default_guide" '4. `https://skill.xfyun.cn`.' 'default registry'
 if printf '%s' "$default_guide" | grep -F '__DSHHUB_PUBLIC_BASE_URL__' >/dev/null; then
   echo 'default Agent guide must not expose the runtime URL marker' >&2
   exit 1
@@ -233,9 +251,13 @@ until curl -fsS -o /dev/null "$trusted_base/nginx-health" 2>/dev/null; do
   sleep 1
 done
 trusted_https=$(curl -fsS -H 'X-Forwarded-Proto: https' "$trusted_base/dshhub/registry/skill.md")
-printf '%s' "$trusted_https" | grep -F 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' >/dev/null
+assert_guide_contains "$trusted_https" 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' 'registry source hint'
 trusted_malformed=$(curl -fsS -H 'X-Forwarded-Proto: https,http' "$trusted_base/dshhub/registry/skill.md")
-printf '%s' "$trusted_malformed" | grep -F '4. `http://localhost:8080`.' >/dev/null
+if [ "$trusted_https" != "$trusted_malformed" ]; then
+  echo 'malformed X-Forwarded-Proto must not change the Agent guide' >&2
+  exit 1
+fi
+assert_guide_contains "$trusted_https" '4. `https://skill.xfyun.cn`.' 'default registry'
 docker rm -f "$name_trusted" >/dev/null 2>&1 || true
 
 # Fixed-base image served via the bundled deploy configs: assets are baked under

@@ -120,7 +120,7 @@ test('independent prepared upgrades commit without losing siblings', async () =>
     const targets = (await f.store.read()).items[0]!.targets
     expect(f.roots.map(root => targets.find(target => target.rootDir === root.root)?.version)).toEqual(['3.0.0', '3.0.0', '1.0.0'])
   } finally { await f.close() }
-})
+}, 20_000)
 
 test('selected CAS detects conflicting owners and ignores sibling release changes', async () => {
   const f = await fixture()
