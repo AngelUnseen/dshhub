@@ -75,8 +75,8 @@ test.describe('Landing Navigation (Real API)', () => {
     await page.goto('/plugins')
     const cardLink = page.getByRole('link', { name: 'dsh-demo' })
     await expect(cardLink).toBeVisible()
-    const copyCount = page.getByText(/Prompt copies: 5/)
-    await expect(copyCount).toBeVisible()
+    // 市场卡片把完整文案放在 title/aria-label 上，可见文本只有格式化后的数字。
+    await expect(page.getByTitle('Prompt copies: 5')).toBeVisible()
     const hidden = /fixture-(verdict|capability|red-line|evidence)|987654/
     await expect(page.locator('main')).not.toContainText(hidden)
     await expect(page.getByRole('button', { name: 'Copy install prompt' })).toHaveCount(0)
@@ -86,7 +86,9 @@ test.describe('Landing Navigation (Real API)', () => {
     await expect(page.getByRole('button', { name: 'Copy install prompt' })).toHaveCount(1)
     await expect(page.getByText('Current version 2.0.0')).toBeVisible()
     await expect(page.locator('select,[role=listbox],input[type=radio],input[name=version]')).toHaveCount(0)
-    await expect(copyCount).toBeVisible()
+    // 详情页把标签和数值分成两个节点渲染，不再使用卡片上的 title 文案。
+    await expect(page.locator('main').getByText('Prompt copies', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('plugin-copy-count')).toHaveText('5')
     await expect(page.locator('main')).not.toContainText(hidden)
   })
 

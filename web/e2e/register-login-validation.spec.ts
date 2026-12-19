@@ -199,9 +199,9 @@ test.describe('Register Flow (Real API)', () => {
     await page.getByLabel(/username/i).click()
     await page.getByRole('button', { name: 'Register & Login' }).click()
 
-    await expect(page).not.toHaveURL('/register')
-    const sessionResponse = await page.request.get('/api/v1/auth/me')
-    expect(sessionResponse.status()).toBe(200)
+    await expect(page).toHaveURL('/')
+    // 用页面自身的 cookie jar 验证会话，避免 APIRequestContext 与浏览器 cookie 同步时序造成误判。
+    await expect.poll(() => page.evaluate(async () => (await fetch('/api/v1/auth/me')).status)).toBe(200)
   })
 
   // TC_REG_005 P0 - required fields empty on submit
