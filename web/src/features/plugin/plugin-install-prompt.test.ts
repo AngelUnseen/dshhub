@@ -17,9 +17,9 @@ describe('plugin install prompt inputs', () => {
     expect(pluginInstallCommand('demo@2.0.0')).not.toContain('--ignore-scripts')
   })
 
-  it('有 registry 就追加 --registry；没有则保持裸命令（不留空参数）', () => {
+  it('有 registry 就用 --registry=<url> 追加；没有则保持裸命令（不留空参数）', () => {
     expect(pluginInstallCommand('demo@2.0.0', 'https://npm.corp.example/repository/npm/'))
-      .toBe('dsh plugin --profile <profile> add demo@2.0.0 --registry https://npm.corp.example/repository/npm/')
+      .toBe('dsh plugin --profile <profile> add demo@2.0.0 --registry=https://npm.corp.example/repository/npm/')
     expect(pluginInstallCommand('demo@2.0.0', null)).toBe('dsh plugin --profile <profile> add demo@2.0.0')
     expect(pluginInstallCommand('demo@2.0.0', '')).toBe('dsh plugin --profile <profile> add demo@2.0.0')
   })
