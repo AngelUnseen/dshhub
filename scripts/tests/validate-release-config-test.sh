@@ -38,6 +38,10 @@ SESSION_COOKIE_SECURE=true
 BOOTSTRAP_ADMIN_ENABLED=false
 DSHHUB_TRUST_FORWARDED_PROTO=false
 DSHHUB_BUILTIN_SKILLS_ENABLED=true
+DSHHUB_PLUGIN_NPM_REGISTRY_URL=https://npm.example.com/repository/npm-group/
+DSHHUB_PLUGIN_NPM_PUBLISH_URL=https://npm.example.com/repository/npm-hosted/
+DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME=release-npm-user
+DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD=release-npm-password
 DSHHUB_STORAGE_PROVIDER=s3
 DSHHUB_STORAGE_S3_ENDPOINT=https://storage.example.com
 DSHHUB_STORAGE_S3_BUCKET=dshhub
@@ -382,6 +386,84 @@ OAUTH2_FEISHU_CLIENT_ID=cli_release_example
 OAUTH2_FEISHU_CLIENT_SECRET=release-feishu-secret
 EOF
 "$SCRIPT" "$valid_oauth_env" >/dev/null
+
+# A localhost npm registry is the dev default inside application.yml; a release
+# file must never point at it, or plugin publishing fails with a bad tarball URL.
+invalid_npm_localhost_env="$tmp/invalid-npm-localhost.env"
+write_env "$invalid_npm_localhost_env" "release-download-secret-32-bytes-minimum"
+printf '%s\n' 'DSHHUB_PLUGIN_NPM_REGISTRY_URL=http://localhost:8081/repository/npm-group/' >>"$invalid_npm_localhost_env"
+expect_fail "$invalid_npm_localhost_env" "must not point at localhost"
+
+# Basic auth needs both halves; a token replaces both credentials.
+missing_npm_password_env="$tmp/missing-npm-password.env"
+write_env "$missing_npm_password_env" "release-download-secret-32-bytes-minimum"
+printf '%s\n' 'DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD=' >>"$missing_npm_password_env"
+expect_fail "$missing_npm_password_env" "DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD is required"
+
+valid_npm_token_env="$tmp/valid-npm-token.env"
+write_env "$valid_npm_token_env" "release-download-secret-32-bytes-minimum"
+cat >>"$valid_npm_token_env" <<'EOF'
+DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME=
+DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD=
+DSHHUB_PLUGIN_NPM_REGISTRY_TOKEN=release-npm-token
+EOF
+"$SCRIPT" "$valid_npm_token_env" >/dev/null
+
+compose_npm_env="$tmp/compose-npm.json"
+DSHHUB_PLUGIN_NPM_REGISTRY_URL=https://npm.example.com/repository/npm-group/ \
+DSHHUB_PLUGIN_NPM_PUBLISH_URL=https://npm.example.com/repository/npm-hosted/ \
+DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME=release-npm-user \
+DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD=release-npm-password \
+DSHHUB_PLUGIN_NPM_REGISTRY_TOKEN=release-npm-token \
+DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
+DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com \
+  docker compose -f "$REPO_ROOT/compose.release.yml" config --format json >"$compose_npm_env"
+
+compose_npm_unset="$tmp/compose-npm-unset.json"
+DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
+DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com \
+  docker compose -f "$REPO_ROOT/compose.release.yml" config --format json >"$compose_npm_unset"
+
+python3 - "$compose_npm_env" "$compose_npm_unset" <<'PY'
+import json
+import sys
+
+keys = [
+    "DSHHUB_PLUGIN_NPM_REGISTRY_URL",
+    "DSHHUB_PLUGIN_NPM_PUBLISH_URL",
+    "DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME",
+    "DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD",
+    "DSHHUB_PLUGIN_NPM_REGISTRY_TOKEN",
+]
+with open(sys.argv[1]) as source:
+    configured = json.load(source)["services"]["server"]["environment"]
+with open(sys.argv[2]) as source:
+    unset = json.load(source)["services"]["server"]["environment"]
+for key in keys:
+    assert configured[key], f"compose must pass through {key}"
+# Empty, not the localhost defaults baked into application.yml.
+for key in keys:
+    assert unset[key] == "", f"{key} must fail closed when unset"
+PY
+
+# Personal namespace provisioning must be configurable from the release env
+# file: compose only forwards variables explicitly listed in its environment block.
+compose_provisioning_env="$tmp/compose-provisioning.json"
+DSHHUB_NAMESPACE_PERSONAL_PROVISIONING_ENABLED=false \
+DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
+DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com \
+  docker compose -f "$REPO_ROOT/compose.release.yml" config --format json >"$compose_provisioning_env"
+
+python3 - "$compose_provisioning_env" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1]) as source:
+    env = json.load(source)["services"]["server"]["environment"]
+assert env["DSHHUB_NAMESPACE_PERSONAL_PROVISIONING_ENABLED"] == "false", (
+    "compose must pass through personal namespace provisioning switch"
+)
+PY
 
 draft_env="$tmp/draft.env"
 while IFS= read -r line || [[ -n "$line" ]]; do

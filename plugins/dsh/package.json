@@ -1,6 +1,6 @@
 {
   "name": "@scb/dshhub-dsh",
-  "version": "0.6.4",
+  "version": "0.6.4.1",
   "private": false,
   "type": "module",
   "license": "Apache-2.0",

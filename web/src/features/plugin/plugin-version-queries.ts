@@ -39,6 +39,9 @@ export function usePluginVersions(namespace: string, slug: string, enabled = tru
       return page.items
     },
     enabled: enabled && !!namespace && !!slug,
+    // 与同页其它只读 query 一致：版本列表是匿名可读的详情附属数据，
+    // 读取失败只影响本区块，不触发全局 401 硬跳登录（否则未登录访客会被整页踢走）。
+    meta: { skipGlobalErrorHandler: true },
     // 与技能侧 useSkillVersions 同形：任一版本还在扫描中就 5s 轮询，版本行自己走到终态。
     refetchInterval: query => query.state.status !== 'error'
       && (query.state.data ?? []).some(version =>
