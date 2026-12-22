@@ -12,9 +12,9 @@ describe('native catalog service', () => {
     const fiber = ctx.plugin(SkillHubService, configuration);
     try {
       await fiber;
-      expect(Config(configuration).get()).toMatchObject({ registryUrl: 'http://localhost:8080' });
+      expect(Config(configuration).get()).toMatchObject({ registryUrl: 'http://10.162.229.237' });
       expect(ctx.skillhub.getContext()).toMatchObject({
-        configured: true, registryUrl: 'http://localhost:8080',
+        configured: true, registryUrl: 'http://10.162.229.237',
         detailTabs: { versions: 'auto', securityAudit: 'auto', reviews: 'auto' },
       });
       expect(fetchSpy).not.toHaveBeenCalled();

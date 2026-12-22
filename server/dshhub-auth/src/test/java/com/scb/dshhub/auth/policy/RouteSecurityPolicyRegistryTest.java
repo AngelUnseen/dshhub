@@ -609,6 +609,7 @@ class RouteSecurityPolicyRegistryTest {
                 "/api/v1/plugins/team/foo/versions/1.0.0/file",
                 "/api/v1/plugins/team/foo/labels",
                 "/api/web/plugins/team/foo",
+                "/api/web/plugins/team/foo/versions",
                 "/api/web/plugins/team/foo/versions/1.0.0/file",
                 "/api/web/plugins/team/foo/labels")) {
             assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,

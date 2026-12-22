@@ -7,6 +7,7 @@ import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import {
   Star, Heart, Package, Boxes, Key, Shield, Flag, Globe,
   UserCog, Lock, Bell, Clock, ChevronDown, ChevronRight,
+  Tags, Download, Settings, ScrollText,
 } from 'lucide-react'
 
 /**
@@ -24,6 +25,8 @@ interface SidebarItem {
   analyticsId?: string
   review?: boolean
   admin?: boolean
+  userAdmin?: boolean
+  auditor?: boolean
   superAdmin?: boolean
   passwordCapability?: boolean
   badge?: string
@@ -61,6 +64,13 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
     items: [
       { key: 'reviewCenter', icon: Shield, label: 'reviewCenter.title', to: '/dashboard/reviews', analyticsId: 'review.queue.open', review: true },
       { key: 'governance', icon: Flag, label: 'sidebar.governance', to: '/dashboard/governance', analyticsId: 'governance.center.open', admin: true },
+      // 与管理员头像菜单同口径的角色门槛，只是入口下沉到控制台「治理中心」下方。
+      { key: 'adminUsers', icon: UserCog, label: 'user.menu.users', to: '/admin/users', userAdmin: true },
+      { key: 'adminLabels', icon: Tags, label: 'user.menu.labels', to: '/admin/labels', superAdmin: true },
+      { key: 'adminDownloads', icon: Download, label: 'user.menu.downloads', to: '/admin/downloads', superAdmin: true },
+      { key: 'adminSystemConfig', icon: Settings, label: 'user.menu.systemConfig', to: '/admin/system-config', superAdmin: true },
+      { key: 'adminNamespaces', icon: Globe, label: 'user.menu.namespacesAdmin', to: '/admin/namespaces', superAdmin: true },
+      { key: 'adminAuditLog', icon: ScrollText, label: 'user.menu.auditLog', to: '/admin/audit-log', auditor: true },
     ],
   },
 ]
@@ -68,13 +78,15 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
 // Flatten for backward compatibility with layout.tsx
 const SIDEBAR_NAV_ITEMS = SIDEBAR_GROUPS.flatMap((g) => g.items)
 
-export const SIDEBAR_NAV = SIDEBAR_NAV_ITEMS.map(({ key, icon, label, to, review, admin, superAdmin, passwordCapability }) => ({
+export const SIDEBAR_NAV = SIDEBAR_NAV_ITEMS.map(({ key, icon, label, to, review, admin, userAdmin, auditor, superAdmin, passwordCapability }) => ({
   key,
   icon,
   label,
   to,
   review,
   admin,
+  userAdmin,
+  auditor,
   superAdmin,
   passwordCapability,
   exact: false,

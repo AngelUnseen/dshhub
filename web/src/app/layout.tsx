@@ -56,6 +56,8 @@ export function Layout() {
       items: group.items.filter((item) => (
         (!item.admin || governanceVisible)
         && (!item.review || reviewVisible)
+        && (!item.userAdmin || user?.platformRoles?.includes('USER_ADMIN') || user?.platformRoles?.includes('SUPER_ADMIN'))
+        && (!item.auditor || user?.platformRoles?.includes('AUDITOR') || user?.platformRoles?.includes('SUPER_ADMIN'))
         && (!item.superAdmin || user?.platformRoles?.includes('SUPER_ADMIN'))
         && (!item.passwordCapability || user?.canChangePassword === true)
       )),

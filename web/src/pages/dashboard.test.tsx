@@ -55,7 +55,7 @@ vi.mock('@/app/page-shell-style', () => ({
 }))
 
 import { renderToStaticMarkup } from 'react-dom/server'
-import { DashboardPage } from './dashboard'
+import { DashboardPage, SIDEBAR_GROUPS } from './dashboard'
 
 describe('DashboardPage', () => {
   it('exports a named component function', () => {
@@ -71,5 +71,27 @@ describe('DashboardPage', () => {
     expect(html).not.toContain('sidebar.mySuites')
     expect(html).toContain('overview.mySuites')
     expect(html).not.toContain('overview.publish')
+  })
+
+  it('places the administrator entries directly below the governance center entry', () => {
+    const adminGroup = SIDEBAR_GROUPS.find(group => group.label === 'sidebar.admin')
+    expect(adminGroup?.items.map(item => item.key)).toEqual([
+      'reviewCenter',
+      'governance',
+      'adminUsers',
+      'adminLabels',
+      'adminDownloads',
+      'adminSystemConfig',
+      'adminNamespaces',
+      'adminAuditLog',
+    ])
+    expect(adminGroup?.items.slice(2).map(item => item.to)).toEqual([
+      '/admin/users',
+      '/admin/labels',
+      '/admin/downloads',
+      '/admin/system-config',
+      '/admin/namespaces',
+      '/admin/audit-log',
+    ])
   })
 })

@@ -6,7 +6,7 @@ import { PluginDetailPage } from './plugin-detail'
 
 // 安装提示词由前端组装（服务端只给包名 + 已上架版本 + registry），期望值按同一口径拼出来。
 const registry = 'https://npm.corp.example/repository/npm/'
-const prompt = `plugin.pages.installPrompt demo@2.0.0 dsh plugin --profile <profile> add demo@2.0.0 --registry ${registry}`
+const prompt = `plugin.pages.installPrompt demo@2.0.0 dsh plugin --profile <profile> add demo@2.0.0 --registry=${registry}`
 const copy = vi.fn().mockResolvedValue(undefined)
 const refetch = vi.fn()
 const versionsRefetch = vi.fn()
@@ -471,7 +471,7 @@ it('S19 renders one install action for the latest version and read-only history'
 
 it('S17 refreshes stale details and copies the replacement prompt verbatim', async () => {
   dataUpdatedAt = Date.now() - 61_000
-  const replacement = `plugin.pages.installPrompt demo@1.0.0 dsh plugin --profile <profile> add demo@1.0.0 --registry ${registry}`
+  const replacement = `plugin.pages.installPrompt demo@1.0.0 dsh plugin --profile <profile> add demo@1.0.0 --registry=${registry}`
   refetch.mockResolvedValue({ data: {
     packageName: 'demo',
     visibility: 'PUBLIC',

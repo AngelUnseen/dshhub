@@ -112,6 +112,10 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*/versions"),
+            // Web 前缀的插件版本列表：详情页 usePluginVersions 走的就是这一条，
+            // 与技能侧 `/api/web/skills/*/*/versions` 同口径。不补的话它会落到默认
+            // authenticated 兜底，匿名访问返回 401，被前端全局错误处理器硬跳登录。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins/*/*/versions"),
             // 插件标签读取（管理面板的权威读取源）：与技能 / 套件完全同形——
             // 读匿名、可见性在服务层按实体判，写操作仍要登录。
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*/labels"),
@@ -484,6 +488,7 @@ public class RouteSecurityPolicyRegistry {
             "GET /api/web/plugins",
             "GET /api/v1/plugins/*/*",
             "GET /api/v1/plugins/*/*/versions",
+            "GET /api/web/plugins/*/*/versions",
             "GET /api/v1/plugins/*/*/versions/*/security-scan",
             // 版本文件正文与详情的读口径一致：匿名可读，v1 对 API token 不开放（与上一条同侧）。
             "GET /api/v1/plugins/*/*/versions/*/file",

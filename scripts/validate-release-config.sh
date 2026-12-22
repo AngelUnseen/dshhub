@@ -37,6 +37,21 @@ require_non_empty() {
   fi
 }
 
+# Like require_non_empty, but never echoes the value: used for registry credentials.
+require_real_value() {
+  var_name="$1"
+  eval "var_value=\${$var_name:-}"
+  if [ -z "$var_value" ]; then
+    error "$var_name is required"
+    return 0
+  fi
+  case "$var_value" in
+    TODO_*|todo_*|replace*|change-me-*|change-this-*)
+      error "$var_name still uses a placeholder value"
+      ;;
+  esac
+}
+
 reject_values() {
   var_name="$1"
   shift
@@ -465,6 +480,40 @@ for dingtalk_endpoint in OAUTH2_DINGTALK_AUTHORIZE_URI OAUTH2_DINGTALK_BASE_URI 
 done
 validate_no_trailing_slash OAUTH2_DINGTALK_AUTHORIZE_URI
 validate_no_trailing_slash OAUTH2_DINGTALK_BASE_URI
+
+# Plugin publishing is optional, but any partial npm registry configuration is
+# not: a missing half would only surface later as PUBLISH_FAILED. When any npm
+# value is present, require a complete, releasable channel. Leaving every value
+# unset is valid for skill-only deployments and fails closed at plugin intake.
+npm_registry_vars="DSHHUB_PLUGIN_NPM_REGISTRY_URL DSHHUB_PLUGIN_NPM_PUBLISH_URL DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD DSHHUB_PLUGIN_NPM_REGISTRY_TOKEN"
+npm_registry_configured=false
+for npm_var in $npm_registry_vars; do
+  eval "npm_value=\${$npm_var:-}"
+  if [ -n "$npm_value" ]; then
+    npm_registry_configured=true
+  fi
+done
+
+if [ "$npm_registry_configured" = true ]; then
+  require_real_value DSHHUB_PLUGIN_NPM_REGISTRY_URL
+  require_real_value DSHHUB_PLUGIN_NPM_PUBLISH_URL
+  validate_url DSHHUB_PLUGIN_NPM_REGISTRY_URL
+  validate_url DSHHUB_PLUGIN_NPM_PUBLISH_URL
+  for npm_url_var in DSHHUB_PLUGIN_NPM_REGISTRY_URL DSHHUB_PLUGIN_NPM_PUBLISH_URL; do
+    eval "npm_url=\${$npm_url_var:-}"
+    npm_host=${npm_url#*://}
+    npm_host=${npm_host%%[:/?#]*}
+    case "$npm_host" in
+      localhost|127.0.0.1|::1|\[::1\])
+        error "$npm_url_var must not point at localhost; use an endpoint reachable from the server container and clients"
+        ;;
+    esac
+  done
+  if [ -z "${DSHHUB_PLUGIN_NPM_REGISTRY_TOKEN:-}" ]; then
+    require_real_value DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME
+    require_real_value DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD
+  fi
+fi
 
 if [ "$errors" -gt 0 ]; then
   echo "Release config validation failed: $errors error(s), $warnings warning(s)." >&2

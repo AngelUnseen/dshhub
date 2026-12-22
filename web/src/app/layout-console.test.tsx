@@ -138,6 +138,36 @@ describe('shared console layout composition', () => {
     expect(within(sidebar).queryByText('sidebar.githubSync')).toBeNull()
   })
 
+  it('mirrors the avatar menu role gates for admin entries in the console sidebar', () => {
+    const adminLabels = [
+      'user.menu.users',
+      'user.menu.labels',
+      'user.menu.downloads',
+      'user.menu.systemConfig',
+      'user.menu.namespacesAdmin',
+      'user.menu.auditLog',
+    ]
+    const view = render(<Layout />)
+    const sidebar = screen.getByRole('complementary')
+    for (const label of adminLabels) expect(within(sidebar).queryByText(label)).toBeNull()
+
+    roles = ['USER_ADMIN']
+    view.rerender(<Layout />)
+    expect(within(sidebar).getByText('user.menu.users')).toBeTruthy()
+    expect(within(sidebar).queryByText('user.menu.labels')).toBeNull()
+
+    roles = ['AUDITOR']
+    view.rerender(<Layout />)
+    expect(within(sidebar).getByText('user.menu.auditLog')).toBeTruthy()
+    expect(within(sidebar).queryByText('user.menu.users')).toBeNull()
+
+    roles = ['SUPER_ADMIN']
+    view.rerender(<Layout />)
+    for (const label of adminLabels) expect(within(sidebar).getByText(label)).toBeTruthy()
+    const links = Array.from(sidebar.querySelectorAll('a')).map(link => link.textContent)
+    expect(links.indexOf('sidebar.governance')).toBeLessThan(links.indexOf('user.menu.users'))
+  })
+
   it('shows the unified review entry only for authorized namespace managers', () => {
     const view = render(<Layout />)
     const sidebar = screen.getByRole('complementary')
