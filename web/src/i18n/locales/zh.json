@@ -1239,6 +1239,10 @@
     "nextPage": "下一页"
   },
   "auditAction": {
+    "viewDshSession": "查看 DSH 会话",
+    "downloadDshSessionAttachment": "下载 DSH 会话附件",
+    "downloadDshSessionArchive": "下载 DSH 会话归档",
+    "reparseDshSession": "重算 DSH 会话核心字段",
     "submitSkillReview": "提交技能审核",
     "confirmSkillPublish": "确认发布技能",
     "rereleaseSkillVersion": "重新发布技能版本",

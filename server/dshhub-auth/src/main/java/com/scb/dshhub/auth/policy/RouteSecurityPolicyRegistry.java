@@ -450,6 +450,7 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/auth/direct/login",
             "ANY /api/v1/auth/local/**",
             "ANY /api/v1/admin/**",
+            "ANY /api/v1/admin/dsh-sessions/**",
             "POST /api/v1/dsh/sessions/archive",
 
             "POST /api/v1/skills/avatar-uploads",

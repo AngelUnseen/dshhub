@@ -1240,6 +1240,10 @@
     "nextPage": "Next"
   },
   "auditAction": {
+    "viewDshSession": "View DSH session",
+    "downloadDshSessionAttachment": "Download DSH session attachment",
+    "downloadDshSessionArchive": "Download DSH session archive",
+    "reparseDshSession": "Reparse DSH session",
     "submitSkillReview": "Submit skill review",
     "confirmSkillPublish": "Confirm skill publish",
     "rereleaseSkillVersion": "Republish skill version",

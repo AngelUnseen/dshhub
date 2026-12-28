@@ -1229,6 +1229,10 @@
     "nextPage": "다음"
   },
   "auditAction": {
+    "viewDshSession": "DSH 세션 조회",
+    "downloadDshSessionAttachment": "DSH 세션 첨부 파일 다운로드",
+    "downloadDshSessionArchive": "DSH 세션 보관 파일 다운로드",
+    "reparseDshSession": "DSH 세션 핵심 필드 재계산",
     "submitSkillReview": "스킬 검토 제출",
     "confirmSkillPublish": "스킬 게시 확인",
     "rereleaseSkillVersion": "스킬 버전 재게시",

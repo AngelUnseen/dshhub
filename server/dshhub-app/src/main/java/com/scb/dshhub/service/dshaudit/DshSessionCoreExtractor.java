@@ -151,6 +151,44 @@ public class DshSessionCoreExtractor {
         return new ArchiveCore(id, createdAt, title, lastEventAt, totalTokens, false, null);
     }
 
+    /** 基于读时解析结果重算核心字段（reparse 用，不重复解压 ZIP）。 */
+    public ArchiveCore extractFromParsed(String expectedSessionId,
+                                         JsonNode header,
+                                         java.util.List<DshArchiveReader.DshEvent> events) {
+        if (header == null || !"session".equals(text(header, "type"))) {
+            throw invalidArchive();
+        }
+        int version = intValue(header.get("version"), header.path("data").get("version"));
+        String id = firstText(header, "id");
+        Instant createdAt = instant(firstNode(header, "createdAt"));
+        if (version != SUPPORTED_VERSION || id == null || !id.equals(expectedSessionId) || createdAt == null) {
+            throw invalidArchive();
+        }
+        String title = null;
+        Instant lastEventAt = null;
+        long totalTokens = 0;
+        for (DshArchiveReader.DshEvent event : events) {
+            if (event.time() != null) {
+                lastEventAt = event.time();
+            }
+            JsonNode data = event.data();
+            if ("session/title".equals(event.type())) {
+                String candidate = text(data, "title");
+                if (candidate != null && !candidate.isBlank()) {
+                    title = candidate;
+                }
+            } else if ("assistant/message".equals(event.type())) {
+                JsonNode usage = data.path("usage");
+                if (usage.isObject()) {
+                    totalTokens += usageTokens(usage);
+                }
+            }
+        }
+        boolean failed = events.isEmpty();
+        return new ArchiveCore(id, createdAt, title, lastEventAt, totalTokens, failed,
+                failed ? "session.v4.jsonl event lines are not parseable" : null);
+    }
+
     /**
      * DSH 0.2.2-rc.5 的 usage.inputTokens 已是未缓存输入；四桶之和为
      * inputTokens(uncachedInput) + outputTokens + cacheReadTokens + cacheWriteTokens，

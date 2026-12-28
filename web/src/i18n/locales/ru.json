@@ -1395,6 +1395,10 @@
     "nextPage": "Вперёд"
   },
   "auditAction": {
+    "viewDshSession": "Просмотр сессии DSH",
+    "downloadDshSessionAttachment": "Скачивание вложения сессии DSH",
+    "downloadDshSessionArchive": "Скачивание архива сессии DSH",
+    "reparseDshSession": "Пересчёт основных полей сессии DSH",
     "submitSkillReview": "Отправить навык на проверку",
     "confirmSkillPublish": "Подтвердить публикацию навыка",
     "rereleaseSkillVersion": "Переопубликовать версию навыка",
