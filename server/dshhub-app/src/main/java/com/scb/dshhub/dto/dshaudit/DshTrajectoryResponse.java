@@ -1,5 +1,6 @@
 package com.scb.dshhub.dto.dshaudit;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 
@@ -13,6 +14,7 @@ public record DshTrajectoryResponse(
         boolean hasMore,
         List<Turn> turns
 ) {
+    @Schema(name = "DshTrajectoryTurn")
     public record Turn(
             int turn,
             Instant startedAt,

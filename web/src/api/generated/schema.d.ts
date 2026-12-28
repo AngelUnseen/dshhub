@@ -7275,6 +7275,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dsh/app/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkUpdate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/download": {
         parameters: {
             query?: never;
@@ -12531,6 +12547,29 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
+        ApiResponseAppUpdateCheckResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["AppUpdateCheckResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        AppUpdateCheckResponse: {
+            hasUpdate?: boolean;
+            version?: string;
+            downloadUrl?: string;
+            sha256?: string;
+            fileName?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
         ApiResponseClientDownloadCatalogueResponse: {
             /** Format: int32 */
             code?: number;
@@ -12937,7 +12976,18 @@ export interface components {
             /** Format: int32 */
             turnLimit?: number;
             hasMore?: boolean;
-            turns?: components["schemas"]["Turn"][];
+            turns?: components["schemas"]["DshTrajectoryTurn"][];
+        };
+        DshTrajectoryTurn: {
+            /** Format: int32 */
+            turn?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            records?: components["schemas"]["Record"][];
         };
         DshUsageResponse: {
             /** Format: int64 */
@@ -12992,17 +13042,6 @@ export interface components {
             target?: string;
             isError?: boolean;
         };
-        Turn: {
-            /** Format: int32 */
-            turn?: number;
-            /** Format: date-time */
-            startedAt?: string;
-            /** Format: date-time */
-            endedAt?: string;
-            /** Format: int64 */
-            durationMs?: number;
-            records?: components["schemas"]["Record"][];
-        };
         ApiResponseDshTrajectoryRecordDetailResponse: {
             /** Format: int32 */
             code?: number;
@@ -13054,7 +13093,8 @@ export interface components {
             error?: string;
         };
         ToolCallContent: {
-            kind?: string;
+            /** @enum {string} */
+            kind: "tool-call";
             callId?: string;
             name?: string;
             arguments?: string;
@@ -13144,6 +13184,46 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
         };
+        DshConversationAssistantMessage: {
+            /** Format: int64 */
+            seq?: number;
+            /** Format: date-time */
+            time?: string;
+            /** Format: int32 */
+            step?: number;
+            status?: string;
+            model?: components["schemas"]["Route"];
+            /** Format: int64 */
+            durationMs?: number;
+            /** Format: int64 */
+            ttftMs?: number;
+            /** Format: int64 */
+            decodeMs?: number;
+            usage?: components["schemas"]["DshUsageResponse"];
+            content?: components["schemas"]["DshConversationContent"][];
+        };
+        DshConversationAttachment: {
+            name?: string;
+            mediaType?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
+        DshConversationContent: components["schemas"]["DshConversationTextContent"] | components["schemas"]["ToolCallContent"];
+        DshConversationProcess: {
+            items?: components["schemas"]["DshConversationProcessItem"][];
+            /** Format: int64 */
+            durationMs?: number;
+        };
+        DshConversationProcessItem: {
+            kind?: string;
+            label?: string;
+            /** Format: int32 */
+            count?: number;
+            status?: string;
+            target?: string;
+            /** Format: int64 */
+            durationMs?: number;
+        };
         DshConversationResponse: {
             stats?: components["schemas"]["DshSessionStatsResponse"];
             usage?: components["schemas"]["DshUsageResponse"];
@@ -13154,7 +13234,49 @@ export interface components {
             /** Format: int32 */
             turnLimit?: number;
             hasMore?: boolean;
-            turns?: components["schemas"]["Turn"][];
+            turns?: components["schemas"]["DshConversationTurn"][];
+        };
+        DshConversationTextContent: {
+            /** @enum {string} */
+            kind: "text" | "reasoning";
+            text?: string;
+        };
+        DshConversationTrigger: {
+            kind?: string;
+            label?: string;
+            sourceKind?: string;
+            /** Format: int64 */
+            seq?: number;
+            /** Format: date-time */
+            time?: string;
+            text?: string;
+        };
+        DshConversationTurn: {
+            /** Format: int32 */
+            turn?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            endReason?: string;
+            trigger?: components["schemas"]["DshConversationTrigger"];
+            userMessage?: components["schemas"]["DshConversationUserMessage"];
+            process?: components["schemas"]["DshConversationProcess"];
+            assistantMessages?: components["schemas"]["DshConversationAssistantMessage"][];
+            usage?: components["schemas"]["DshUsageResponse"];
+            routes?: components["schemas"]["Route"][];
+            /** Format: double */
+            cacheHitPercent?: number;
+        };
+        DshConversationUserMessage: {
+            /** Format: int64 */
+            seq?: number;
+            /** Format: date-time */
+            time?: string;
+            text?: string;
+            attachments?: components["schemas"]["DshConversationAttachment"][];
         };
         ApiResponseDshAttachmentListResponse: {
             /** Format: int32 */
@@ -13170,8 +13292,17 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
         };
+        DshAttachmentItem: {
+            entryPath: string;
+            kind?: string;
+            fileName?: string;
+            mediaType?: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            sha256?: string;
+        };
         DshAttachmentListResponse: {
-            items?: components["schemas"]["Item"][];
+            items?: components["schemas"]["DshAttachmentItem"][];
             attachmentsMissing?: boolean;
             /** Format: int64 */
             total?: number;
@@ -26326,6 +26457,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    checkUpdate: {
+        parameters: {
+            query: {
+                platformId: string;
+                currentVersion: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAppUpdateCheckResponse"];
                 };
             };
         };

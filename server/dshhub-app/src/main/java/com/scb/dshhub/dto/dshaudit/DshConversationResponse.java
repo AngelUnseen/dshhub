@@ -1,5 +1,6 @@
 package com.scb.dshhub.dto.dshaudit;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
 
@@ -13,6 +14,7 @@ public record DshConversationResponse(
         boolean hasMore,
         List<Turn> turns
 ) {
+    @Schema(name = "DshConversationTurn")
     public record Turn(
             int turn,
             Instant startedAt,
@@ -28,6 +30,7 @@ public record DshConversationResponse(
             Double cacheHitPercent
     ) {}
 
+    @Schema(name = "DshConversationTrigger")
     public record Trigger(
             String kind,
             String label,
@@ -37,6 +40,7 @@ public record DshConversationResponse(
             String text
     ) {}
 
+    @Schema(name = "DshConversationUserMessage")
     public record UserMessage(
             long seq,
             Instant time,
@@ -44,10 +48,13 @@ public record DshConversationResponse(
             List<Attachment> attachments
     ) {}
 
+    @Schema(name = "DshConversationAttachment")
     public record Attachment(String name, String mediaType, long sizeBytes) {}
 
+    @Schema(name = "DshConversationProcess")
     public record Process(List<ProcessItem> items, long durationMs) {}
 
+    @Schema(name = "DshConversationProcessItem")
     public record ProcessItem(
             String kind,
             String label,
@@ -57,6 +64,7 @@ public record DshConversationResponse(
             Long durationMs
     ) {}
 
+    @Schema(name = "DshConversationAssistantMessage")
     public record AssistantMessage(
             long seq,
             Instant time,
@@ -70,11 +78,18 @@ public record DshConversationResponse(
             List<Content> content
     ) {}
 
+    @Schema(name = "DshConversationContent", oneOf = {TextContent.class, ToolCallContent.class})
     public sealed interface Content permits TextContent, ToolCallContent {}
 
-    public record TextContent(String kind, String text) implements Content {}
+    @Schema(name = "DshConversationTextContent")
+    public record TextContent(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"text", "reasoning"})
+            String kind,
+            String text
+    ) implements Content {}
 
     public record ToolCallContent(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, allowableValues = {"tool-call"})
             String kind,
             String callId,
             String name,

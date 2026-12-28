@@ -39,7 +39,7 @@ function Summary({ stats: s, usage: u }: Schema['DshConversationResponse']) {
   )
 }
 
-function Message({ part }: { part: Schema['ToolCallContent'] & { text?: string } }) {
+function Message({ part }: { part: Schema['DshConversationContent'] }) {
   const t = useLabels()
   if (part.kind === 'text')
     return (
@@ -56,6 +56,7 @@ function Message({ part }: { part: Schema['ToolCallContent'] & { text?: string }
         <blockquote className="whitespace-pre-wrap border-l-2 pl-3">{part.text}</blockquote>
       </details>
     )
+  if (part.kind !== 'tool-call') return null
   return (
     <details>
       <summary className="cursor-pointer font-mono">
@@ -153,8 +154,11 @@ export function Conversation({ path }: { path: string }) {
       </div>
       <nav aria-label={t('navigate')} className="sticky top-24 max-h-[70vh] overflow-auto">
         {turns.map((turn, i) => {
-          const answer = turn.assistantMessages?.at(-1)?.content?.find((part) => part.kind === 'text')?.text
-          const preview = [turn.userMessage?.text || turn.trigger?.label, answer]
+          const answer = turn.assistantMessages?.at(-1)?.content?.find((part) => part.kind === 'text')
+          const preview = [
+            turn.userMessage?.text || turn.trigger?.label,
+            answer?.kind === 'text' ? answer.text : undefined,
+          ]
             .map((s) => s?.slice(0, 120))
             .join('\n')
           return (

@@ -9,34 +9,9 @@ export type Filter = NonNullable<paths[typeof base]['get']['parameters']['query'
 export type Usage = Schema['DshUsageResponse']
 export type Entry = Schema['Record']
 
-// Springdoc resolves the nested names Turn and Item to trajectory and suite DTOs.
-// Keep the two conflicting fields local until the schema exposes distinct names.
-export type ChatTurn = Pick<Schema['Turn'], 'turn' | 'startedAt' | 'endedAt' | 'durationMs'> & {
-  endReason?: string
-  trigger?: { kind?: string; label?: string; text?: string }
-  userMessage?: { text?: string; time?: string; attachments?: { name: string }[] }
-  process?: {
-    durationMs?: number
-    items?: { label: string; target?: string; count: number; status?: string; durationMs?: number }[]
-  }
-  assistantMessages?: {
-    status?: string
-    content?: (Schema['ToolCallContent'] & { text?: string })[]
-  }[]
-  usage?: Usage
-  routes?: Schema['Route'][]
-  cacheHitPercent?: number
-}
-type Attachment = {
-  entryPath: string
-  fileName: string
-  kind: string
-  mediaType?: string
-  sizeBytes: number
-  sha256?: string
-}
-export type Attachments = Omit<Schema['DshAttachmentListResponse'], 'items'> & { items?: Attachment[] }
-type Conversation = Omit<Schema['DshConversationResponse'], 'turns'> & { turns?: ChatTurn[] }
+export type ChatTurn = Schema['DshConversationTurn']
+export type Attachments = Schema['DshAttachmentListResponse']
+type Conversation = Schema['DshConversationResponse']
 
 export function listUrl(filter: Filter) {
   const params = new URLSearchParams()
