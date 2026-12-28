@@ -7,7 +7,7 @@ import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import {
   Star, Heart, Package, Boxes, Key, Shield, Flag, Globe,
   UserCog, Lock, Bell, Clock, ChevronDown, ChevronRight,
-  Tags, Download, Settings, ScrollText,
+  Tags, Download, Settings, ScrollText, MessagesSquare,
 } from 'lucide-react'
 
 /**
@@ -71,6 +71,7 @@ export const SIDEBAR_GROUPS: SidebarGroup[] = [
       { key: 'adminSystemConfig', icon: Settings, label: 'user.menu.systemConfig', to: '/admin/system-config', superAdmin: true },
       { key: 'adminNamespaces', icon: Globe, label: 'user.menu.namespacesAdmin', to: '/admin/namespaces', superAdmin: true },
       { key: 'adminAuditLog', icon: ScrollText, label: 'user.menu.auditLog', to: '/admin/audit-log', auditor: true },
+      { key: 'dshAudit', icon: MessagesSquare, label: 'dshAudit.title', to: '/dashboard/dsh-audit', auditor: true },
     ],
   },
 ]

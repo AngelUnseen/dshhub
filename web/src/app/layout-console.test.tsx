@@ -146,6 +146,7 @@ describe('shared console layout composition', () => {
       'user.menu.systemConfig',
       'user.menu.namespacesAdmin',
       'user.menu.auditLog',
+      'dshAudit.title',
     ]
     const view = render(<Layout />)
     const sidebar = screen.getByRole('complementary')
@@ -159,6 +160,7 @@ describe('shared console layout composition', () => {
     roles = ['AUDITOR']
     view.rerender(<Layout />)
     expect(within(sidebar).getByText('user.menu.auditLog')).toBeTruthy()
+    expect(within(sidebar).getByText('dshAudit.title')).toBeTruthy()
     expect(within(sidebar).queryByText('user.menu.users')).toBeNull()
 
     roles = ['SUPER_ADMIN']

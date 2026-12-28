@@ -1,0 +1,224 @@
+import { useState, type ReactNode } from 'react'
+import * as Popover from '@radix-ui/react-popover'
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { ChevronDown, RotateCcw, Search } from 'lucide-react'
+import { fetchJson } from '@/api/client'
+import { getPortalContainer } from '@/shared/lib/portal-container'
+import { Button } from '@/shared/ui/button'
+import { Input } from '@/shared/ui/input'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/shared/ui/select'
+import { listUrl, readOptions, useAuditKey, type Schema, type Filter } from './api'
+import { Feedback, useLabels } from './common'
+
+type Range = { preset: string; start?: string; end?: string }
+const all = { preset: 'anyTime' }
+
+export function bounds({ preset, start, end }: Range, now = new Date()): Filter {
+  if (preset === 'anyTime') return {}
+  if (preset === 'custom')
+    return {
+      sessionStartFrom: start ? new Date(start).toISOString() : undefined,
+      sessionStartTo: end ? new Date(end).toISOString() : undefined,
+    }
+  const from = new Date(now)
+  if (preset === 'today') from.setHours(0, 0, 0, 0)
+  else from.setTime(now.getTime() - (preset === 'hour' ? 1 : preset === 'day' ? 24 : 168) * 3600000)
+  return { sessionStartFrom: from.toISOString(), sessionStartTo: now.toISOString() }
+}
+
+function Picker({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <Button type="button" variant="outline" className="max-w-full justify-between">
+          <span className="truncate">{label}</span>
+          <ChevronDown size={14} />
+        </Button>
+      </Popover.Trigger>
+      <Popover.Portal container={getPortalContainer()}>
+        <Popover.Content
+          align="start"
+          collisionPadding={12}
+          sideOffset={5}
+          aria-label={label}
+          className="z-50 grid max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[90vw] gap-2 overflow-auto rounded-lg border bg-popover p-3 text-sm text-popover-foreground shadow-md"
+        >
+          {children}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  )
+}
+
+function Dates({ current, set }: { current: Range; set: (range: Range) => void }) {
+  const t = useLabels()
+  const [start, setStart] = useState(current.start ?? '')
+  const [end, setEnd] = useState(current.end ?? '')
+  const invalid = !!(start && end && start > end)
+  return (
+    <>
+      {['hour', 'today', 'day', 'week', 'anyTime'].map((preset) => (
+        <Popover.Close asChild key={preset}>
+          <Button
+            variant={current.preset === preset ? 'secondary' : 'ghost'}
+            className="justify-start"
+            onClick={() => set({ preset })}
+          >
+            {t(preset)}
+          </Button>
+        </Popover.Close>
+      ))}
+      <label>
+        {t('start')}
+        <Input
+          type="datetime-local"
+          value={start}
+          aria-invalid={invalid}
+          onChange={(e) => setStart(e.target.value)}
+        />
+      </label>
+      <label>
+        {t('end')}
+        <Input type="datetime-local" value={end} aria-invalid={invalid} onChange={(e) => setEnd(e.target.value)} />
+      </label>
+      {invalid && (
+        <span role="alert" className="text-destructive">
+          {t('invalid')}
+        </span>
+      )}
+      <Popover.Close asChild>
+        <Button disabled={invalid} onClick={() => set(start || end ? { preset: 'custom', start, end } : all)}>
+          {t('apply')}
+        </Button>
+      </Popover.Close>
+    </>
+  )
+}
+
+function Users({ ids, set }: { ids: string[]; set: (ids: string[]) => void }) {
+  const t = useLabels()
+  const [search, setSearch] = useState('')
+  // Auditors cannot use the user administration endpoint. Page through audit-visible owners only.
+  const query = useInfiniteQuery({
+    ...readOptions,
+    queryKey: [...useAuditKey(), 'owners'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) =>
+      fetchJson<Schema['DshSessionListResponse']>(listUrl({ page: pageParam, size: 100 }), { signal }),
+    getNextPageParam: (last, pages) => (pages.length * 100 < (last.total ?? 0) ? pages.length : undefined),
+  })
+  const owners = new Map(ids.map((id) => [id, id]))
+  for (const page of query.data?.pages ?? []) {
+    for (const row of page.items ?? []) if (row.userId) owners.set(row.userId, row.userName || row.userId)
+  }
+  const matches = [...owners].filter((pair) => pair.join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+  return (
+    <>
+      <Input
+        placeholder={t('findUser')}
+        aria-label={t('findUser')}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+      />
+      <div className="max-h-60 overflow-auto">
+        {matches.map(([id, name]) => (
+          <label key={id} className="flex cursor-pointer items-center gap-2 rounded p-2 hover:bg-muted">
+            <input
+              type="checkbox"
+              checked={ids.includes(id)}
+              onChange={(e) => set(e.target.checked ? [...ids, id] : ids.filter((x) => x !== id))}
+            />
+            <span className="break-all">
+              {name} {name !== id && <small>{id}</small>}
+            </span>
+          </label>
+        ))}
+        {query.isSuccess && !matches.length && t('empty')}
+      </div>
+      {query.isPending || query.isError ? (
+        <Feedback error={query.error} retry={() => query.refetch()} />
+      ) : (
+        query.hasNextPage && (
+          <Button variant="outline" disabled={query.isFetching} onClick={() => query.fetchNextPage()}>
+            {t('moreUsers')}
+          </Button>
+        )
+      )}
+      <Button variant="ghost" onClick={() => set([])}>
+        {t('anyUser')}
+      </Button>
+    </>
+  )
+}
+
+export function Filters({ apply }: { apply: (filter: Filter) => void }) {
+  const t = useLabels()
+  const [q, setQ] = useState('')
+  const [ids, setIds] = useState<string[]>([])
+  const [status, setStatus] = useState('')
+  const [range, setRange] = useState<Range>(all)
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        apply({ q: q.trim(), userId: ids, parseStatus: status, ...bounds(range) })
+      }}
+      onReset={() => {
+        setQ('')
+        setIds([])
+        setStatus('')
+        setRange(all)
+        apply({})
+      }}
+    >
+      <div className="relative min-w-44 basis-full sm:flex-1">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} />
+        <Input
+          className="pl-9"
+          aria-label={t('search')}
+          placeholder={t('search')}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      <Picker label={ids.length ? t('chosen', { n: ids.length }) : t('anyUser')}>
+        <Users ids={ids} set={setIds} />
+      </Picker>
+      <Select
+        value={status || 'anyStatus'}
+        onValueChange={(value) => setStatus(value === 'anyStatus' ? '' : value)}
+      >
+        <SelectTrigger className="w-auto min-w-24" aria-label={t('status')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {['anyStatus', 'PARSED', 'FAILED', 'PENDING'].map((x) => (
+            <SelectItem key={x} value={x}>
+              {t(x)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Picker
+        label={
+          range.preset === 'custom'
+            ? [range.start || '…', range.end || '…'].join(' → ').replaceAll('T', ' ')
+            : t(range.preset)
+        }
+      >
+        <Dates current={range} set={setRange} />
+      </Picker>
+      <div className="ml-auto flex gap-2 xl:pl-8">
+        <Button type="submit">
+          <Search size={14} />
+          {t('query')}
+        </Button>
+        <Button type="reset" variant="outline">
+          <RotateCcw size={14} />
+          {t('reset')}
+        </Button>
+      </div>
+    </form>
+  )
+}

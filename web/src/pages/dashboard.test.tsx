@@ -84,6 +84,7 @@ describe('DashboardPage', () => {
       'adminSystemConfig',
       'adminNamespaces',
       'adminAuditLog',
+      'dshAudit',
     ])
     expect(adminGroup?.items.slice(2).map(item => item.to)).toEqual([
       '/admin/users',
@@ -92,6 +93,7 @@ describe('DashboardPage', () => {
       '/admin/system-config',
       '/admin/namespaces',
       '/admin/audit-log',
+      '/dashboard/dsh-audit',
     ])
   })
 })
