@@ -23,15 +23,14 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * 把一个版本的制品写进对象存储并登记成员文件。
  *
  * <p>与技能侧 {@code SkillPublishService} 写盘那一段同构：<b>逐文件一个对象</b> +
- * <b>整包一个对象</b>，行上只记结果。区别只在键模板——插件侧的键不含 pluginId
- * （见 {@link PluginMarketContract#FILE_KEY_PREFIX}）。
- *
- * <p><b>两份字节可以不同源</b>，这是服务端构建带来的唯一结构变化：
+ * <b>整包一个对象</b>，行上只记结果，键同样按 {@code {pluginId}/{versionId}} 分层
+ * （见 {@link PluginMarketContract#FILE_KEY_PREFIX} 与
+ * {@link PluginMarketContract#PACKAGE_KEY_PREFIX}）：
  * <ul>
- *   <li>源码（作者提交的字节）→ 逐文件行 + 每文件对象 + {@code plugin-sources/{id}/package.tgz}；</li>
- *   <li>产物（构建输出的字节）→ 只有整包 {@code plugin-packages/{id}/package.tgz}，<b>不展开成行</b>。</li>
+ *   <li>逐文件对象 {@code plugins/{pluginId}/{versionId}/{path}} + 一行 {@code plugin_file}；</li>
+ *   <li>整包对象 {@code plugin-packages/{pluginId}/{versionId}/package.tgz}，不展开成第二套行。</li>
  * </ul>
- * 非构建路径下两者是同一份字节，{@link #write} 就是这种情况的便捷组合。
+ * {@link #write} 是两者同源时的便捷组合。
  *
  * <p>失败处理分两层：写对象阶段出错立即删除已写的键；事务回滚则通过同步回调补删，
  * 避免"行没提交、对象留下"的孤儿。两处都只是尽力而为，删不掉时记 warn 交存储侧过期规则。
@@ -99,11 +98,11 @@ public class PluginVersionArtifactWriter {
      * {@code uploaded} 只覆盖自己写的键，事务外失败没有任何回滚钩子——少了这一步，
      * 「对象存储写了一半」就只剩一半清理，留下一个没人引用的整包。
      */
-    public Written write(Long versionId, byte[] tarball, List<PackageEntry> entries) {
-        WrittenArtifact artifact = writeArtifact(versionId, tarball);
+    public Written write(Long pluginId, Long versionId, byte[] tarball, List<PackageEntry> entries) {
+        WrittenArtifact artifact = writeArtifact(pluginId, versionId, tarball);
         WrittenSource source;
         try {
-            source = writeSource(versionId, entries);
+            source = writeSource(pluginId, versionId, entries);
         } catch (RuntimeException failure) {
             deleteQuietly(List.of(artifact.tarballKey()));
             throw failure;
@@ -115,13 +114,14 @@ public class PluginVersionArtifactWriter {
     /**
      * 写产物整包：只落一个对象，<b>不产生任何 {@code plugin_file} 行</b>。
      *
-     * @param tarball 已规范化的构建产物字节；键由 {@code versionId} 派生
+     * @param tarball 已规范化的构建产物字节；键由 {@code pluginId} 与 {@code versionId} 派生
      */
-    public WrittenArtifact writeArtifact(Long versionId, byte[] tarball) {
+    public WrittenArtifact writeArtifact(Long pluginId, Long versionId, byte[] tarball) {
+        Objects.requireNonNull(pluginId, "pluginId");
         Objects.requireNonNull(versionId, "versionId");
         Objects.requireNonNull(tarball, "tarball");
 
-        String tarballKey = PluginMarketContract.tarballObjectKey(versionId);
+        String tarballKey = PluginMarketContract.tarballObjectKey(pluginId, versionId);
         List<String> uploaded = new ArrayList<>(1);
         try {
             upload(tarballKey, tarball, "application/gzip");
@@ -140,7 +140,8 @@ public class PluginVersionArtifactWriter {
      * <p>行里记的是「作者提交的字节」，不是发布包成员——构建路径下列出来的是源码树，
      * 这是审核能看见真实代码的前提（见 {@code docs/06-api-design.md} 的文件浏览语义）。
      */
-    public WrittenSource writeSource(Long versionId, List<PackageEntry> entries) {
+    public WrittenSource writeSource(Long pluginId, Long versionId, List<PackageEntry> entries) {
+        Objects.requireNonNull(pluginId, "pluginId");
         Objects.requireNonNull(versionId, "versionId");
         Objects.requireNonNull(entries, "entries");
 
@@ -149,7 +150,7 @@ public class PluginVersionArtifactWriter {
         long totalSize = 0L;
         try {
             for (PackageEntry file : entries) {
-                String storageKey = PluginMarketContract.fileObjectKey(versionId, file.path());
+                String storageKey = PluginMarketContract.fileObjectKey(pluginId, versionId, file.path());
                 String contentType = file.contentType();
                 byte[] content = file.content();
                 upload(storageKey, content, contentType);
@@ -167,27 +168,6 @@ public class PluginVersionArtifactWriter {
                                     row.getFilePath(), row.getSha256()))
                             .toList()),
                     lockfile, lockfile == null ? null : sha256OfLockfile(entries, lockfile));
-        } catch (RuntimeException failure) {
-            deleteQuietly(uploaded);
-            throw failure;
-        }
-    }
-
-    /**
-     * 写源码快照整包：构建的输入，可以从逐文件行确定性重建。
-     *
-     * <p>键是 {@code plugin-sources/{versionId}/package.tgz}，与产物整包分开——同键会被
-     * 构建产物覆盖，之后再也答不出「这份产物是哪份源码构建的」。
-     */
-    public void writeSourceTarball(Long versionId, byte[] tarball) {
-        Objects.requireNonNull(versionId, "versionId");
-        Objects.requireNonNull(tarball, "tarball");
-        String key = PluginMarketContract.sourceObjectKey(versionId);
-        List<String> uploaded = new ArrayList<>(1);
-        try {
-            upload(key, tarball, "application/gzip");
-            uploaded.add(key);
-            registerRollbackCleanup(uploaded);
         } catch (RuntimeException failure) {
             deleteQuietly(uploaded);
             throw failure;

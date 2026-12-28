@@ -8,7 +8,6 @@ import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginFileRepository;
-import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -207,14 +206,11 @@ public class PluginGovernanceService {
             pluginRepository.save(plugin);
             pluginRepository.flush();
         }
-        // 三类键：产物整包、源码快照（服务端构建的输入）、逐文件对象。
-        // 源码快照按 versionId 推导而不是从行上读：它没有专属列，推导是唯一来源；
-        // 对象可能从未写过（非构建路径），删除一个不存在的键是幂等 no-op。
+        // 两类键：产物整包、逐文件对象；均从行上记录读取，兼容 v1 存量键与 v2 新键。
         List<String> storageKeys = new java.util.ArrayList<>();
         if (version.getTarballKey() != null) {
             storageKeys.add(version.getTarballKey());
         }
-        storageKeys.add(PluginMarketContract.sourceObjectKey(version.getId()));
         pluginFileRepository.findByVersionId(version.getId())
                 .forEach(file -> storageKeys.add(file.getStorageKey()));
         pluginFileRepository.deleteByVersionId(version.getId());

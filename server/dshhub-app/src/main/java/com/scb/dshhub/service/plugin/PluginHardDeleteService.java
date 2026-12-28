@@ -6,7 +6,6 @@ import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginFile;
 import com.scb.dshhub.domain.plugin.PluginFileRepository;
-import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -68,10 +67,9 @@ public class PluginHardDeleteService {
         List<String> storageKeys = new ArrayList<>();
         List<PluginVersion> versions = pluginVersionRepository.findByPluginId(plugin.getId());
         for (PluginVersion version : versions) {
-            // 三类键：产物整包、源码快照、逐文件对象；行先删，键后删。
-            // 源码快照按 versionId 推导（没有专属列），未构建过的版本删它是幂等 no-op。
+            // 两类键：产物整包、逐文件对象；行先删，键后删。
+            // 键均从行上记录读取，兼容 v1 存量键与 v2 新键。
             storageKeys.add(version.getTarballKey());
-            storageKeys.add(PluginMarketContract.sourceObjectKey(version.getId()));
             for (PluginFile file : pluginFileRepository.findByVersionId(version.getId())) {
                 storageKeys.add(file.getStorageKey());
             }

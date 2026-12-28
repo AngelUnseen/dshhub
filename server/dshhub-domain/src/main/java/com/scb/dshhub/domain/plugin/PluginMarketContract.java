@@ -11,6 +11,12 @@ import java.util.Set;
  *
  * <p>这些标识会持久化到对象存储或出现在协议字段中，每个常量都视为不可变：需要改名时
  * 必须升级契约版本，不能就地修改。T01R 只做机械式包名改名，不改变本类任何取值。
+ *
+ * <p><b>内容键契约 v2</b>：整包与成员文件键补上 {@code pluginId} 段，与技能侧
+ * {@code skills/{skillId}/{versionId}/{path}} / {@code packages/{skillId}/{versionId}/bundle.zip}
+ * 对齐；原 v1 键（不含 pluginId）只作为存量数据留在 DB 的 {@code tarball_key} /
+ * {@code storage_key} 中，读取与删除均以行上记录为准，不做桶内迁移。分发索引与图标键
+ * （{@code dsh/} 前缀）不受本次升级影响。
  */
 public final class PluginMarketContract {
 
@@ -26,27 +32,17 @@ public final class PluginMarketContract {
     public static final int INDEX_GENERATION_DIGITS = 10;
     public static final String INDEX_POINTER_KEY = "dsh/index/current.json";
     public static final String ICON_KEY_PREFIX = "dsh/icons/";
-    /** 整包对象键前缀：`plugin-packages/{versionId}/package.tgz`。 */
+    /** 整包对象键前缀：`plugin-packages/{pluginId}/{versionId}/package.tgz`。 */
     public static final String PACKAGE_KEY_PREFIX = "plugin-packages/";
     public static final String PACKAGE_KEY_SUFFIX = "/package.tgz";
 
     /**
-     * 源码快照对象键前缀：`plugin-sources/{versionId}/package.tgz`。
-     *
-     * <p>服务端构建的输入。与 {@link #PACKAGE_KEY_PREFIX} 分开是必须的：整包键在构建成功后
-     * 要被**构建产物**占用（扫描与代发读它），源码若同键就会被覆盖，事后再也答不出「这份产物
-     * 是哪份源码构建的」。
-     */
-    public static final String SOURCE_KEY_PREFIX = "plugin-sources/";
-
-    /**
-     * 成员文件对象键前缀：`plugins/{versionId}/{path}`。
+     * 成员文件对象键前缀：`plugins/{pluginId}/{versionId}/{path}`。
      *
      * <p>与 {@link #PACKAGE_KEY_PREFIX} 分开，是因为两者可能包含同名成员
      * （包内真的有 {@code package.tgz} 时不能与整包撞键）。
      *
-     * <p><b>键里没有 pluginId</b>：版本行可能先于插件行存在，归属在发布时才确定；
-     * 发布只改 {@code plugin_id}、不搬字节，因此键不能携带归属信息。删除按
+     * <p>键带 {@code pluginId} 与技能侧对齐，桶内可直接看出归属；删除仍按
      * {@code plugin_file.storage_key} 逐条收集，不做前缀扫描。
      */
     public static final String FILE_KEY_PREFIX = "plugins/";
@@ -253,23 +249,19 @@ public final class PluginMarketContract {
                 iconExtension(contentType));
     }
 
-    /** 生成整包对象键 `plugin-packages/{versionId}/package.tgz`。 */
-    public static String tarballObjectKey(Long versionId) {
-        return PACKAGE_KEY_PREFIX + requireVersionId(versionId) + PACKAGE_KEY_SUFFIX;
-    }
-
-    /** 生成源码快照对象键 `plugin-sources/{versionId}/package.tgz`。 */
-    public static String sourceObjectKey(Long versionId) {
-        return SOURCE_KEY_PREFIX + requireVersionId(versionId) + PACKAGE_KEY_SUFFIX;
+    /** 生成整包对象键 `plugin-packages/{pluginId}/{versionId}/package.tgz`。 */
+    public static String tarballObjectKey(Long pluginId, Long versionId) {
+        return PACKAGE_KEY_PREFIX + requireId(pluginId, "pluginId") + "/"
+                + requireId(versionId, "versionId") + PACKAGE_KEY_SUFFIX;
     }
 
     /**
-     * 生成成员文件对象键 `plugins/{versionId}/{path}`。
+     * 生成成员文件对象键 `plugins/{pluginId}/{versionId}/{path}`。
      *
      * <p>路径由解包器规范化（POSIX 相对路径、无前导斜杠、无 {@code ..} 段），
      * 这里只补最后一道形状校验：越界路径不生成键，而不是生成一个"看着像"的键。
      */
-    public static String fileObjectKey(Long versionId, String path) {
+    public static String fileObjectKey(Long pluginId, Long versionId, String path) {
         if (path == null || path.isBlank() || path.startsWith("/")) {
             throw new IllegalArgumentException("plugin file path must be a relative path");
         }
@@ -278,13 +270,14 @@ public final class PluginMarketContract {
                 throw new IllegalArgumentException("plugin file path must not contain empty or dotted segments");
             }
         }
-        return FILE_KEY_PREFIX + requireVersionId(versionId) + "/" + path;
+        return FILE_KEY_PREFIX + requireId(pluginId, "pluginId") + "/"
+                + requireId(versionId, "versionId") + "/" + path;
     }
 
-    private static String requireVersionId(Long versionId) {
-        if (versionId == null || versionId <= 0) {
-            throw new IllegalArgumentException("versionId must be positive");
+    private static String requireId(Long id, String name) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException(name + " must be positive");
         }
-        return String.valueOf(versionId);
+        return String.valueOf(id);
     }
 }

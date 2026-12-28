@@ -57,7 +57,7 @@ POST /plugins/{ns}/publish
 ## 存储口径
 
 - `plugin_file` 存**上传的字节**：审核员看到的、扫描的、分发的是同一份东西，不存在「源码树 vs 产物」两套字节
-- 整包只存 tarball（`plugin-packages/{id}/package.tgz`），不额外展开成第二套行
+- 整包只存 tarball（`plugin-packages/{pluginId}/{versionId}/package.tgz`），不额外展开成第二套行；成员文件按 `plugins/{pluginId}/{versionId}/{path}` 落盘，与技能侧对齐（v1 存量键按 DB 行记录读取与删除，不迁移）
 - 上架时把整包复制进 `dsh/icons` 等分发位置；代发时重读并复核 `sha512`
 - 撤回 / 驳回 / 删除走既有生命周期与存储补偿逻辑
 
