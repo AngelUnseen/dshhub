@@ -263,6 +263,8 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/v1/namespaces/*/members/*/team-auto-publication"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/web/namespaces/*/members/*/team-auto-publication"),
             RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/**"),
+            // 会话审计上报：仅登录会话 + CSRF，不对 API token 开放（见 SESSION_ONLY_ROUTES）。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/dsh/sessions/archive"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/cli/v1/auth/whoami"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/cli/v1/namespaces/*/skills"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/cli/v1/skills/search"),
@@ -443,6 +445,7 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/auth/direct/login",
             "ANY /api/v1/auth/local/**",
             "ANY /api/v1/admin/**",
+            "POST /api/v1/dsh/sessions/archive",
 
             "POST /api/v1/skills/avatar-uploads",
             "POST /api/web/skills/avatar-uploads",

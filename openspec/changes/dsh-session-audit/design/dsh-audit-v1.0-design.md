@@ -66,7 +66,7 @@
 | 放哪 | 存什么 | 不存什么 |
 | --- | --- | --- |
 | PostgreSQL `dsh_session`（单表，14 列） | 归属（`user_id`）、header 身份（`session_id` / `session_created_at`）、列表展示（`title` / `dsh_application_version` / `session_received_at`）、末事件时间（`last_event_at`）、会话总 token（`total_tokens`）、当前归档指针（`session_object_key` / `session_received_at`）、提取状态（`parse_status` / `parse_error` / `created_at` / `updated_at`） | 帧、payload、对话、轨迹、`cwd`、`sessionStats`、token 四桶、工具计数、附件清单、历史归档回执、组织归属 |
-| 对象存储（腾讯云 COS） | `dsh-audit/{userId}/{sessionId}/{sha256}.zip`（每会话只留最新一份；附件就在 ZIP 内），经 `ObjectStorageService` 端口写入 COS 实现（`dshhub-storage` 新增实现该接口的 COS 提供方，不绕过抽象直连 COS SDK；开发/测试可切换 local） | 数据库记录 |
+| 对象存储（腾讯云 COS） | `dsh-audit/{userId}/{sessionId}/{sha256}.zip`（每会话只留最新一份；附件就在 ZIP 内），经 `ObjectStorageService` 端口写入 COS 实现（`dshhub-storage` 新增 `CosStorageService` 实现该接口，基于 COS S3 兼容端点复用 `S3StorageService` 的暂存重放写入，不绕过抽象直连 COS SDK；开发/测试可切换 local） | 数据库记录 |
 | 读时（不落盘） | 从 ZIP 解析出的对话 / 轨迹 / 记录详情 / 事件列表 / 事件详情 / 附件清单 / 附件字节 | — |
 
 **为什么这样取舍**
@@ -168,7 +168,7 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
    - 最新 `session/title`（`displayTitle` 回退 `title → sessionId`）与 `last_event_at`（最后一条事件 time）；
    - 会话总 token：对 `assistant/message.data.usage` 按四桶求和 `totalTokens = uncachedInput + cacheRead + cacheWrite + output`（`uncachedInput = inputTokens - cacheRead - cacheWrite`；`reasoning` 为 output 子集，不重复相加），只存合计 `total_tokens`；
    - 单行 JSON 损坏跳过并累计 warning；首行之后整体不可解析 → `FAILED`：**保留该行与归档包**，header 字段（`session_id / session_created_at / dsh_application_version`）、归档指针与 `parse_error` 照常入库；`title / last_event_at / total_tokens` 不可信（缺失或部分值按缺失处理，`total_tokens` 记 0 并在页面显示「—」）。详情页对 FAILED 行的元信息卡照常展示会话 ID、所属用户、DSH 应用版本、会话时间、最近采集并展示失败原因（归档对象键不在页面展示）；对话 / 轨迹 / 附件显示失败占位；超管可用 #12 reparse。
-6. **对象存储写入（腾讯云 COS）**：临时 ZIP 文件以流式调用 `ObjectStorageService.putObject(key, inputStream, size, "application/zip")`；对象键 `dsh-audit/{userId}/{sessionId}/{sha256}.zip`（`userId` 取当前登录用户 id；`sessionId` 做白名单校验 `[A-Za-z0-9._-]`，非法 400；`sha256` 为小写 hex 摘要）。会话 ZIP 存腾讯云 COS，由 `dshhub-storage` 新增实现 `ObjectStorageService` 接口的 COS 提供方（`CosStorageService`，`dshhub.storage.provider=cos` 装配，不绕过抽象直连 COS SDK）：写入前先落一份可重放暂存文件，再带 `contentLength` 与 `contentType` 单次 PUT 到 COS（不分片）；本地开发 / 测试可切换 `LocalFileStorageService`（`provider=local`），原子写入 `STORAGE_BASE_PATH` 下同名路径。写入失败 → 503 `error.dshSession.archiveUnavailable`，库内行与旧对象均不变。
+6. **对象存储写入（腾讯云 COS）**：临时 ZIP 文件以流式调用 `ObjectStorageService.putObject(key, inputStream, size, "application/zip")`；对象键 `dsh-audit/{userId}/{sessionId}/{sha256}.zip`（`userId` 取当前登录用户 id；`sessionId` 做白名单校验 `[A-Za-z0-9._-]`，非法 400；`sha256` 为小写 hex 摘要）。会话 ZIP 存腾讯云 COS，由 `dshhub-storage` 新增实现 `ObjectStorageService` 接口的 COS 提供方（`CosStorageService`，`dshhub.storage.provider=cos` 装配，经 COS S3 兼容端点复用 `S3StorageService`，不绕过抽象直连 COS SDK）：写入前先落一份可重放暂存文件，再带 `contentLength` 与 `contentType` 单次 PUT 到 COS（不分片）；本地开发 / 测试可切换 `LocalFileStorageService`（`provider=local`），原子写入 `STORAGE_BASE_PATH` 下同名路径。写入失败 → 503 `error.dshSession.archiveUnavailable`，库内行与旧对象均不变。
 7. **幂等与入库**：`(user_id, session_id)` 行锁；新对象键与当前 `session_object_key` 相同 → 不重写对象、不更新行，返回 `duplicate:true`（`FAILED` 同键也不自愈，走 #12）；不同 → 先写新对象成功，再覆盖 `title / dsh_application_version / session_created_at / last_event_at / total_tokens / session_object_key / session_received_at / parse_status` 与 `parse_error`，提交后删旧对象；DB 写入失败时尽力删除刚写入的新对象并保留旧指针，不留悬空引用。
 8. `dsh_application_version` 取上报头 `X-DSH-Client-Version`（可空，展示为「DSH 应用版本」）；不要求与会话日志相关。
 

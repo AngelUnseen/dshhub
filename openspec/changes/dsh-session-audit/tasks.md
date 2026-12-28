@@ -9,13 +9,13 @@
 
 ## 阶段 1 · 数据模型与归档上报
 
-- [ ] 1.1 将 `design/dsh-audit-v1.0-ddl.sql` 落地为 `server/skillhub-app/src/main/resources/db/migration/V10008__dsh_session_audit.sql`（14 列 `dsh_session`，含索引、约束与注释）
-- [ ] 1.2 新增 `POST /api/v1/dsh/sessions/archive`：登录会话 + CSRF，`application/zip` 原始流按入口上限流式接收、流式算 SHA-256，头校验（`X-DSH-Session-Id` / `X-DSH-Content-Sha256` / `X-DSH-Client-Version`）
-- [ ] 1.3 实现 ZIP 校验（`session.v4.jsonl` 存在、header 首行 `type='session'` / 支持版本 / id 一致、zip bomb 解压上限）与一次流式折叠核心字段（标题、起止时间、四桶求和得到 `total_tokens`）
-- [ ] 1.4 在 `dshhub-storage` 新增 `CosStorageService implements ObjectStorageService`（`dshhub.storage.provider=cos` 装配，含 COS 配置属性与暂存重放写入），经 `ObjectStorageService.putObject` 将 ZIP 写入腾讯云 COS 的 `dsh-audit/{userId}/{sessionId}/{sha256}.zip`；按 `(user_id, session_id)` 行锁 upsert，同键 `duplicate:true`，先写新对象再写库、提交后删旧对象，DB 失败尽力清理新对象
-- [ ] 1.5 实现 FAILED 行保留语义、错误码与 i18n 文案（`error.dshArchive.*`、`error.dshSession.*`）
-- [ ] 1.6 `CosStorageService` 单测（put/get/delete/exists/metadata/失败处理）与迁移、上报接口测试：合法上报、重复上报、非法头/SHA/ZIP、COS 写入失败、正文提取失败、新旧对象替换与回滚
-- [ ] 1.7 验证：后端定向测试（`make test-backend-app` 或等效 `-pl <module> -am` 调用）
+- [x] 1.1 将 `design/dsh-audit-v1.0-ddl.sql` 落地为 `server/dshhub-app/src/main/resources/db/migration/V10008__dsh_session_audit.sql`（14 列 `dsh_session`，含索引、约束与注释）
+- [x] 1.2 新增 `POST /api/v1/dsh/sessions/archive`：登录会话 + CSRF，`application/zip` 原始流按入口上限流式接收、流式算 SHA-256，头校验（`X-DSH-Session-Id` / `X-DSH-Content-Sha256` / `X-DSH-Client-Version`）
+- [x] 1.3 实现 ZIP 校验（`session.v4.jsonl` 存在、header 首行 `type='session'` / 支持版本 / id 一致、zip bomb 解压上限）与一次流式折叠核心字段（标题、起止时间、四桶求和得到 `total_tokens`）
+- [x] 1.4 在 `dshhub-storage` 新增 `CosStorageService implements ObjectStorageService`（`dshhub.storage.provider=cos` 装配，含 COS 配置属性与暂存重放写入；经 COS S3 兼容端点复用 AWS S3 SDK），经 `ObjectStorageService.putObject` 将 ZIP 写入腾讯云 COS 的 `dsh-audit/{userId}/{sessionId}/{sha256}.zip`；按 `(user_id, session_id)` 行锁 upsert，同键 `duplicate:true`，先写新对象再写库、提交后删旧对象，DB 失败尽力清理新对象
+- [x] 1.5 实现 FAILED 行保留语义、错误码与 i18n 文案（`error.dshArchive.*`、`error.dshSession.*`）
+- [x] 1.6 `CosStorageService` 单测（put/get/delete/exists/metadata/失败处理）与迁移、上报接口测试：合法上报、重复上报、非法头/SHA/ZIP、COS 写入失败、正文提取失败、新旧对象替换与回滚
+- [x] 1.7 验证：后端定向测试（`make test-backend-app` 或等效 `-pl <module> -am` 调用）
 
 ## 阶段 2 · 读时投影、查询接口与审计接入
 

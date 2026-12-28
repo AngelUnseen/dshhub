@@ -1,6 +1,8 @@
 package com.scb.dshhub.exception;
 
 import com.scb.dshhub.auth.exception.AuthFlowException;
+import com.scb.dshhub.auth.policy.RouteSecurityPolicyRegistry;
+import com.scb.dshhub.controller.DshSessionArchiveController;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
@@ -34,6 +36,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -186,13 +189,29 @@ public class GlobalExceptionHandler {
                 apiResponseFactory.error(404, "error.notFound"));
     }
 
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUploadTooLarge(
+            MaxUploadSizeExceededException ex,
+            HttpServletRequest request) {
+        String code = isDshArchiveUpload(request) ? "error.dshArchive.tooLarge" : "error.request.tooLarge";
+        logHandledException(HttpStatus.REQUEST_ENTITY_TOO_LARGE, code, request);
+        return ResponseEntity.status(HttpStatus.REQUEST_ENTITY_TOO_LARGE).body(
+                apiResponseFactory.error(413, code));
+    }
+
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public ResponseEntity<ApiResponse<Void>> handleUnsupportedMediaType(
             HttpMediaTypeNotSupportedException ex,
             HttpServletRequest request) {
-        logHandledException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "error.unsupportedMediaType", request);
+        String code = isDshArchiveUpload(request)
+                ? "error.dshArchive.unsupportedMediaType" : "error.unsupportedMediaType";
+        logHandledException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, code, request);
         return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).body(
-                apiResponseFactory.error(415, "error.unsupportedMediaType"));
+                apiResponseFactory.error(415, code));
+    }
+
+    private boolean isDshArchiveUpload(HttpServletRequest request) {
+        return DshSessionArchiveController.UPLOAD_PATH.equals(RouteSecurityPolicyRegistry.requestPath(request));
     }
 
     @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
