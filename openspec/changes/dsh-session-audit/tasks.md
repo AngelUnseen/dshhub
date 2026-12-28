@@ -5,7 +5,7 @@
 ## 阶段 0 · 设计确认
 
 - [x] 0.1 收口 `design/dsh-audit-v1.0-design.md` §7：FAILED 同 sha 不自愈仅手动 `reparse`；不允许用户自查、仅管理员审计、不考虑组织隔离；会话内搜索本期不做；读时缓存 Guava Cache LRU 最多 20 条 / 30 分钟；会话 ZIP 存腾讯云 COS 并实现 `ObjectStorageService`；检查器按现行设计且首版不解析 `subtool`；总耗时按墙钟计算
-- [ ] 0.2 核对设计文档接口编号与正文交叉引用（清单编号跳号、正文中的 reparse 编号引用）并统一
+- [x] 0.2 核对设计文档接口编号与正文交叉引用（清单编号跳号、正文中的 reparse 编号引用）并统一为 #1–#12 连续编号
 
 ## 阶段 1 · 数据模型与归档上报
 
@@ -21,7 +21,7 @@
 
 - [ ] 2.1 引入 `com.google.guava:guava:33.7.2-jre`（`server/pom.xml` dependencyManagement + `dshhub-app` 依赖），实现 `DshArchiveReader` / `DshSessionProjector` / `DshAuditRedactor` 与按 `session_object_key` 的 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`，归档替换或对象删除时 `invalidate(key)`）、解析超时、节点级并发信号量、按用户读接口限流
 - [ ] 2.2 实现列表 `#2`（含 `stats` 聚合、用户多值、会话开始时间区间）、详情 `#3`、对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`
-- [ ] 2.3 实现原始事件列表 `#7`、单帧 `#8`、附件清单 `#10`、附件下载 `#11`、归档包下载 `#12`、`reparse` `#13`
+- [ ] 2.3 实现原始事件列表 `#7`、单帧 `#8`、附件清单 `#9`、附件下载 `#10`、归档包下载 `#11`、`reparse` `#12`
 - [ ] 2.4 接入权限与审计：`AUDITOR` / `SUPER_ADMIN` 分级、`reparse` 仅超管、两类接口在 `RouteSecurityPolicyRegistry` 声明不对 API Token 开放；`VIEW_DSH_SESSION` / `DOWNLOAD_DSH_SESSION_ATTACHMENT` / `DOWNLOAD_DSH_SESSION_ARCHIVE` / `REPARSE_DSH_SESSION` 审计动作与文案
 - [ ] 2.5 生成 OpenAPI 类型并检查受影响消费者
 - [ ] 2.6 测试：投影口径（sessionStats、四桶、TTFT/解码耗时、未知事件透传）、脱敏、404/409/422/503、审计留痕与权限边界

@@ -65,7 +65,7 @@
 
 ### Requirement: 详情元信息与读时投影
 
-系统 SHALL 提供详情 `#3` 与读时投影接口（对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`、原始事件列表 `#7`、单帧 `#8`、附件清单 `#10`、附件下载 `#11`、归档下载 `#12`），按 DSH chat / trajectory 口径从 ZIP 折叠投影，并对返回文本脱敏。详情元信息 SHALL 只来自库内字段，不展示 `sessionObjectKey`，会话总耗时按墙钟 `last_event_at - session_created_at` 计算；对话规模、`sessionStats`、token 四桶、缓存命中率与耗时明细 SHALL 在读时投影，不落库；未知事件类型 SHALL 透传，不因未知类型失败。读时缓存 SHALL 采用 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`），归档替换或对象删除时 `invalidate(key)` 失效。首版 SHALL NOT 解析 `subtool` 嵌套调用，只识别顶层 `tool/call` 与 `tool/result` 配对；会话内全文检索本期不做。
+系统 SHALL 提供详情 `#3` 与读时投影接口（对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`、原始事件列表 `#7`、单帧 `#8`、附件清单 `#9`、附件下载 `#10`、归档下载 `#11`），按 DSH chat / trajectory 口径从 ZIP 折叠投影，并对返回文本脱敏。详情元信息 SHALL 只来自库内字段，不展示 `sessionObjectKey`，会话总耗时按墙钟 `last_event_at - session_created_at` 计算；对话规模、`sessionStats`、token 四桶、缓存命中率与耗时明细 SHALL 在读时投影，不落库；未知事件类型 SHALL 透传，不因未知类型失败。读时缓存 SHALL 采用 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`），归档替换或对象删除时 `invalidate(key)` 失效。首版 SHALL NOT 解析 `subtool` 嵌套调用，只识别顶层 `tool/call` 与 `tool/result` 配对；会话内全文检索本期不做。
 
 #### Scenario: 打开会话详情
 

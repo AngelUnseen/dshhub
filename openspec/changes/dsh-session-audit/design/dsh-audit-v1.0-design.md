@@ -1,6 +1,6 @@
 # 会话审计：原型、接口与数据模型设计 v1.9
 
-- **日期**：2026-12-28（v2.2 修订：§7 六项待决问题收口——FAILED 同 sha 不自愈仅手动 `reparse`；仅管理员审计使用、不允许用户自查、不考虑组织隔离；会话内搜索本期不做；读时缓存改为 Guava Cache LRU（最多 20 条 / 30 分钟）；会话 ZIP 存腾讯云 COS，通过实现 `ObjectStorageService` 的 COS 提供方写入；检查器按现行设计且首版不解析 `subtool`；总耗时按墙钟计算。v2.1 修订：删除「子会话」页签与子会话能力——去掉子会话目录接口 #9、`subagent/catalog` 投影、`origin / parent_session_id` 列、父子兜底与面包屑切换，详情页仅保留 对话 / 轨迹 / 附件 3 个页签，接口重编号为 12 个。v1.9 修订：`dsh_session` 行与当前归档对象不设定时清理、不自动删除（去掉 `retention-days` 清理任务）；上报不设应用层归档大小上限，沿用 HTTP 入口上限（Web 入口 `/api/` 的 `client_max_body_size 520M`，K8s Ingress 另受 `proxy-body-size` 约束），解压总量 / 条目上限仅作 zip bomb 防护；补充对象存储写入流程（临时 ZIP → `ObjectStorageService.putObject` → 写库 → 删旧对象）；删除未决项「附件上限」。v1.8 修订：列表会话开始时间由单选下拉改为「快捷项（最近 1 小时 / 今日 / 最近 24 小时 / 最近 7 天）+ 自定义起止时间」选择器；列表新增 3 张统计卡（会话总数 / 用户数 / Token 消耗），随筛选条件动态变化，由 #2 列表接口随页返回 `stats`（不另设 `/stats` 接口）；操作列「查看」去掉箭头，表头行按设计系统重做（40px 高 / 12px 内边距 / 底部分隔线）。v1.7：列表用户下拉支持多选与搜索、`userId` 可多值；工具栏「刷新」改为「查询」并增加「重置」；去掉列表页页头说明与列表统计/说明文案；详情页将 `sessionId` 与所属用户并入元信息卡（单行 7 格），去掉头部副标题。v1.6：详情页去掉解释性说明文案；元信息卡去掉「归档对象」「关联」及口径注释；页签提示、对话脱敏提示条、子会话目录来源说明、附件说明、事件分页说明与检查器口径脚注一并移除。v1.5：列表加会话开始时间与按会话开始时间筛选、去掉子会话开关（只列主会话）、`dsh_version` → `dsh_application_version`、保留 FAILED 行）
+- **日期**：2026-12-28（v2.2 修订：§7 六项待决问题收口——FAILED 同 sha 不自愈仅手动 `reparse`；仅管理员审计使用、不允许用户自查、不考虑组织隔离；会话内搜索本期不做；读时缓存改为 Guava Cache LRU（最多 20 条 / 30 分钟）；会话 ZIP 存腾讯云 COS，通过实现 `ObjectStorageService` 的 COS 提供方写入；检查器按现行设计且首版不解析 `subtool`；总耗时按墙钟计算。v2.1 修订：删除「子会话」页签与子会话能力——去掉原 #9 子会话目录接口、`subagent/catalog` 投影、`origin / parent_session_id` 列、父子兜底与面包屑切换，详情页仅保留 对话 / 轨迹 / 附件 3 个页签，接口重编号为 12 个（#1–#12 连续编号，本稿各处引用均以此为准）。v1.9 修订：`dsh_session` 行与当前归档对象不设定时清理、不自动删除（去掉 `retention-days` 清理任务）；上报不设应用层归档大小上限，沿用 HTTP 入口上限（Web 入口 `/api/` 的 `client_max_body_size 520M`，K8s Ingress 另受 `proxy-body-size` 约束），解压总量 / 条目上限仅作 zip bomb 防护；补充对象存储写入流程（临时 ZIP → `ObjectStorageService.putObject` → 写库 → 删旧对象）；删除未决项「附件上限」。v1.8 修订：列表会话开始时间由单选下拉改为「快捷项（最近 1 小时 / 今日 / 最近 24 小时 / 最近 7 天）+ 自定义起止时间」选择器；列表新增 3 张统计卡（会话总数 / 用户数 / Token 消耗），随筛选条件动态变化，由 #2 列表接口随页返回 `stats`（不另设 `/stats` 接口）；操作列「查看」去掉箭头，表头行按设计系统重做（40px 高 / 12px 内边距 / 底部分隔线）。v1.7：列表用户下拉支持多选与搜索、`userId` 可多值；工具栏「刷新」改为「查询」并增加「重置」；去掉列表页页头说明与列表统计/说明文案；详情页将 `sessionId` 与所属用户并入元信息卡（单行 7 格），去掉头部副标题。v1.6：详情页去掉解释性说明文案；元信息卡去掉「归档对象」「关联」及口径注释；页签提示、对话脱敏提示条、子会话目录来源说明、附件说明、事件分页说明与检查器口径脚注一并移除。v1.5：列表加会话开始时间与按会话开始时间筛选、去掉子会话开关（只列主会话）、`dsh_version` → `dsh_application_version`、保留 FAILED 行）
 - **状态**：Draft（仅设计，未落代码与迁移）
 - **范围**：DSHHub 控制台新增独立「会话审计」页面；归档上报与只读查询接口；PostgreSQL DDL。
 - **依据**：`dsh-package-tool/design/会话记录采集方案.md`、`verify/session-collection/REPORT.md`，以及 DSH `0.2.2-rc.5` 包源码（`dsh-session`、`dsh-session-stats`、`dsh-subagent`、`dsh-client-ui-subagent`、`dsh-client-ui-chat`、`dsh-client-ui-trajectory`、`dsh-client-ui-conversation`、`dsh-session-log-export`、`dsh-token-meter`）和本机真实样本核对结果。
@@ -96,12 +96,12 @@
 | 6 | `GET /api/v1/admin/dsh-sessions/{id}/trajectory/records/{recordId}` | `recordId`（来自 #5） | `DshTrajectoryRecordDetail`：该记录的检查器数据（概述 / 输出 / 参数 / 结果 / 用量 / 计时 / 系统提示词 / 工具 / 选项 / 原始脱敏 JSON） | **轨迹记录检查器**。按记录取对应事件与请求级信息（系统提示词、工具定义）；`options` 未捕获时返回 `recorded:false` |
 | 7 | `GET /api/v1/admin/dsh-sessions/{id}/events` | `page`、`size`（默认 50，上限 200）、`type`（可选，精确匹配事件类型） | `PageResponse<DshEventItem>`：`seq`、`type`、`time`、`lane`（USER\|MODEL\|TOOL\|SYSTEM）、`turn`、`step`、`summary` | **原始事件列表**。拉 ZIP → 按 `seq` 排序 + 类型筛选 + 分页；只返回脱敏摘要 |
 | 8 | `GET /api/v1/admin/dsh-sessions/{id}/events/{seq}` | 路径 `seq` | `{ seq, type, time, lane, turn, step, redacted:true, payload }` | **单帧详情**（JSON 查看器）。未知类型原样透传（脱敏后） |
-| 10 | `GET /api/v1/admin/dsh-sessions/{id}/attachments` | `page`、`size` | `{ items: [{ entryPath, kind, fileName, mediaType, sizeBytes, sha256 }], attachmentsMissing, total, page, size }` | **附件页签**。只读 ZIP 中央目录（不解压正文）：`media/` → MEDIA、`files/` → FILE、`attachments-missing.txt` → 缺失标记 |
-| 11 | `GET /api/v1/admin/dsh-sessions/{id}/attachments/download?entryPath=…` | `entryPath`（来自 #9，白名单 + 路径校验） | 附件原始字节；`Content-Type` 白名单、`X-Content-Type-Options: nosniff`、`Content-Disposition: attachment` | **附件下载**。从 ZIP 流式抽出条目；写 `DOWNLOAD_DSH_SESSION_ATTACHMENT` |
-| 12 | `GET /api/v1/admin/dsh-sessions/{id}/archive` | 无 | `application/zip` 流；`Content-Disposition: attachment; filename="dsh-session-<安全化 sessionId>.zip"` | **归档包下载**。代理对象存储；写 `DOWNLOAD_DSH_SESSION_ARCHIVE`；归档对象不存在返回 404 |
-| 13 | `POST /api/v1/admin/dsh-sessions/{id}/reparse` | 无 | `{ id, parseStatus, totalTokens }` | **重算核心字段**（仅 `SUPER_ADMIN`）。重读 ZIP 重新折叠 #1 摘要列（`title / dsh_application_version / session_created_at / last_event_at / total_tokens`）；用于提取规则升级或 `FAILED` 重试；写 `REPARSE_DSH_SESSION` |
+| 9 | `GET /api/v1/admin/dsh-sessions/{id}/attachments` | `page`、`size` | `{ items: [{ entryPath, kind, fileName, mediaType, sizeBytes, sha256 }], attachmentsMissing, total, page, size }` | **附件页签**。只读 ZIP 中央目录（不解压正文）：`media/` → MEDIA、`files/` → FILE、`attachments-missing.txt` → 缺失标记 |
+| 10 | `GET /api/v1/admin/dsh-sessions/{id}/attachments/download?entryPath=…` | `entryPath`（来自 #9，白名单 + 路径校验） | 附件原始字节；`Content-Type` 白名单、`X-Content-Type-Options: nosniff`、`Content-Disposition: attachment` | **附件下载**。从 ZIP 流式抽出条目；写 `DOWNLOAD_DSH_SESSION_ATTACHMENT` |
+| 11 | `GET /api/v1/admin/dsh-sessions/{id}/archive` | 无 | `application/zip` 流；`Content-Disposition: attachment; filename="dsh-session-<安全化 sessionId>.zip"` | **归档包下载**。代理对象存储；写 `DOWNLOAD_DSH_SESSION_ARCHIVE`；归档对象不存在返回 404 |
+| 12 | `POST /api/v1/admin/dsh-sessions/{id}/reparse` | 无 | `{ id, parseStatus, totalTokens }` | **重算核心字段**（仅 `SUPER_ADMIN`）。重读 ZIP 重新折叠 #1 摘要列（`title / dsh_application_version / session_created_at / last_event_at / total_tokens`）；用于提取规则升级或 `FAILED` 重试；写 `REPARSE_DSH_SESSION` |
 
-审计动作统一 `resourceType = DSH_SESSION`，`resourceId = dsh_session.id`，`detail_json` 记 `sessionId`、`userId`、`sha256`、`entryPath` 等。页签内读取（#4–#10）不逐次写日志，打开详情（#3）记一次；下载附件 / 归档与重算单独记。
+审计动作统一 `resourceType = DSH_SESSION`，`resourceId = dsh_session.id`，`detail_json` 记 `sessionId`、`userId`、`sha256`、`entryPath` 等。页签内读取（#4–#9）不逐次写日志，打开详情（#3）记一次；下载附件 / 归档与重算单独记。
 
 ### 3.2 关键返回结构（字段对齐 DSH）
 
@@ -167,13 +167,13 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 5. 一次流式扫描其余行，只累计核心字段并丢弃正文：
    - 最新 `session/title`（`displayTitle` 回退 `title → sessionId`）与 `last_event_at`（最后一条事件 time）；
    - 会话总 token：对 `assistant/message.data.usage` 按四桶求和 `totalTokens = uncachedInput + cacheRead + cacheWrite + output`（`uncachedInput = inputTokens - cacheRead - cacheWrite`；`reasoning` 为 output 子集，不重复相加），只存合计 `total_tokens`；
-   - 单行 JSON 损坏跳过并累计 warning；首行之后整体不可解析 → `FAILED`：**保留该行与归档包**，header 字段（`session_id / session_created_at / dsh_application_version`）、归档指针与 `parse_error` 照常入库；`title / last_event_at / total_tokens` 不可信（缺失或部分值按缺失处理，`total_tokens` 记 0 并在页面显示「—」）。详情页对 FAILED 行的元信息卡照常展示会话 ID、所属用户、DSH 应用版本、会话时间、最近采集并展示失败原因（归档对象键不在页面展示）；对话 / 轨迹 / 附件显示失败占位；超管可用 #11 reparse。
+   - 单行 JSON 损坏跳过并累计 warning；首行之后整体不可解析 → `FAILED`：**保留该行与归档包**，header 字段（`session_id / session_created_at / dsh_application_version`）、归档指针与 `parse_error` 照常入库；`title / last_event_at / total_tokens` 不可信（缺失或部分值按缺失处理，`total_tokens` 记 0 并在页面显示「—」）。详情页对 FAILED 行的元信息卡照常展示会话 ID、所属用户、DSH 应用版本、会话时间、最近采集并展示失败原因（归档对象键不在页面展示）；对话 / 轨迹 / 附件显示失败占位；超管可用 #12 reparse。
 6. **对象存储写入（腾讯云 COS）**：临时 ZIP 文件以流式调用 `ObjectStorageService.putObject(key, inputStream, size, "application/zip")`；对象键 `dsh-audit/{userId}/{sessionId}/{sha256}.zip`（`userId` 取当前登录用户 id；`sessionId` 做白名单校验 `[A-Za-z0-9._-]`，非法 400；`sha256` 为小写 hex 摘要）。会话 ZIP 存腾讯云 COS，由 `dshhub-storage` 新增实现 `ObjectStorageService` 接口的 COS 提供方（`CosStorageService`，`dshhub.storage.provider=cos` 装配，不绕过抽象直连 COS SDK）：写入前先落一份可重放暂存文件，再带 `contentLength` 与 `contentType` 单次 PUT 到 COS（不分片）；本地开发 / 测试可切换 `LocalFileStorageService`（`provider=local`），原子写入 `STORAGE_BASE_PATH` 下同名路径。写入失败 → 503 `error.dshSession.archiveUnavailable`，库内行与旧对象均不变。
-7. **幂等与入库**：`(user_id, session_id)` 行锁；新对象键与当前 `session_object_key` 相同 → 不重写对象、不更新行，返回 `duplicate:true`（`FAILED` 同键也不自愈，走 #11）；不同 → 先写新对象成功，再覆盖 `title / dsh_application_version / session_created_at / last_event_at / total_tokens / session_object_key / session_received_at / parse_status` 与 `parse_error`，提交后删旧对象；DB 写入失败时尽力删除刚写入的新对象并保留旧指针，不留悬空引用。
+7. **幂等与入库**：`(user_id, session_id)` 行锁；新对象键与当前 `session_object_key` 相同 → 不重写对象、不更新行，返回 `duplicate:true`（`FAILED` 同键也不自愈，走 #12）；不同 → 先写新对象成功，再覆盖 `title / dsh_application_version / session_created_at / last_event_at / total_tokens / session_object_key / session_received_at / parse_status` 与 `parse_error`，提交后删旧对象；DB 写入失败时尽力删除刚写入的新对象并保留旧指针，不留悬空引用。
 8. `dsh_application_version` 取上报头 `X-DSH-Client-Version`（可空，展示为「DSH 应用版本」）；不要求与会话日志相关。
 
 
-### 3.4 读时投影（#4–#10）规则
+### 3.4 读时投影（#4–#9）规则
 
 - **入口**：`DshArchiveReader` 按 `session_object_key` 取 ZIP；`DshSessionProjector` 解析事件并投影；`DshAuditRedactor` 对返回文本脱敏（Bearer / Authorization / Cookie / `password|secret|token|api_key` 赋值 → `••••••`，规则可配）。原文始终只在对象存储 ZIP 与下载响应中。
 - **缓存**：按 `session_object_key` 的 Guava Cache LRU（解析后的不可变事件列表 + 投影索引），`maximumSize(20)`、`expireAfterWrite(Duration.ofMinutes(30))`；归档替换或对象被删除时 `invalidate(key)` 失效。
@@ -306,6 +306,6 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 ## 8. 落地顺序
 
 1. 迁移 `V10008__dsh_session_audit.sql` + `POST /api/v1/dsh/sessions/archive`（ZIP 校验、标题 / 起止时间 / `total_tokens` 折叠、对象存储、按对象键幂等）。
-2. `DshArchiveReader` / `DshSessionProjector` / `DshAuditRedactor` 与查询接口 #2–#11 + OpenAPI 生成（先 #2/#3/#4/#5/#9）。
+2. `DshArchiveReader` / `DshSessionProjector` / `DshAuditRedactor` 与查询接口 #2–#12 + OpenAPI 生成（先 #2/#3/#4/#5/#9）。
 3. 前端列表页（3 张统计卡、7 列、快捷 + 自定义会话开始时间筛选）+ 详情「返回会话审计」与「对话 / 轨迹 / 附件」三页签（统计胶囊、过程折叠、轮尾用量、时间线、账本、检查器）。
 4. 附件、加载 / 失败 / 重试状态；审计动作文案与 i18n、限流、`reparse` 入口。
