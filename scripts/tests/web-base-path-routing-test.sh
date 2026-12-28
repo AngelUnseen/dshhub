@@ -70,7 +70,7 @@ grep -F '/assets/index.js' "$root_web_root/index.html" >/dev/null
 for bad in '/foo/../bar/' '/foo/./bar/' '/foo//bar/' '/no-trailing' 'foo/' \
            '/api/' '/oauth2/' '/login/' '/assets/' '/registry/' '/nginx-health/' \
            '/.well-known/' '/runtime-config.js/' '/api/nested/' '/_dshhub-analytics/' '/_dshhub-analytics/nested/' \
-           '/dsh/' '/dsh/nested/'; do
+           '/dsh/' '/dsh/nested/' '/plugin-avatars/' '/plugin-avatars/nested/'; do
   reject_root="$tmp/reject-html"
   reject_config="$tmp/reject.conf"
   mkdir -p "$reject_root"

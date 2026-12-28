@@ -158,6 +158,42 @@ class PluginIndexControllerTest {
     }
 
     @Test
+    @DisplayName("公开头像：非法 pluginId 或文件名直接 404，且不碰对象存储")
+    void avatarRejectsMalformedPathWithoutTouchingStorage() {
+        assertThat(controller.avatar("../../etc/passwd", "0c981653-eb38-4f21-9a01-000000000001.png")
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(controller.avatar("3", "../../etc/passwd").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(controller.avatar("0", "0c981653-eb38-4f21-9a01-000000000001.png")
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(storage, never()).exists(anyString());
+    }
+
+    @Test
+    @DisplayName("公开头像：命中 → 200 + 内容类型 + 强制重新验证")
+    void avatarIsServedWithRevalidation() {
+        String key = "plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.png";
+        when(installDocService.isPublicIcon(key)).thenReturn(true);
+        when(storage.exists(key)).thenReturn(true);
+        when(storage.getObject(key)).thenReturn(new ByteArrayInputStream(new byte[] {1, 2}));
+        when(storage.getMetadata(key)).thenReturn(new ObjectMetadata(2L, "image/png", Instant.EPOCH));
+
+        ResponseEntity<byte[]> response = controller.avatar("3", "0c981653-eb38-4f21-9a01-000000000001.png");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsExactly(1, 2);
+        assertThat(response.getHeaders().getContentType().toString()).isEqualTo("image/png");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL))
+                .isEqualTo(PluginMarketContract.ICON_CACHE_CONTROL);
+    }
+
+    @Test
+    void unavailablePluginAvatarDoesNotReachObjectStorage() {
+        assertThat(controller.avatar("3", "0c981653-eb38-4f21-9a01-000000000001.png")
+                .getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(storage, never()).exists(anyString());
+    }
+
+    @Test
     @DisplayName("精确版本安装文档 → 200 text/markdown（UTF-8 字节直出）")
     void installDocIsServedAsMarkdown() {
         when(installDocService.renderInstallDoc("team-a", "hello", "1.0.0"))

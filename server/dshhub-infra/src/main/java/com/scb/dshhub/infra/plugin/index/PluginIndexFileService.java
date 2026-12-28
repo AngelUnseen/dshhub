@@ -54,7 +54,7 @@ public class PluginIndexFileService {
      * 指针只有在正文确认落地后才会切换；版本键已存在且字节不同则抛冲突，不切换指针。
      *
      * @param body 索引 JSON 字节，不能为空
-     * @param gen 索引世代，决定版本化键 {@code dsh/index/v{gen:010d}.json}
+     * @param gen 索引世代，决定版本化键 {@code plugin-index/v{gen:010d}.json}
      * @return 已发布引用（key / sha256 / size / gen），供调用方落库记录
      * @throws IllegalArgumentException {@code body} 为空时
      * @throws IndexGenerationConflictException 同世代版本键已存在且字节不同时
@@ -69,7 +69,7 @@ public class PluginIndexFileService {
     }
 
     /**
-     * 读取当前索引指针对象 {@code dsh/index/current.json}。
+     * 读取当前索引指针对象 {@code plugin-index/current.json}。
      *
      * <p>指针不存在、损坏或缺少 {@code key} / {@code gen} 时返回 {@link Optional#empty()}，
      * 不抛异常（读路径据此按 404 处理）。

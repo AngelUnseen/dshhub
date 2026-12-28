@@ -678,7 +678,8 @@ Parts:
 - `DELETE /api/web/plugins/{namespace}/{slug}/avatar`：清除当前头像；无头像时重复调用成功，不重复记录删除审计。
 - 两个接口同时提供 `/api/v1/plugins` 前缀，沿用统一响应信封。仅插件所有者可操作；沿用团队退出后的只读约束，归档或隐藏的插件不可操作。
 - 独立操作不创建插件版本或审核任务，成功后立即生效，分别记录 `SUBMIT_PLUGIN_AVATAR`、`DELETE_PLUGIN_AVATAR` 审计并标记插件索引需要刷新。随新版本提交的头像仍在版本上架后生效。
-- 保存与随版本上架生效的头像都使用新的不可变图标对象键 `dsh/icons/{16hex}.png`；包内声明的 icon 仅在插件尚无头像时以固定键 `dsh/icons/{pluginKey}.{ext}` 兜底。数据库事务失败时清理新对象，提交后清理已消费的私有暂存与被替换的旧公开图标，清理失败进入现有插件对象清理补偿通道。清除头像会清空指针并删除当前公开图标，历史版本资产不保留对象。
+- 保存与随版本上架生效的头像都使用与技能侧 `skill-avatars/{skillId}/{uuid}.png` 同构的不可变对象键 `plugin-avatars/{pluginId}/{uuid}.{ext}`，公开 HTTP 路径 `/plugin-avatars/{pluginId}/{uuid}.{ext}` 与对象键一致；包内声明的 icon 仅在插件尚无头像时以同前缀新键兜底。索引内 `plugins[].icon` 写相对路径 `../plugin-avatars/{pluginId}/{uuid}.{ext}`（相对 `/dsh/index.json` 解析）；存量 `dsh/icons/...` 对象与旧 HTTP 读路径保留兼容、不迁移。数据库事务失败时清理新对象，提交后清理已消费的私有暂存与被替换的旧公开图标，清理失败进入现有插件对象清理补偿通道。清除头像会清空指针并删除当前公开图标，历史版本资产不保留对象。
+- 索引对象键为 `plugin-index/v{gen:010d}.json`（不可变正文）与 `plugin-index/current.json`（指针），对外索引源地址仍是 `/dsh/index.json`；存量 `dsh/index/...` 对象不迁移，读取与回退以 DB 中 `current_key` / `previous_key` 为准。
 
 ### 插件更新发布的目标保护与头像动作
 

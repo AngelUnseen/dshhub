@@ -4,9 +4,9 @@
 # npm registry probing). Used for local debugging and by `make plugin-index-fixture`.
 #
 # Shape (design §8.3):
-#   ${PLUGIN_INDEX_STORAGE_DIR}/dsh/index/v0000000001.json   first generation (immutable body)
-#   ${PLUGIN_INDEX_STORAGE_DIR}/dsh/index/v0000000002.json   second generation (same body here)
-#   ${PLUGIN_INDEX_STORAGE_DIR}/dsh/index/current.json       pointer with all 7 fields
+#   ${PLUGIN_INDEX_STORAGE_DIR}/plugin-index/v0000000001.json   first generation (immutable body)
+#   ${PLUGIN_INDEX_STORAGE_DIR}/plugin-index/v0000000002.json   second generation (same body here)
+#   ${PLUGIN_INDEX_STORAGE_DIR}/plugin-index/current.json       pointer with all 7 fields
 #
 # Two generations are written on purpose: `previous` only exists from the second generation
 # onwards, so a single-generation fixture could never exercise the full 7-field pointer
@@ -25,9 +25,9 @@ else
   WEB_BASE_PATH="${WEB_BASE_PATH%/}"
 fi
 
-INDEX_DIR="$STORAGE_DIR/dsh/index"
-GEN1_KEY="dsh/index/v0000000001.json"
-GEN2_KEY="dsh/index/v0000000002.json"
+INDEX_DIR="$STORAGE_DIR/plugin-index"
+GEN1_KEY="plugin-index/v0000000001.json"
+GEN2_KEY="plugin-index/v0000000002.json"
 GEN1_PATH="$STORAGE_DIR/$GEN1_KEY"
 GEN2_PATH="$STORAGE_DIR/$GEN2_KEY"
 POINTER_PATH="$INDEX_DIR/current.json"

@@ -34,6 +34,8 @@ describe('validateBasePath', () => {
     '/api/nested/',
     '/_dshhub-analytics/',
     '/_dshhub-analytics/nested/',
+    '/dsh/',
+    '/plugin-avatars/',
   ])('rejects reserved first segment %s', (value) => {
     expect(() => validateBasePath(value)).toThrow(/reserved by the DSHHub server/)
   })

@@ -50,6 +50,8 @@ public class RouteSecurityPolicyRegistry {
             // 插件市场（T06）：/dsh 下的索引、图标与安装文档必须匿名可读，且**永不重定向**。
             // 该前缀不进认证链，也就不读会话、不读 Cookie（design §4.4「匿名可读」）。
             RouteAuthorizationPolicy.permitAll(null, "/dsh/**"),
+            // 公开头像路径与 /dsh 同口径匿名可读（DSH 客户端按索引里的相对路径直接取图）。
+            RouteAuthorizationPolicy.permitAll(null, "/plugin-avatars/**"),
             // 两段式发布（决策定稿 §二）：preview 会解包、会浅克隆内网 Git，必须登录且限流；
             // publish 的归属与幂等判定在服务层，这里只声明"必须登录"。
             // 两条都必须排在 /api/v1/plugins/*/* 之前——publish 恰好是两段 + 一个动词，

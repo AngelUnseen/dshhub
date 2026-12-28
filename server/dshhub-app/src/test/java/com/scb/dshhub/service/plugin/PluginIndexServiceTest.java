@@ -75,7 +75,7 @@ class PluginIndexServiceTest {
     @DisplayName("有指针 → 返回指针世代的正文，ETag 为 dsh-gen-{gen}")
     void currentIndexReadsThePointedGeneration() {
         byte[] body = "{\"format\":1,\"plugins\":[]}".getBytes(StandardCharsets.UTF_8);
-        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(3L, "dsh/index/v0000000003.json")));
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(3L, "plugin-index/v0000000003.json")));
         when(publisher.readPluginIndexFile(any(PluginIndexFilePointer.class))).thenReturn(body);
 
         PluginIndexReadCache.Snapshot snapshot = service.currentIndex().orElseThrow();
@@ -90,7 +90,7 @@ class PluginIndexServiceTest {
     @DisplayName("同一世代重复读取只搬一次对象存储（缓存按 gen 命中）")
     void currentIndexServesRepeatedReadsFromTheCache() {
         byte[] body = "{\"format\":1}".getBytes(StandardCharsets.UTF_8);
-        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(4L, "dsh/index/v0000000004.json")));
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(4L, "plugin-index/v0000000004.json")));
         when(publisher.readPluginIndexFile(any(PluginIndexFilePointer.class))).thenReturn(body);
 
         service.currentIndex().orElseThrow();
@@ -102,7 +102,7 @@ class PluginIndexServiceTest {
     @Test
     @DisplayName("currentEtag 由指针 gen 派生；无指针为空")
     void currentEtagComesFromThePointerGeneration() {
-        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(9L, "dsh/index/v0000000009.json")));
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(9L, "plugin-index/v0000000009.json")));
         assertThat(service.currentEtag()).contains("\"dsh-gen-9\"");
 
         when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.empty());

@@ -21,13 +21,22 @@ class PluginMarketContractTest {
 
     @Test
     void objectKeysMatchFrozenTemplates() {
-        assertEquals("dsh/index/current.json", PluginMarketContract.INDEX_POINTER_KEY);
-        assertEquals("dsh/index/v0000000042.json", PluginMarketContract.indexObjectKey(42));
-        assertEquals("dsh/index/v0000000000.json", PluginMarketContract.indexObjectKey(0));
-        assertEquals("dsh/icons/0c981653eb38f219.svg",
-                PluginMarketContract.iconObjectKey("0c981653eb38f219", "svg"));
-        assertEquals("dsh/icons/0c981653eb38f219.webp",
-                PluginMarketContract.iconObjectKey("0c981653eb38f219", "webp"));
+        assertEquals("plugin-index/current.json", PluginMarketContract.INDEX_POINTER_KEY);
+        assertEquals("plugin-index/v0000000042.json", PluginMarketContract.indexObjectKey(42));
+        assertEquals("plugin-index/v0000000000.json", PluginMarketContract.indexObjectKey(0));
+        assertEquals("plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.svg",
+                PluginMarketContract.avatarObjectKey(3L, "0c981653-eb38-4f21-9a01-000000000001", "svg"));
+        assertEquals("plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.webp",
+                PluginMarketContract.avatarObjectKey(3L, "0c981653-eb38-4f21-9a01-000000000001", "webp"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.avatarObjectKey(3L, "../escape", "png"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.avatarObjectKey(3L, "0c981653-eb38-4f21-9a01-000000000001", "gif"));
+        assertEquals("plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.png",
+                PluginMarketContract.avatarObjectKeyFromPath(3L,
+                        "0c981653-eb38-4f21-9a01-000000000001.png"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.avatarObjectKeyFromPath(3L, "../../etc/passwd"));
         assertEquals("plugin-packages/3/123/package.tgz",
                 PluginMarketContract.tarballObjectKey(3L, 123L));
         assertEquals("plugins/3/123/docs/guide.md",

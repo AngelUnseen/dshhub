@@ -172,9 +172,7 @@ public class PluginAvatarAppService {
         }
         if (staged != null && staged.hasIcon() && plugin.getActiveAvatarId() == null) {
             String contentType = staged.iconContentType();
-            String key = PluginMarketContract.iconObjectKey(
-                    PluginMarketContract.pluginKey(plugin.getPackageName()),
-                    PluginMarketContract.iconExtension(contentType));
+            String key = PluginMarketContract.newAvatarObjectKey(plugin.getId(), contentType);
             byte[] bytes = staged.iconBytes();
             storage.putObject(key, new ByteArrayInputStream(bytes), bytes.length, contentType);
             deleteOnRollback(plugin, namespace, key);
@@ -182,9 +180,9 @@ public class PluginAvatarAppService {
         }
     }
 
-    /** 写入新的不可变公开图标并登记回滚清理；事务未提交前旧头像不受影响。 */
+    /** 写入新的不可变公开头像并登记回滚清理；事务未提交前旧头像不受影响。 */
     private String publishNewIcon(Plugin plugin, String namespace, byte[] bytes, String contentType) {
-        String key = PluginMarketContract.newIconObjectKey(contentType);
+        String key = PluginMarketContract.newAvatarObjectKey(plugin.getId(), contentType);
         storage.putObject(key, new ByteArrayInputStream(bytes), bytes.length, contentType);
         deleteOnRollback(plugin, namespace, key);
         return key;

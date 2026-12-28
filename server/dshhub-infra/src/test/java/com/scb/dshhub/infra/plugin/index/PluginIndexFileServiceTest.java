@@ -48,17 +48,17 @@ class PluginIndexFileServiceTest {
     }
 
     @Test
-    @DisplayName("写索引文件：版本化正文写到 dsh/index/v{gen:010d}.json，同时切指针，返回 sha256 与字节数")
+    @DisplayName("写索引文件：版本化正文写到 plugin-index/v{gen:010d}.json，同时切指针，返回 sha256 与字节数")
     void writePluginIndexFileWritesTheVersionedKeyAndSwitchesPointer() {
         byte[] body = "{\"format\":1}".getBytes(StandardCharsets.UTF_8);
 
         PluginIndexFileRef ref = publisher.writePluginIndexFile(body, 7L);
 
-        assertThat(ref.key()).isEqualTo("dsh/index/v0000000007.json");
+        assertThat(ref.key()).isEqualTo("plugin-index/v0000000007.json");
         assertThat(ref.gen()).isEqualTo(7L);
         assertThat(ref.size()).isEqualTo(body.length);
         assertThat(ref.sha256()).isEqualTo(PluginIndexFileService.sha256Hex(body));
-        assertThat(storage.read("dsh/index/v0000000007.json")).isEqualTo(body);
+        assertThat(storage.read("plugin-index/v0000000007.json")).isEqualTo(body);
         assertThat(publisher.readPluginIndexFilePointer()).hasValueSatisfying(pointer -> {
             assertThat(pointer.gen()).isEqualTo(7L);
             assertThat(pointer.key()).isEqualTo(ref.key());
@@ -73,12 +73,12 @@ class PluginIndexFileServiceTest {
         PluginIndexFileRef first = publisher.writePluginIndexFile(body, 3L);
         PluginIndexFileRef second = publisher.writePluginIndexFile(body, 3L);
 
-        assertThat(storage.read("dsh/index/v0000000003.json")).isEqualTo(body);
-        assertThat(storage.putCount("dsh/index/v0000000003.json")).isEqualTo(1);
+        assertThat(storage.read("plugin-index/v0000000003.json")).isEqualTo(body);
+        assertThat(storage.putCount("plugin-index/v0000000003.json")).isEqualTo(1);
         assertThat(second.sha256()).isEqualTo(first.sha256());
         assertThat(second.size()).isEqualTo(first.size());
         assertThat(publisher.readPluginIndexFilePointer()).hasValueSatisfying(pointer ->
-                assertThat(pointer.key()).isEqualTo("dsh/index/v0000000003.json"));
+                assertThat(pointer.key()).isEqualTo("plugin-index/v0000000003.json"));
     }
 
     @Test
@@ -86,15 +86,15 @@ class PluginIndexFileServiceTest {
     void writePluginIndexFileRejectsDifferentBytesForTheSameGeneration() {
         byte[] stored = "{\"format\":1,\"metadata\":{\"categories\":[]}}".getBytes(StandardCharsets.UTF_8);
         byte[] incoming = "{\"format\":1,\"metadata\":{\"categories\":{}}}".getBytes(StandardCharsets.UTF_8);
-        storage.put("dsh/index/v0000000003.json", stored);
+        storage.put("plugin-index/v0000000003.json", stored);
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.writePluginIndexFile(incoming, 3L))
                 .isInstanceOf(IndexGenerationConflictException.class)
-                .hasMessageContaining("dsh/index/v0000000003.json")
+                .hasMessageContaining("plugin-index/v0000000003.json")
                 .hasMessageContaining(PluginIndexFileService.sha256Hex(stored));
 
-        assertThat(storage.read("dsh/index/v0000000003.json")).isEqualTo(stored);
-        assertThat(storage.putCount("dsh/index/v0000000003.json")).isEqualTo(1);
+        assertThat(storage.read("plugin-index/v0000000003.json")).isEqualTo(stored);
+        assertThat(storage.putCount("plugin-index/v0000000003.json")).isEqualTo(1);
         assertThat(storage.putCount(PluginMarketContract.INDEX_POINTER_KEY)).isZero();
         assertThat(publisher.readPluginIndexFilePointer()).isEmpty();
     }

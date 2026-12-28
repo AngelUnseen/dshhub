@@ -144,7 +144,7 @@ class PluginIndexFileRebuildTaskTest {
 
         assertThat(state.getGen()).isEqualTo(1L);
         assertThat(state.getBuiltGenForRead()).isEqualTo(1L);
-        assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000001.json");
+        assertThat(state.getCurrentKey()).isEqualTo("plugin-index/v0000000001.json");
         assertThat(state.getCurrentEtag()).isEqualTo("\"dsh-gen-1\"");
         assertThat(state.getCurrentSizeBytes()).isEqualTo(body.getValue().length);
         assertThat(state.getLastError()).isNull();
@@ -159,7 +159,7 @@ class PluginIndexFileRebuildTaskTest {
     @DisplayName("存储里的已发布世代领先 DB（数据库被重置过）：认领从它之后开始，不覆盖已占用的版本键")
     void claimStartsAboveThePublishedGeneration() {
         when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(new PluginIndexFilePointer(1, 7L,
-                "dsh/index/v0000000007.json", "sha-of-v7", 10L, NOW.minusSeconds(60), null)));
+                "plugin-index/v0000000007.json", "sha-of-v7", 10L, NOW.minusSeconds(60), null)));
 
         worker.rebuild();
 
@@ -167,7 +167,7 @@ class PluginIndexFileRebuildTaskTest {
         verify(publisher, times(1)).writePluginIndexFile(any(), eq(8L));
         assertThat(state.getGen()).isEqualTo(8L);
         assertThat(state.getBuiltGenForRead()).isEqualTo(8L);
-        assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000008.json");
+        assertThat(state.getCurrentKey()).isEqualTo("plugin-index/v0000000008.json");
     }
 
     @Test
@@ -180,7 +180,7 @@ class PluginIndexFileRebuildTaskTest {
         worker.rebuild();
 
         verify(publisher, never()).writePluginIndexFile(any(), anyLong());
-        assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000004.json");
+        assertThat(state.getCurrentKey()).isEqualTo("plugin-index/v0000000004.json");
         assertThat(state.getBuiltGenForRead()).isEqualTo(4L);
         assertThat(state.isDirty()).isTrue();
         assertThat(state.getLastError()).isEqualTo("V16: 分发来源无法确定");
@@ -288,7 +288,7 @@ class PluginIndexFileRebuildTaskTest {
 
     private void givenAnExistingPublishedIndex() {
         state.claim(4L, NOW.plusSeconds(120), "other-replica");
-        state.markBuilt(4L, NOW.minusSeconds(60), "dsh/index/v0000000004.json", "\"dsh-gen-4\"", 10L,
+        state.markBuilt(4L, NOW.minusSeconds(60), "plugin-index/v0000000004.json", "\"dsh-gen-4\"", 10L,
                 NOW.minusSeconds(60), null);
         state.markDirty(NOW.minusSeconds(1));
         assertThat(state.isDirty()).isTrue();

@@ -29,12 +29,12 @@ class PluginIndexStateBuildCompletionTest {
         PluginIndexState state = PluginIndexState.seeded();
         state.claim(1L, T0.plus(Duration.ofMinutes(2)), "worker-a");
 
-        state.markBuilt(1L, T0, "dsh/index/v0000000001.json", "\"dsh-gen-1\"", 128, T0.plusSeconds(1), null);
+        state.markBuilt(1L, T0, "plugin-index/v0000000001.json", "\"dsh-gen-1\"", 128, T0.plusSeconds(1), null);
 
         assertThat(state.isDirty()).isFalse();
         assertThat(state.getBuiltGen()).isEqualTo(1L);
         assertThat(state.getGen()).isEqualTo(1L);
-        assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000001.json");
+        assertThat(state.getCurrentKey()).isEqualTo("plugin-index/v0000000001.json");
         assertThat(state.getLeaseUntil()).isNull();
         assertThat(state.getLeaseOwner()).isNull();
         assertThat(state.getLastError()).isNull();
@@ -48,7 +48,7 @@ class PluginIndexStateBuildCompletionTest {
         // 认领之后、发布之前又发生了一次可见性变化。
         state.markDirty(T0.plusSeconds(5));
 
-        state.markBuilt(1L, T0, "dsh/index/v0000000001.json", "\"dsh-gen-1\"", 128, T0.plusSeconds(6), null);
+        state.markBuilt(1L, T0, "plugin-index/v0000000001.json", "\"dsh-gen-1\"", 128, T0.plusSeconds(6), null);
 
         assertThat(state.isDirty()).isTrue();
         assertThat(state.getBuiltGen()).isEqualTo(1L);
@@ -61,7 +61,7 @@ class PluginIndexStateBuildCompletionTest {
         state.markDirty(T0.minusSeconds(30));
         state.claim(1L, T0.plus(Duration.ofMinutes(2)), "worker-a");
 
-        state.markBuilt(1L, T0, "dsh/index/v0000000001.json", "\"dsh-gen-1\"", 128, T0.plusSeconds(1), null);
+        state.markBuilt(1L, T0, "plugin-index/v0000000001.json", "\"dsh-gen-1\"", 128, T0.plusSeconds(1), null);
 
         assertThat(state.isDirty()).isFalse();
     }
@@ -71,12 +71,12 @@ class PluginIndexStateBuildCompletionTest {
     void keepsThePreviousIndexOnFailure() {
         PluginIndexState state = PluginIndexState.seeded();
         state.claim(1L, T0.plus(Duration.ofMinutes(2)), "worker-a");
-        state.markBuilt(1L, T0, "dsh/index/v0000000001.json", "\"dsh-gen-1\"", 128, T0.plusSeconds(1), null);
+        state.markBuilt(1L, T0, "plugin-index/v0000000001.json", "\"dsh-gen-1\"", 128, T0.plusSeconds(1), null);
 
         state.claim(2L, T0.plusSeconds(10), "worker-a");
         state.releaseWithError(T0.plusSeconds(10), "V16: 分发来源无法确定");
 
-        assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000001.json");
+        assertThat(state.getCurrentKey()).isEqualTo("plugin-index/v0000000001.json");
         assertThat(state.getBuiltGen()).isEqualTo(1L);
         assertThat(state.isDirty()).isTrue();
         assertThat(state.getLastError()).isEqualTo("V16: 分发来源无法确定");
