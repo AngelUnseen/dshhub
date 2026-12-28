@@ -11,6 +11,7 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
 import com.scb.dshhub.dto.AdminClientDownloadsResponse;
+import com.scb.dshhub.dto.AppUpdateCheckResponse;
 import com.scb.dshhub.dto.ClientDownloadCatalogueResponse;
 import com.scb.dshhub.dto.ClientPlatformCreateRequest;
 import com.scb.dshhub.dto.ClientPlatformDownloadResponse;
@@ -24,6 +25,7 @@ import com.scb.dshhub.storage.ObjectStorageService;
 import com.scb.dshhub.storage.StorageAccessException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -31,8 +33,10 @@ import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,17 +65,29 @@ public class ClientDownloadAppService {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final long maxPackageBytes;
+    private final String publicBaseUrl;
 
+    @Autowired
     public ClientDownloadAppService(ClientDownloadService downloads,
                                     ObjectStorageService storage,
                                     AuditLogService auditLogService,
                                     RequestIdAccessor requestIdAccessor,
-                                    @Value("${dshhub.client-download.max-package-bytes:524288000}") long maxPackageBytes) {
+                                    @Value("${dshhub.client-download.max-package-bytes:524288000}") long maxPackageBytes,
+                                    @Value("${dshhub.public.base-url:}") String publicBaseUrl) {
         this.downloads = downloads;
         this.storage = storage;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
         this.maxPackageBytes = maxPackageBytes;
+        this.publicBaseUrl = normalizePublicBaseUrl(publicBaseUrl);
+    }
+
+    public ClientDownloadAppService(ClientDownloadService downloads,
+                                    ObjectStorageService storage,
+                                    AuditLogService auditLogService,
+                                    RequestIdAccessor requestIdAccessor,
+                                    long maxPackageBytes) {
+        this(downloads, storage, auditLogService, requestIdAccessor, maxPackageBytes, "");
     }
 
     /** A downloadable package: presigned URL when the provider supports it, stream otherwise. */
@@ -97,6 +113,49 @@ public class ClientDownloadAppService {
                 .filter(entry -> entry != null)
                 .toList();
         return new ClientDownloadCatalogueResponse(entries);
+    }
+
+    /**
+     * Anonymous update check for the DSH desktop client. Any version difference from the live
+     * package counts as an update; no semver ordering or rollback detection is performed.
+     */
+    @Transactional(readOnly = true)
+    public AppUpdateCheckResponse checkAppUpdate(String platformId, String currentVersion) {
+        if (platformId == null || platformId.isBlank() || currentVersion == null || currentVersion.isBlank()) {
+            throw new DomainBadRequestException("error.badRequest");
+        }
+        Optional<ClientDownload> live = downloads.findLiveRelease(platformId);
+        if (live.isEmpty()) {
+            return new AppUpdateCheckResponse(false, null, null, null, null, null);
+        }
+        ClientDownload release = live.get();
+        String path = FILE_PATH + release.getId() + "/file";
+        return new AppUpdateCheckResponse(
+                !currentVersion.trim().equals(release.getVersion()),
+                release.getVersion(),
+                publicBaseUrl.isEmpty() ? path : publicBaseUrl + path,
+                release.getSha256(),
+                release.getFileName(),
+                release.getSizeBytes()
+        );
+    }
+
+    /** Public links trust deployment configuration only, never request forwarding headers. */
+    private static String normalizePublicBaseUrl(String value) {
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        try {
+            URI uri = URI.create(value.trim());
+            if (!("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                    || uri.getHost() == null || uri.getRawUserInfo() != null
+                    || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+                return "";
+            }
+            return uri.toASCIIString().replaceAll("/+$", "");
+        } catch (IllegalArgumentException invalid) {
+            return "";
+        }
     }
 
     @Transactional(readOnly = true)

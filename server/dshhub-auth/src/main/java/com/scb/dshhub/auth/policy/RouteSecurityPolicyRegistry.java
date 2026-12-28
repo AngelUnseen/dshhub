@@ -24,6 +24,8 @@ public class RouteSecurityPolicyRegistry {
             // 后台管理挂在 /api/v1/admin/** 之下，由下面的 authenticated 兜底 + SUPER_ADMIN 注解把守。
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/client-downloads"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/client-downloads/*/file"),
+            // DSH 客户端更新检查：与安装包下载同口径匿名可读，不带任何凭据。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/dsh/app/update/check"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/site-recommendations/topics/*"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/site-presentation/assets/*"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/search"),
@@ -286,6 +288,7 @@ public class RouteSecurityPolicyRegistry {
             // 一律显式归到 skill:read，避免有人顺手把"公开"翻译成"任意 token 可读"。
             ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/client-downloads", "skill:read"),
             ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/client-downloads/*/file", "skill:read"),
+            ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/dsh/app/update/check", "skill:read"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/site-recommendations/topics/*"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/site-presentation/assets/*"),
             ApiTokenPolicy.allow(null, "/api/v1/auth/providers"),

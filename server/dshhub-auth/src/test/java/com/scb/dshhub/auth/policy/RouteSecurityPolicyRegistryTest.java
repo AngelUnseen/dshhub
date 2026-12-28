@@ -66,6 +66,15 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void dshAppUpdateCheckIsAnonymousAndRequiresReadScopeForApiTokens() {
+        String route = "/api/v1/dsh/app/update/check";
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL, registry.accessLevel("GET", route));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED, registry.accessLevel("POST", route));
+        assertTrue(registry.authorizeApiToken("GET", route, Set.of("skill:read")).allowed());
+        assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed());
+    }
+
+    @Test
     void visibilityWritesRequirePublishScopeAndAuthenticatedReads() {
         for (String prefix : List.of("/api/v1", "/api/web")) {
             String route = prefix + "/skills/team/foo/visibility";
