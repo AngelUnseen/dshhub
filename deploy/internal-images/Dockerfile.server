@@ -1,0 +1,51 @@
+# SERVER IMAGE - 内网构建专用
+# 基于 server/Dockerfile，默认值已改为内网制品地址，运行层不再执行 apt。
+# 构建上下文：仓库根目录下的 server/
+#   docker build -f deploy/internal-images/Dockerfile.server \
+#     --secret id=maven_settings,src=/etc/dshhub/settings.xml \
+#     -t HARBOR_HOST/dshhub/server:vX.Y.Z server
+# 注意：HARBOR_HOST 必须替换为实际 Harbor 主机地址。
+
+# ---- Build stage ----
+ARG BUILD_JDK_IMAGE=HARBOR_HOST/dshhub/maven:3.9.13-eclipse-termurin-21-alpine
+FROM ${BUILD_JDK_IMAGE} AS build
+
+# 构建层使用镜像自带的 mvn，不下载 Maven wrapper 分发包
+ARG MVN_CMD=mvn
+WORKDIR /app
+
+COPY pom.xml .
+COPY dshhub-domain/pom.xml dshhub-domain/
+COPY dshhub-auth/pom.xml dshhub-auth/
+COPY dshhub-search/pom.xml dshhub-search/
+COPY dshhub-infra/pom.xml dshhub-infra/
+COPY dshhub-storage/pom.xml dshhub-storage/
+COPY dshhub-notification/pom.xml dshhub-notification/
+COPY dshhub-app/pom.xml dshhub-app/
+
+RUN --mount=type=secret,id=maven_settings,target=/root/.m2/settings.xml,required=false \
+    ${MVN_CMD} dependency:go-offline -B
+
+COPY . .
+# 共享构建上下文可能包含 target/，这里从源码重新编译
+RUN --mount=type=secret,id=maven_settings,target=/root/.m2/settings.xml,required=false \
+    ${MVN_CMD} clean package -DskipTests -B
+
+# ---- Runtime stage ----
+# 派生镜像已包含 wget 与 uid=100/gid=101 的 app 用户
+ARG RUNTIME_JRE_IMAGE=HARBOR_HOST/dshhub/jre21-run:21
+FROM ${RUNTIME_JRE_IMAGE}
+
+WORKDIR /app
+COPY --from=build /app/dshhub-app/target/*.jar app.jar
+
+RUN mkdir -p /var/lib/dshhub/storage \
+ && chown -R app:app /app /var/lib/dshhub/storage
+
+USER app
+
+EXPOSE 8080
+HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=12 \
+  CMD wget -qO- http://localhost:8080/actuator/health || exit 1
+
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

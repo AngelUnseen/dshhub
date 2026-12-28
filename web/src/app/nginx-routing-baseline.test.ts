@@ -34,6 +34,9 @@ describe('regression guard 2: nginx fallback and proxy baseline (activation T06)
   it('keeps the existing /api/ proxy directives unchanged', () => {
     const api = locationBlock('location /api/ {')
     expect(api).toContain('proxy_pass $dshhub_api_upstream')
+    // Client installers are uploaded through this location; its limit must cover
+    // the 500MB backend cap while the server-level 100M default stays in place.
+    expect(api).toContain('client_max_body_size 520M')
     for (const header of [
       'Host $dshhub_forwarded_host',
       'Forwarded ""',
