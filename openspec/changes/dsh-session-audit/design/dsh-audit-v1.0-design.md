@@ -160,7 +160,7 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 
 ### 3.3 上报处理（#1）要点
 
-1. 校验 `Content-Type`（否则 415）。**不设应用层归档大小上限**，沿用当前 HTTP 入口的请求体限制：Web 容器 nginx 对 `/api/` 的 `client_max_body_size 520M`（server 级 100M 不适用于 `/api/`）；本接口是 `application/zip` 原始流，不走 Spring multipart 的 `max-file-size` / `max-request-size`；K8s Ingress 接入时另受 `proxy-body-size` 约束。超限由入口返回 413，经全局异常映射为 `error.dshArchive.tooLarge`。
+1. 校验 `Content-Type`（否则 415，由 Spring 默认返回，不设专项文案）。**不设应用层归档大小上限**，沿用当前 HTTP 入口的请求体限制：Web 容器 nginx 对 `/api/` 的 `client_max_body_size 520M`（server 级 100M 不适用于 `/api/`）；本接口是 `application/zip` 原始流，不走 Spring multipart 的 `max-file-size` / `max-request-size`；K8s Ingress 接入时另受 `proxy-body-size` 约束。超限由入口直接返回 413，不做后端专项异常映射。
 2. 流式落本地临时文件（请求结束即删）并同时算 SHA-256，与 `X-DSH-Content-Sha256` 不一致 → 400；该临时文件即后续 ZIP 校验、核心字段提取与对象存储写入的可重放来源，不把整包读入内存。
 3. `ZipFile` 打开：必须存在根目录 `session.v4.jsonl`（缺失或结构非法 → 422）；解压总量 / 单条目 / 条目数上限**只作 zip bomb 防护，不是归档大小策略**（默认解压总量 4 GiB、单条目 1 GiB，按入口上限与正常膨胀比配置；触发按非法归档 422 处理）。
 4. 读首行 header（上限 64 KiB）：`type='session'`、`version ∈ 支持集合`（当前 4）、`id == X-DSH-Session-Id`（否则 422）。
@@ -192,8 +192,8 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 | 403 | 非 `AUDITOR` / `SUPER_ADMIN` 或非超管调 `reparse` | `error.dshAudit.forbidden` |
 | 404 | 会话 / 事件 `seq` / 轨迹记录 / 附件条目 / 归档对象不存在 | `error.dshSession.notFound`、`error.dshSession.archiveUnavailable` |
 | 409 | 归档对象不存在（对象存储中缺失）无法重算 | `error.dshSession.archiveUnavailable` |
-| 413 | 请求体超过 HTTP 入口上限 | `error.dshArchive.tooLarge` |
-| 415 | 非 `application/zip` | `error.dshArchive.unsupportedMediaType` |
+| 413 | 请求体超过 HTTP 入口上限 | 入口直接返回，无后端专项文案 |
+| 415 | 非 `application/zip` | Spring 默认 415，无专项文案 |
 | 422 | ZIP 结构非法（含解压防炸弹超限）、缺 `session.v4.jsonl`、header 版本不支持或 id 不一致 | `error.dshArchive.invalidArchive` |
 | 429 | 限流 | `error.rateLimit.exceeded` |
 | 503 | 对象存储不可用 / 解析超时 / 并发占满 | `error.dshSession.archiveUnavailable` |

@@ -87,7 +87,7 @@ class DshSessionArchiveControllerTest {
                         .contentType("application/json")
                         .content("{}"))
                 .andExpect(status().isUnsupportedMediaType())
-                .andExpect(jsonPath("$.msg").value("DSH archive must be uploaded as application/zip"));
+                .andExpect(jsonPath("$.msg").value("Unsupported media type"));
     }
 
     @Test
