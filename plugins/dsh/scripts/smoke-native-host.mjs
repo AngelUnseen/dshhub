@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, openSync } from 'node:fs';
-import { access, chmod, open, lstat, mkdir, mkdtemp, readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises';
+import { closeSync, createReadStream, createWriteStream, openSync } from 'node:fs';
+import { access, chmod, lstat, mkdir, mkdtemp, open, readFile, readdir, readlink, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { Transform, Writable } from 'node:stream';
+import { createGzip, createGunzip } from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createRequire } from 'node:module';
@@ -42,6 +45,16 @@ export function scenarioProbes(scenario = 'smoke') {
 }
 
 const PNPM_VERSION = '10.33.0';
+// Bump only when the dependency install inputs or archive format change.
+export const DEPENDENCY_ARCHIVE_VERSION = '1';
+const NPM_REGISTRY = 'https://registry.npmjs.org';
+const TAR_BLOCK = 512;
+const MAX_ARCHIVE_BYTES = 512 * 1024 * 1024;
+const MAX_UNPACKED_BYTES = 3 * 1024 * 1024 * 1024;
+const MAX_ENTRY_BYTES = 512 * 1024 * 1024;
+const MAX_ENTRIES = 200000;
+const CACHE_ENTRY_NAME = /^dsh-deps-v[0-9]+-[A-Za-z0-9._-]+\.(tgz|json)$/;
+const CACHE_TEMP_NAME = /^dsh-deps-v[0-9]+-[A-Za-z0-9._-]+\.(tgz|json)\.tmp-[A-Za-z0-9-]+$/;
 
 export const retainedCordisFamily = {
   '@deepseek-ai/cordis': '4.0.4',
@@ -59,6 +72,35 @@ export function profileInstallManifest(manifest, family) {
   hostInstallManifest(family); // Reject unknown modes before writing any fixture configuration.
   return family === 'retained' ? { ...manifest, pnpm: { ...manifest.pnpm,
     overrides: { ...manifest.pnpm?.overrides, ...retainedCordisFamily } } } : manifest;
+}
+
+/** Complete dependency layer identity: changing application version/UI/config does not change it. */
+export function dependencySpec(options = {}) {
+  const cordisFamily = options.cordisFamily ?? 'fresh';
+  const dshVersion = selectDshVersion(options.dshVersion ?? '0.2.0-rc.2', cordisFamily);
+  return {
+    archiveVersion: DEPENDENCY_ARCHIVE_VERSION,
+    dshVersion,
+    cordisFamily,
+    platform: options.platform ?? process.platform,
+    arch: options.arch ?? process.arch,
+    nodeVersion: options.nodeVersion ?? process.versions.node,
+    npmVersion: options.npmVersion ?? process.versions.npm ?? '',
+    pnpmVersion: options.pnpmVersion ?? PNPM_VERSION,
+    manifest: hostInstallManifest(cordisFamily),
+    npmArgs: ['install', '--prefer-dedupe', '--timing', '--loglevel=http', '--ignore-scripts',
+      '--no-audit', '--no-fund', '--registry=' + NPM_REGISTRY],
+  };
+}
+
+export function dependencyCacheKey(spec) {
+  const slug = value => String(value).replace(/[^A-Za-z0-9._-]+/g, '-');
+  const digest = createHash('sha256').update(JSON.stringify(spec)).digest('hex').slice(0, 16);
+  return `dsh-deps-v${DEPENDENCY_ARCHIVE_VERSION}-${slug(spec.platform)}-${slug(spec.arch)}-node-${slug(spec.nodeVersion)}-${spec.cordisFamily}-${digest}`;
+}
+
+export function dependencyArchivePaths(cacheDirectory, key) {
+  return { manifest: join(cacheDirectory, `${key}.json`), archive: join(cacheDirectory, `${key}.tgz`) };
 }
 
 // No shell or .cmd invocation: npm and the probe run with this exact Node binary.
@@ -285,16 +327,15 @@ async function readPreparationLog(path) {
   finally { await file?.close(); }
 }
 
-// Only npm's public download content is shared; every Host/config/profile stays fresh.
-export async function prepareDownloadCache(path) {
-  if (!isAbsolute(path)) throw new Error('Download cache must be an absolute temporary directory.');
+/** Only the trusted temporary anchor is canonicalized; never resolve unverified descendants. */
+async function validateTemporaryDirectory(path) {
+  if (!isAbsolute(path)) throw new Error('Dependency directory must be an absolute temporary directory.');
   const bases = [tmpdir()];
   if (process.env.CI && process.env.RUNNER_TEMP && isAbsolute(process.env.RUNNER_TEMP)) bases.push(process.env.RUNNER_TEMP);
   const target = resolve(path);
   for (const base of bases) {
     const basePath = resolve(base);
     const canonicalBase = await realpath(basePath);
-    // Only the trusted anchor may be canonicalized: never resolve unverified descendants.
     const suffix = [basePath, canonicalBase].map(anchor => relative(anchor, target))
       .find(value => value && value !== '..' && !value.startsWith('..' + sep) && !isAbsolute(value));
     if (!suffix) continue;
@@ -306,18 +347,367 @@ export async function prepareDownloadCache(path) {
       const info = await lstat(current);
       if (!info.isDirectory() || info.isSymbolicLink() || (process.getuid && info.uid !== process.getuid())
         || (process.platform !== 'win32' && index < parts.length - 1 && (info.mode & 0o022) !== 0)) {
-        throw new Error('Download cache must contain only current-user directories without links.');
+        throw new Error('Dependency directory must contain only current-user directories without links.');
       }
     }
     await chmod(current, 0o700);
-    const content = join(current, '_cacache');
-    const info = await lstat(content).catch(error => { if (error.code !== 'ENOENT') throw error; });
-    if (info && (!info.isDirectory() || info.isSymbolicLink() || (process.getuid && info.uid !== process.getuid()))) {
-      throw new Error('Invalid download content directory.');
-    }
-    return { path: current, populated: Boolean(info && (await readdir(content)).length) };
+    return current;
   }
-  throw new Error('Download cache must be below the current temporary directory.');
+  throw new Error('Dependency directory must be below the current temporary directory.');
+}
+
+/** CI cache holds only a single archive plus its small manifest, never ~100k loose files. */
+export async function prepareDependencyCache(path) {
+  const directory = await validateTemporaryDirectory(path);
+  const entries = await readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.isSymbolicLink() || !entry.isFile()
+      || (!CACHE_ENTRY_NAME.test(entry.name) && !CACHE_TEMP_NAME.test(entry.name))) {
+      throw new Error('Invalid dependency cache entry.');
+    }
+  }
+  return { path: directory, populated: entries.some(entry => CACHE_ENTRY_NAME.test(entry.name)) };
+}
+
+/** Ephemeral runner-local unpacked dependency reuse; never uploaded to CI cache. */
+export async function prepareDependencyStore(path) {
+  return { path: await validateTemporaryDirectory(path) };
+}
+
+export async function sha256File(path) {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(path), new Writable({
+    write(chunk, _encoding, done) { hash.update(chunk); done(); },
+  }));
+  return hash.digest('hex');
+}
+
+export async function writeDependencyManifest(path, manifest) {
+  const temporary = `${path}.tmp-${randomUUID()}`;
+  try {
+    await writeFile(temporary, JSON.stringify(manifest, null, 2) + '\n', { mode: 0o600 });
+    await rename(temporary, path);
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+export async function readDependencyManifest(manifestPath, key, spec) {
+  let parsed;
+  try { parsed = JSON.parse(await readFile(manifestPath, 'utf8')); }
+  catch { return null; }
+  if (parsed?.key !== key || JSON.stringify(parsed.spec) !== JSON.stringify(spec)
+    || !Number.isSafeInteger(parsed.entryCount) || parsed.entryCount < 1 || parsed.entryCount > MAX_ENTRIES
+    || !Number.isSafeInteger(parsed.size) || parsed.size < 1 || parsed.size > MAX_ARCHIVE_BYTES
+    || typeof parsed.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(parsed.sha256)) return null;
+  return parsed;
+}
+
+function octal(value, length) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid tar field.');
+  return Buffer.from(value.toString(8).padStart(length - 1, '0') + '\0', 'ascii');
+}
+
+export function tarHeader({ name, size = 0, mode = 0o644, typeflag = '0', linkname = '' }) {
+  const header = Buffer.alloc(TAR_BLOCK);
+  header.write(name.slice(0, 100), 0, 100, 'utf8');
+  octal(mode & 0o7777, 8).copy(header, 100);
+  octal(0, 8).copy(header, 108); // uid
+  octal(0, 8).copy(header, 116); // gid
+  octal(size, 12).copy(header, 124);
+  octal(0, 12).copy(header, 136); // fixed mtime for reproducible archives
+  header.fill(0x20, 148, 156);
+  header.write(typeflag, 156, 1, 'ascii');
+  header.write(linkname.slice(0, 100), 157, 100, 'utf8');
+  header.write('ustar\0', 257, 6, 'ascii');
+  header.write('00', 263, 2, 'ascii');
+  const checksum = header.reduce((sum, byte) => sum + byte, 0);
+  header.write(checksum.toString(8).padStart(6, '0') + '\0 ', 148, 8, 'ascii');
+  return header;
+}
+
+export function paxRecord(key, value) {
+  const body = ` ${key}=${value}\n`;
+  const bodyBytes = Buffer.byteLength(body, 'utf8');
+  let length = bodyBytes;
+  while (String(length).length + bodyBytes !== length) length = String(length).length + bodyBytes;
+  return `${length}${body}`;
+}
+
+function parsePax(buffer) {
+  const result = {};
+  let offset = 0;
+  while (offset < buffer.length) {
+    const space = buffer.indexOf(0x20, offset);
+    if (space < 0) throw new Error('Invalid dependency archive PAX record.');
+    const length = Number(buffer.subarray(offset, space).toString('ascii'));
+    if (!Number.isSafeInteger(length) || length < space - offset + 2 || offset + length > buffer.length) {
+      throw new Error('Invalid dependency archive PAX record.');
+    }
+    if (buffer[offset + length - 1] !== 0x0a) throw new Error('Invalid dependency archive PAX record.');
+    const record = buffer.subarray(space + 1, offset + length - 1);
+    const equals = record.indexOf(0x3d);
+    if (equals > 0) result[record.subarray(0, equals).toString('utf8')] = record.subarray(equals + 1).toString('utf8');
+    offset += length;
+  }
+  return result;
+}
+
+function readCString(block, start, length) {
+  let end = start;
+  while (end < start + length && block[end] !== 0) end++;
+  return block.subarray(start, end).toString('utf8');
+}
+
+function parseOctal(block, start, length) {
+  const text = readCString(block, start, length).trim();
+  if (!/^[0-7]+$/.test(text)) throw new Error('Invalid dependency archive header field.');
+  const value = parseInt(text, 8);
+  if (!Number.isSafeInteger(value)) throw new Error('Invalid dependency archive header field.');
+  return value;
+}
+
+export function parseTarHeader(block) {
+  if (block.length !== TAR_BLOCK) throw new Error('Truncated dependency archive header.');
+  const checksum = parseOctal(block, 148, 8);
+  const unsigned = block.reduce((sum, byte, index) => sum + (index >= 148 && index < 156 ? 0x20 : byte), 0);
+  if (checksum !== unsigned) throw new Error('Invalid dependency archive checksum.');
+  const name = readCString(block, 0, 100);
+  const prefix = readCString(block, 345, 155);
+  return { name: prefix ? `${prefix}/${name}` : name,
+    mode: parseOctal(block, 100, 8), size: parseOctal(block, 124, 12),
+    typeflag: String.fromCharCode(block[156]), linkname: readCString(block, 157, 100) };
+}
+
+function safeArchivePath(value) {
+  const normalized = String(value ?? '').replace(/\\/g, '/');
+  if (!normalized || normalized.startsWith('/') || /^[A-Za-z]:/.test(normalized)
+    || normalized.split('/').some(part => !part || part === '.' || part === '..')) {
+    throw new Error('Unsafe dependency archive path.');
+  }
+  return normalized;
+}
+
+function isWithin(root, candidate) {
+  const normalize = value => process.platform === 'win32' ? value.toLowerCase() : value;
+  const base = normalize(root);
+  const child = normalize(candidate);
+  return child === base || child.startsWith(base + sep);
+}
+
+function safeArchiveLink(root, destination, target) {
+  if (!target || isAbsolute(target)) throw new Error('Unsafe dependency archive link.');
+  const resolved = resolve(dirname(destination), target);
+  if (!isWithin(root, resolved)) throw new Error('Unsafe dependency archive link.');
+  return resolved;
+}
+
+async function* headerBlocks({ name, size = 0, mode = 0o644, typeflag = '0', linkname = '' }) {
+  const nameBytes = Buffer.from(name, 'utf8');
+  const linkBytes = Buffer.from(linkname, 'utf8');
+  if (nameBytes.length > 100 || linkBytes.length > 100) {
+    let records = paxRecord('path', name);
+    if (linkBytes.length > 100) records += paxRecord('linkpath', linkname);
+    const paxData = Buffer.from(records, 'utf8');
+    yield tarHeader({ name: `PaxHeader/${randomUUID().slice(0, 8)}`, size: paxData.length, mode: 0o644, typeflag: 'x' });
+    yield paxData;
+    const pad = (TAR_BLOCK - (paxData.length % TAR_BLOCK)) % TAR_BLOCK;
+    if (pad) yield Buffer.alloc(pad);
+  }
+  yield tarHeader({ name: nameBytes.length > 100 ? `PaxHeader/${randomUUID().slice(0, 8)}` : name,
+    size, mode, typeflag, linkname: linkBytes.length > 100 ? '' : linkname });
+}
+
+async function* dependencyTarEntries(nodeModulesDir, counter) {
+  const root = await realpath(resolve(nodeModulesDir));
+  const stack = [{ dir: root, prefix: '' }];
+  while (stack.length) {
+    const { dir, prefix } = stack.pop();
+    const entries = (await readdir(dir, { withFileTypes: true }))
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const entry of entries) {
+      if (++counter.count > MAX_ENTRIES) throw new Error('Dependency tree exceeds archive entry limit.');
+      const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        yield* headerBlocks({ name, typeflag: '5', mode: 0o755 });
+        stack.push({ dir: full, prefix: name });
+      } else if (entry.isFile()) {
+        const info = await lstat(full);
+        if (info.size > MAX_ENTRY_BYTES) throw new Error('Dependency file exceeds archive size limit.');
+        yield* headerBlocks({ name, size: info.size, mode: info.mode & 0o111 ? 0o755 : 0o644 });
+        const file = await open(full, 'r');
+        try {
+          const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, Math.max(1, info.size)));
+          let remaining = info.size;
+          while (remaining > 0) {
+            const { bytesRead } = await file.read(buffer, 0, Math.min(buffer.length, remaining));
+            if (!bytesRead) throw new Error('Short read while archiving dependency tree.');
+            yield buffer.subarray(0, bytesRead);
+            remaining -= bytesRead;
+          }
+        } finally { await file.close(); }
+        const pad = (TAR_BLOCK - (info.size % TAR_BLOCK)) % TAR_BLOCK;
+        if (pad) yield Buffer.alloc(pad);
+      } else if (entry.isSymbolicLink()) {
+        let target = await readlink(full);
+        if (isAbsolute(target)) {
+          if (!isWithin(root, target)) throw new Error('Unsafe symlink in dependency tree.');
+          target = relative(dirname(full), resolve(target));
+        }
+        safeArchiveLink(root, full, target);
+        yield* headerBlocks({ name, typeflag: '2', linkname: target, mode: 0o777 });
+      } else {
+        throw new Error('Unsupported entry type in dependency tree.');
+      }
+    }
+  }
+  yield Buffer.alloc(TAR_BLOCK * 2);
+}
+
+/** Archive the completed DSH dependency tree into one file (~100k small files -> 1 upload). */
+export async function packDependencyTree(nodeModulesDir, archivePath) {
+  const temporary = `${archivePath}.tmp-${randomUUID()}`;
+  const hash = createHash('sha256');
+  const counter = { count: 0 };
+  let size = 0;
+  const meter = new Transform({
+    transform(chunk, _encoding, done) { hash.update(chunk); size += chunk.length; done(null, chunk); },
+  });
+  try {
+    await pipeline(dependencyTarEntries(nodeModulesDir, counter), createGzip({ level: 6 }), meter,
+      createWriteStream(temporary, { mode: 0o600 }));
+    if (size > MAX_ARCHIVE_BYTES) throw new Error('Dependency archive exceeds size limit.');
+    await rename(temporary, archivePath);
+    return { size, sha256: hash.digest('hex'), entryCount: counter.count };
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+async function* tarBlocks(stream) {
+  let carry = Buffer.alloc(0);
+  for await (const chunk of stream) {
+    const part = Buffer.concat([carry, chunk]);
+    const usable = Math.floor(part.length / TAR_BLOCK) * TAR_BLOCK;
+    for (let offset = 0; offset < usable; offset += TAR_BLOCK) yield part.subarray(offset, offset + TAR_BLOCK);
+    carry = part.subarray(usable);
+  }
+  if (carry.length) throw new Error('Truncated dependency archive.');
+}
+
+async function writeAll(handle, buffer) {
+  let offset = 0;
+  while (offset < buffer.length) {
+    const { bytesWritten } = await handle.write(buffer, offset, buffer.length - offset);
+    if (!bytesWritten) throw new Error('Short write while extracting dependency archive.');
+    offset += bytesWritten;
+  }
+}
+
+/** Restore the archived dependency tree without npm reify or loose-file CI cache I/O. */
+export async function extractDependencyArchive(archivePath, manifest, targetNodeModules) {
+  await mkdir(targetNodeModules, { recursive: true, mode: 0o755 });
+  const root = await realpath(resolve(targetNodeModules));
+  let entryCount = 0;
+  let totalBytes = 0;
+  let pending = null;
+  let pax = {};
+  let failure = null;
+  const finishPending = async () => {
+    if (pending?.type === 'file') await pending.handle.close();
+    pending = null;
+  };
+  try {
+    await pipeline(createReadStream(archivePath), createGunzip(), async source => {
+      try {
+        for await (const block of tarBlocks(source)) {
+          if (pending) {
+            const chunk = pending.remaining >= TAR_BLOCK ? block : block.subarray(0, pending.remaining);
+            if (pending.type === 'pax') pending.buffer.push(chunk);
+            else {
+              totalBytes += chunk.length;
+              if (totalBytes > MAX_UNPACKED_BYTES) throw new Error('Dependency archive exceeds unpacked size limit.');
+              await writeAll(pending.handle, chunk);
+            }
+            pending.remaining -= chunk.length;
+            if (pending.remaining === 0) {
+              if (pending.type === 'pax') pax = parsePax(Buffer.concat(pending.buffer));
+              await finishPending();
+            }
+            continue;
+          }
+          if (block.every(byte => byte === 0)) break; // End-of-archive marker.
+          const header = parseTarHeader(block);
+          if (header.size > MAX_ENTRY_BYTES) throw new Error('Dependency archive entry exceeds size limit.');
+          if (header.typeflag === 'x') {
+            pending = { type: 'pax', remaining: header.size, buffer: [] };
+            if (pending.remaining === 0) pax = {};
+            continue;
+          }
+          const name = safeArchivePath(pax.path ?? header.name);
+          const linkname = pax.linkpath ?? header.linkname;
+          const destination = join(root, ...name.split('/'));
+          if (!isWithin(root, destination)) throw new Error('Unsafe dependency archive path.');
+          if (++entryCount > MAX_ENTRIES || entryCount > manifest.entryCount) throw new Error('Dependency archive entry count mismatch.');
+          pax = {};
+          if (header.typeflag === '5') {
+            if (header.size !== 0) throw new Error('Invalid dependency archive directory entry.');
+            await mkdir(destination, { recursive: true, mode: 0o755 });
+          } else if (header.typeflag === '0') {
+            await mkdir(dirname(destination), { recursive: true, mode: 0o755 });
+            const file = await open(destination, 'w', header.mode & 0o777 || 0o644);
+            pending = { type: 'file', remaining: header.size, handle: file };
+          } else if (header.typeflag === '2') {
+            if (header.size !== 0) throw new Error('Invalid dependency archive link entry.');
+            const resolvedTarget = safeArchiveLink(root, destination, linkname);
+            await mkdir(dirname(destination), { recursive: true, mode: 0o755 });
+            await symlink(process.platform === 'win32' ? resolvedTarget : linkname, destination,
+              process.platform === 'win32' ? 'junction' : 'file');
+          } else {
+            throw new Error('Unsupported dependency archive entry type.');
+          }
+          if (pending?.remaining === 0) await finishPending();
+        }
+      } catch (error) {
+        failure = error;
+        throw error;
+      }
+    });
+    if (failure) throw failure;
+    await finishPending();
+    if (entryCount !== manifest.entryCount) throw new Error('Dependency archive entry count mismatch.');
+    await access(join(root, '@deepseek-ai/dsh/lib/bin.js'));
+    await access(join(root, 'pnpm/package.json'));
+    return { entryCount, unpackedBytes: totalBytes, archiveBytes: (await stat(archivePath)).size };
+  } catch (error) {
+    await finishPending().catch(() => {});
+    await rm(targetNodeModules, { recursive: true, force: true }).catch(() => {});
+    throw failure ?? error;
+  }
+}
+
+export async function linkDependencyTree(sourceNodeModules, root) {
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  const target = join(root, 'node_modules');
+  await symlink(await realpath(sourceNodeModules), target, process.platform === 'win32' ? 'junction' : 'dir');
+  if (await realpath(target) !== await realpath(sourceNodeModules)) {
+    throw new Error('Dependency link escaped the application shell.');
+  }
+}
+
+export async function readStoreManifest(storeRoot, key, spec) {
+  let parsed;
+  try { parsed = JSON.parse(await readFile(join(storeRoot, 'manifest.json'), 'utf8')); }
+  catch { return null; }
+  if (parsed?.key !== key || JSON.stringify(parsed.spec) !== JSON.stringify(spec)) return null;
+  try {
+    await access(join(storeRoot, 'node_modules/@deepseek-ai/dsh/lib/bin.js'));
+    await access(join(storeRoot, 'node_modules/pnpm/package.json'));
+    return parsed;
+  } catch { return null; }
 }
 
 export function isolatedEnvironment(root, inherited = process.env) {
@@ -347,10 +737,35 @@ async function findNpm() {
   throw new Error('Cannot locate npm-cli.js alongside Node. Run with a Node installation that includes npm.');
 }
 
+/** Rebuild only the fresh isolated application shell; dependency files stay untouched. */
+async function buildApplicationShell(root, installManifest) {
+  const started = Date.now();
+  for (const directory of ['home', 'native-install-home', 'agents', 'workspace', 'logs']) {
+    await mkdir(join(root, directory), { mode: 0o700 });
+  }
+  for (const name of ['empty.npmrc', 'empty-global.npmrc']) {
+    await writeFile(join(root, name), '', { mode: 0o600 });
+  }
+  await writeFile(join(root, 'package.json'), JSON.stringify(installManifest));
+  return Date.now() - started;
+}
+
 async function main() {
-  const { values } = parseArgs({ options: { 'download-cache': { type: 'string' }, 'dsh-version': { type: 'string', default: '0.2.0-rc.2' }, artifact: { type: 'string' }, report: { type: 'string' }, help: { type: 'boolean' }, 'cordis-family': { type: 'string', default: 'fresh' }, scenario: { type: 'string', default: 'smoke' } } });
+  const { values } = parseArgs({ options: {
+    'dependency-cache': { type: 'string' }, 'dependency-store': { type: 'string' },
+    'dependency-key': { type: 'boolean' },
+    'dsh-version': { type: 'string', default: '0.2.0-rc.2' }, artifact: { type: 'string' },
+    report: { type: 'string' }, help: { type: 'boolean' },
+    'cordis-family': { type: 'string', default: 'fresh' }, scenario: { type: 'string', default: 'smoke' },
+  } });
+  const spec = dependencySpec({ dshVersion: values['dsh-version'], cordisFamily: values['cordis-family'] });
+  const key = dependencyCacheKey(spec);
+  if (values['dependency-key']) {
+    console.log(key);
+    return;
+  }
   if (values.help) {
-    console.log('node scripts/smoke-native-host.mjs --artifact <candidate.tgz|directory> --report <summary.json> [--download-cache <temporary-directory>] [--scenario smoke|skill-toggle|skill-toggle-watch-off] [--cordis-family fresh|retained] [--dsh-version <exact-release-at-or-above-0.2.0-rc.2>]');
+    console.log('node scripts/smoke-native-host.mjs --artifact <candidate.tgz|directory> --report <summary.json> [--dependency-cache <temporary-directory>] [--dependency-store <temporary-directory>] [--dependency-key] [--scenario smoke|skill-toggle|skill-toggle-watch-off] [--cordis-family fresh|retained] [--dsh-version <exact-release-at-or-above-0.2.0-rc.2>]');
     return;
   }
   if (!values.artifact || !values.report) throw new Error('Specify --artifact and --report; see --help.');
@@ -364,39 +779,88 @@ async function main() {
   await mkdir(dirname(reportFile), { recursive: true });
   const root = await mkdtemp(join(tmpdir(), 'skillhub-native-smoke-'));
   const env = isolatedEnvironment(root);
-  const downloads = values['download-cache'] ? await prepareDownloadCache(values['download-cache']) : undefined;
-  if (downloads) env.npm_config_cache = downloads.path;
-  for (const directory of ['home', 'native-install-home', 'agents', 'workspace', 'logs']) await mkdir(join(root, directory), { mode: 0o700 });
-  for (const name of ['empty.npmrc', 'empty-global.npmrc']) await writeFile(join(root, name), '', { mode: 0o600 });
-  await writeFile(join(root, 'package.json'), JSON.stringify(installManifest));
+  const cache = values['dependency-cache'] ? await prepareDependencyCache(values['dependency-cache']) : undefined;
+  const store = values['dependency-store'] ? await prepareDependencyStore(values['dependency-store']) : undefined;
+  const paths = cache ? dependencyArchivePaths(cache.path, key) : undefined;
   const abort = new AbortController();
   const stop = () => abort.abort();
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
+  const preparation = { cacheMode: !cache ? (store ? 'dependency-store' : 'isolated')
+    : store ? 'dependency-archive+store' : 'dependency-archive',
+  dependencyKey: key, dependencySource: 'install', cachePopulated: false,
+  elapsedMs: 0, phases: { shellMs: 0, dependencyMs: 0, dependency: {}, linkMs: 0,
+    initializeWebMs: 0, installCandidateMs: 0, probesMs: {} }, archive: null };
   const summary = { passed: false, platform: process.platform, node: process.versions.node,
     scenario: values.scenario, dsh: dshVersion, pnpm: PNPM_VERSION, cordisFamily: values['cordis-family'],
     artifactSha256: createHash('sha256').update(await readFile(artifact)).digest('hex'),
-    modelCalled: false, probes: [], preparation: { cacheMode: downloads ? 'shared-public-downloads' : 'isolated', cachePopulated: downloads?.populated ?? false }, stage: 'install-host' };
+    modelCalled: false, probes: [], preparation, stage: 'prepare-dependency' };
   const run = (name, args, timeoutMs = 300000) => runBounded(args, { cwd: join(root, 'workspace'), env,
     log: join(root, 'logs', name + '.log'), timeoutMs, signal: abort.signal });
+  const preparationStarted = Date.now();
   try {
-    const installStarted = Date.now();
-    try {
-      // Prefer reuse within the original exact/range/peer constraints to reduce duplicate files.
-      await run('install-host', [npm, 'install', '--prefer-dedupe', '--timing', '--loglevel=http', '--prefix', root, '--ignore-scripts', '--no-audit', '--no-fund',
-        '--registry=https://registry.npmjs.org', `@deepseek-ai/dsh@${dshVersion}`, `pnpm@${PNPM_VERSION}`], 600000);
-    } finally {
-      env.npm_config_cache = join(root, 'npm-cache');
-      summary.preparation.elapsedMs = Date.now() - installStarted;
-      const installLog = await readPreparationLog(join(root, 'logs/install-host.log'));
-      summary.preparation.observedCodes = knownHostFailureCodes(installLog.text);
-      summary.preparation.npm = summarizeNpmPreparation(installLog.text, installLog.truncated);
+    preparation.phases.shellMs = await buildApplicationShell(root, installManifest);
+    const storeRoot = store ? join(store, key) : undefined;
+    const dependencyRoot = storeRoot ?? root;
+    // Build a Host artifact inside the dependency layer before linking it to the shell.
+    if (storeRoot) await mkdir(storeRoot, { recursive: true, mode: 0o700 });
+    const storeManifest = storeRoot ? await readStoreManifest(storeRoot, key, spec) : null;
+    let archiveManifest = cache ? await readDependencyManifest(paths.manifest, key, spec) : null;
+    if (archiveManifest && await sha256File(paths.archive) !== archiveManifest.sha256) archiveManifest = null;
+    const dependencyStarted = Date.now();
+    if (storeManifest) {
+      // DSH version and dependency tree unchanged: skip unpack and re-archiving entirely.
+      preparation.dependencySource = 'store';
+      preparation.phases.dependency.storeLookupMs = Date.now() - dependencyStarted;
+      preparation.phases.dependencyMs = Date.now() - dependencyStarted;
+    } else if (archiveManifest) {
+      preparation.cachePopulated = true;
+      const unpackStarted = Date.now();
+      await extractDependencyArchive(paths.archive, archiveManifest, join(dependencyRoot, 'node_modules'));
+      preparation.phases.dependency = { archiveVerifyMs: unpackStarted - dependencyStarted,
+        archiveExtractMs: Date.now() - unpackStarted };
+      preparation.dependencySource = 'archive';
+      preparation.archive = { archiveBytes: archiveManifest.size, sha256: archiveManifest.sha256,
+        entryCount: archiveManifest.entryCount };
+      if (storeRoot) await writeDependencyManifest(join(storeRoot, 'manifest.json'), archiveManifest);
+      preparation.phases.dependencyMs = Date.now() - dependencyStarted;
+    } else {
+      await writeFile(join(dependencyRoot, 'package.json'), JSON.stringify(installManifest));
+      const installStarted = Date.now();
+      try {
+        await run('install-host', [npm, ...spec.npmArgs, '--prefix', dependencyRoot,
+          `@deepseek-ai/dsh@${dshVersion}`, `pnpm@${PNPM_VERSION}`], 600000);
+      } finally {
+        const installLog = await readPreparationLog(join(root, 'logs/install-host.log'));
+        preparation.npm = summarizeNpmPreparation(installLog.text, installLog.truncated);
+        preparation.observedCodes = knownHostFailureCodes(installLog.text);
+        preparation.phases.dependency.npmInstallMs = Date.now() - installStarted;
+      }
+      if (cache) {
+        const packStarted = Date.now();
+        const packed = await packDependencyTree(join(dependencyRoot, 'node_modules'), paths.archive);
+        await writeDependencyManifest(paths.manifest, { key, spec, ...packed, createdAt: new Date().toISOString() });
+        preparation.phases.dependency.archivePackMs = Date.now() - packStarted;
+        preparation.archive = { archiveBytes: packed.size, sha256: packed.sha256, entryCount: packed.entryCount };
+      }
+      if (storeRoot) {
+        await writeDependencyManifest(join(storeRoot, 'manifest.json'), { key, spec,
+          storedAt: new Date().toISOString() });
+      }
+      preparation.dependencySource = 'install';
+      preparation.phases.dependencyMs = Date.now() - dependencyStarted;
     }
+    const linkStarted = Date.now();
+    if (storeRoot) await linkDependencyTree(join(storeRoot, 'node_modules'), root);
+    preparation.phases.linkMs = Date.now() - linkStarted;
     const dsh = join(root, 'node_modules/@deepseek-ai/dsh/lib/bin.js');
     await access(dsh);
     summary.stage = 'initialize-web';
+    const webStarted = Date.now();
     await run(summary.stage, [dsh, '--profile', 'skillhub-m0', '--from-default-profile', 'web', '--dump-config']);
+    preparation.phases.initializeWebMs = Date.now() - webStarted;
     summary.stage = 'install-candidate';
+    const candidateStarted = Date.now();
     // npm's root overrides do not propagate into the profile's separate pnpm project.
     // Keep the retained fixture coherent even if a future profile enables peer auto-install.
     if (values['cordis-family'] === 'retained') {
@@ -407,10 +871,13 @@ async function main() {
     await run(summary.stage, [dsh, 'plugin', '--profile', 'skillhub-m0', 'add', artifact, '--ignore-scripts']);
     const manifest = JSON.parse(await readFile(join(root, 'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh/package.json'), 'utf8'));
     if (manifest.name !== '@scb/dshhub-dsh') throw new Error('Unexpected installed candidate identity.');
+    preparation.phases.installCandidateMs = Date.now() - candidateStarted;
     const probeScript = fileURLToPath(new URL('./probe-host.mjs', import.meta.url));
     for (const probe of probes) {
       summary.stage = probe;
+      const probeStarted = Date.now();
       await run(probe, [probeScript, '--root', root, '--probe', probe], 150000);
+      preparation.phases.probesMs[probe] = Date.now() - probeStarted;
       const lines = (await readFile(join(root, 'logs', probe + '.log'), 'utf8')).trim().split('\n');
       const result = JSON.parse(lines.at(-1));
       if (result.passed !== true || result.probe !== probe) throw new Error('Probe did not provide a successful result.');
@@ -435,6 +902,7 @@ async function main() {
     }
     process.exitCode = 1;
   } finally {
+    preparation.elapsedMs = Date.now() - preparationStarted;
     process.removeListener('SIGINT', stop);
     process.removeListener('SIGTERM', stop);
     // Only this fixed schema is suitable for upload. The temporary root contains private Host logs.

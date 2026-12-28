@@ -87,11 +87,32 @@ jobs:
           const version = selectDshVersion(JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, 'dsh-channel.json'), 'utf8')));
           appendFileSync(process.env.GITHUB_OUTPUT, `version=${version}\n`);
           NODE
+      - name: Resolve archived DSH dependency key
+        id: dependency-key
+        working-directory: plugins/dsh
+        env:
+          DSH_VERSION: ${{ steps.release.outputs.version }}
+        run: echo "key=$(node scripts/smoke-native-host.mjs --dependency-key --dsh-version "$DSH_VERSION")" >> "$GITHUB_OUTPUT"
+      - name: Validate dependency cache before restore
+        working-directory: plugins/dsh
+        run: node --input-type=module -e "import { prepareDependencyCache } from './scripts/smoke-native-host.mjs'; await prepareDependencyCache(process.argv[1]);" "${{ runner.temp }}/dshhub-dependency-cache"
+      - name: Restore archived DSH dependencies
+        id: dependency-archive
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/dshhub-dependency-cache
+          key: ${{ steps.dependency-key.outputs.key }}
       - name: Run isolated official Host smoke
         working-directory: plugins/dsh
         env:
           DSH_VERSION: ${{ steps.release.outputs.version }}
-        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-channel-summary.json --dsh-version "$DSH_VERSION"
+        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-channel-summary.json --dsh-version "$DSH_VERSION" --dependency-cache "${{ runner.temp }}/dshhub-dependency-cache"
+      - name: Save archived DSH dependencies
+        if: steps.dependency-archive.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/dshhub-dependency-cache
+          key: ${{ steps.dependency-key.outputs.key }}
       - name: Upload the exact release and sanitized result
         if: always()
         uses: actions/upload-artifact@v4

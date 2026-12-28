@@ -194,6 +194,8 @@ node scripts/smoke-native-host.mjs --artifact /absolute/path/to/candidate.tgz --
 
 脚本使用隔离 Web Profile 验证候选安装与 Host 加载；不调用模型，不替代 UI 或完整技能生命周期验收。浏览器和文件事务探针见源码中的 [集成验证指南](test/integration/README.md)。
 
+CI 可通过 `--dependency-key` 获取依赖缓存键，并用 `--dependency-cache <临时目录>` 复用已完成归档的 DSH 依赖（单个 `.tgz` 加指纹清单，而非 npm 下载缓存）；同作业多次运行可追加 `--dependency-store <临时目录>` 复用已解包的依赖树。DSH 版本与依赖未变化时跳过依赖解压和重新归档，每次仅重建独立的应用壳（Profile、Home、配置和日志），因此候选包版本、界面或配置变化不会使依赖缓存失效。
+
 对公开测试 Registry 执行匿名契约检查：
 
 ```sh

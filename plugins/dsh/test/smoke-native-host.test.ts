@@ -1,11 +1,12 @@
 import { afterEach, expect, test } from 'bun:test';
+import { gzipSync } from 'node:zlib';
 import { realpath, access, chmod, mkdir, stat, symlink, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 // Node-only CI entry; keep its helpers importable without starting a Host or downloading dependencies.
 // @ts-expect-error The development-only Node entry has no TypeScript declarations.
-import { safeAvailabilityCheckpoint, summarizeNpmPreparation, prepareDownloadCache, scenarioProbes, assertHostNodeVersion, hostInstallManifest, selectDshVersion, testedDshVersions, isolatedEnvironment, profileInstallManifest, retainedCordisFamily, runBounded, selectTarball } from '../scripts/smoke-native-host.mjs';
+import { safeAvailabilityCheckpoint, summarizeNpmPreparation, prepareDependencyCache, prepareDependencyStore, dependencySpec, dependencyCacheKey, dependencyArchivePaths, packDependencyTree, extractDependencyArchive, readDependencyManifest, readStoreManifest, writeDependencyManifest, sha256File, linkDependencyTree, tarHeader, paxRecord, scenarioProbes, assertHostNodeVersion, hostInstallManifest, selectDshVersion, testedDshVersions, isolatedEnvironment, profileInstallManifest, retainedCordisFamily, runBounded, selectTarball } from '../scripts/smoke-native-host.mjs';
 
 const roots: string[] = [];
 async function root() {
@@ -223,39 +224,70 @@ test('installation scenarios select a fresh smoke invocation without availabilit
 });
 
 
-test('explicit public download cache shares content but never Host state or credentials', async () => {
+test('dependency cache key follows the complete dependency layer but not the application shell', () => {
+  const base = dependencySpec({ dshVersion: '0.2.0-rc.2' });
+  const key = dependencyCacheKey(base);
+  expect(key).toMatch(/^dsh-deps-v[0-9]+-[A-Za-z0-9._-]+$/);
+  expect(dependencyCacheKey(dependencySpec({ dshVersion: '0.2.0-rc.2' }))).toBe(key);
+  // Candidate version, UI, config or artifact are absent from the dependency identity.
+  expect(dependencySpec({ dshVersion: '0.2.0-rc.2', artifactSha256: 'different', uiVersion: '9.9.9' })).toEqual(base);
+  for (const change of [
+    { dshVersion: '0.2.1-rc.2' },
+    { cordisFamily: 'retained' },
+    { platform: 'other-platform' },
+    { arch: 'other-arch' },
+    { nodeVersion: '24.9.0' },
+    { npmVersion: '99.0.0' },
+    { pnpmVersion: '99.0.0' },
+    { archiveVersion: '99' },
+  ]) {
+    expect(dependencyCacheKey({ ...base, ...change })).not.toBe(key);
+  }
+  expect(() => dependencySpec({ dshVersion: 'latest' })).toThrow('exact DSH release');
+  expect(() => dependencySpec({ dshVersion: '0.2.1-rc.2', cordisFamily: 'retained' })).toThrow('requires the current Cordis family');
+});
+
+test('archived dependency cache shares only the completed archive without Host state or credentials', async () => {
   const directory = await root();
-  const shared = join(directory, 'downloads');
-  expect((await prepareDownloadCache(shared)).populated).toBe(false);
-  await mkdir(join(shared, '_cacache'));
-  await writeFile(join(shared, '_cacache', 'content'), 'public-tarball');
-  expect((await prepareDownloadCache(shared)).populated).toBe(true);
+  const shared = join(directory, 'dependency-cache');
+  const spec = dependencySpec({ dshVersion: '0.2.0-rc.2' });
+  const key = dependencyCacheKey(spec);
+  const paths = dependencyArchivePaths(shared, key);
+  expect((await prepareDependencyCache(shared)).populated).toBe(false);
+  await writeFile(paths.archive, 'archived-dependencies');
+  await writeFile(paths.manifest, '{}');
+  expect((await prepareDependencyCache(shared)).populated).toBe(true);
   const first = isolatedEnvironment(join(directory, 'first'), { npm_config_cache: '/personal', NPM_TOKEN: 'private', npm_config__auth: 'private' });
   const second = isolatedEnvironment(join(directory, 'second'), first);
-  for (const key of ['HOME', 'USERPROFILE', 'DSH_HOME', 'DSH_AGENTS_HOME', 'npm_config_userconfig', 'npm_config_logs_dir', 'npm_config_cache']) {
-    expect(first[key]).not.toBe(second[key]);
-    expect(first[key]).not.toContain(shared);
+  for (const name of ['HOME', 'USERPROFILE', 'DSH_HOME', 'DSH_AGENTS_HOME', 'npm_config_userconfig', 'npm_config_logs_dir', 'npm_config_cache']) {
+    expect(first[name]).not.toBe(second[name]);
+    expect(first[name]).not.toContain(shared);
   }
   expect(first.NPM_TOKEN).toBeUndefined();
   expect(first.npm_config__auth).toBeUndefined();
-  expect(await readFile(join(shared, '_cacache', 'content'), 'utf8')).toBe('public-tarball');
+  expect(await readFile(paths.archive, 'utf8')).toBe('archived-dependencies');
+  // Loose-file npm caches and unknown entries are rejected.
+  await mkdir(join(shared, '_cacache'));
+  await expect(prepareDependencyCache(shared)).rejects.toThrow('Invalid dependency cache entry');
 });
 
-test('download cache rejects relative, temp-root, outside and linked directories', async () => {
+test('dependency cache and store reject relative, temp-root, outside and linked directories', async () => {
   const directory = await root();
-  await expect(prepareDownloadCache('relative')).rejects.toThrow();
-  await expect(prepareDownloadCache(tmpdir())).rejects.toThrow();
-  await expect(prepareDownloadCache(process.cwd())).rejects.toThrow();
+  for (const prepare of [prepareDependencyCache, prepareDependencyStore]) {
+    await expect(prepare('relative')).rejects.toThrow();
+    await expect(prepare(tmpdir())).rejects.toThrow();
+    await expect(prepare(process.cwd())).rejects.toThrow();
+  }
   const actual = join(directory, 'actual');
   await mkdir(actual);
   const linked = join(directory, 'linked');
   await symlink(actual, linked, process.platform === 'win32' ? 'junction' : 'dir');
-  await expect(prepareDownloadCache(join(linked, 'nested'))).rejects.toThrow();
+  await expect(prepareDependencyCache(join(linked, 'nested'))).rejects.toThrow();
   await expect(access(join(actual, 'nested'))).rejects.toThrow();
   const content = join(directory, 'content-cache');
   await mkdir(content);
-  await symlink(actual, join(content, '_cacache'), process.platform === 'win32' ? 'junction' : 'dir');
-  await expect(prepareDownloadCache(content)).rejects.toThrow();
+  await symlink(actual, join(content, 'dsh-deps-v1-linux-x64-node-24.2.0-fresh-0123456789abcdef.json'), process.platform === 'win32' ? 'junction' : 'dir');
+  await expect(prepareDependencyCache(content)).rejects.toThrow();
 });
 
 
@@ -271,8 +303,9 @@ test('explicit CI runner temp is trusted without inheriting it into Host state',
     process.env.TEMP = alternate;
     process.env.TMP = alternate;
     expect(tmpdir()).toBe(alternate);
-    const target = join(directory, 'runner-downloads');
-    expect((await prepareDownloadCache(target)).path).toBe(target);
+    const target = join(directory, 'runner-dependencies');
+    expect((await prepareDependencyCache(target)).path).toBe(target);
+    expect((await prepareDependencyStore(join(directory, 'runner-store'))).path).toBe(join(directory, 'runner-store'));
     expect(isolatedEnvironment(join(directory, 'host')).RUNNER_TEMP).toBeUndefined();
   } finally {
     for (const [key, value] of Object.entries(previous)) {
@@ -283,12 +316,12 @@ test('explicit CI runner temp is trusted without inheriting it into Host state',
 });
 
 
-test.skipIf(process.platform === 'win32')('download cache rejects writable intermediate directories without changing their mode', async () => {
+test.skipIf(process.platform === 'win32')('dependency cache rejects writable intermediate directories without changing their mode', async () => {
   const directory = await root();
   const parent = join(directory, 'shared-parent');
   await mkdir(parent);
   await chmod(parent, 0o777);
-  await expect(prepareDownloadCache(join(parent, 'cache'))).rejects.toThrow();
+  await expect(prepareDependencyCache(join(parent, 'cache'))).rejects.toThrow();
   await expect(access(join(parent, 'cache'))).rejects.toThrow();
   expect((await stat(parent)).mode & 0o777).toBe(0o777);
 });
@@ -304,24 +337,94 @@ test('trusted temporary base aliases accept lexical and canonical children but n
   try {
     process.env.TMPDIR = alias; process.env.TEMP = alias; process.env.TMP = alias;
     delete process.env.RUNNER_TEMP;
-    expect((await prepareDownloadCache(join(actual, 'canonical'))).path).toBe(join(actual, 'canonical'));
-    expect((await prepareDownloadCache(join(alias, 'lexical'))).path).toBe(join(actual, 'lexical'));
-    await expect(prepareDownloadCache(alias)).rejects.toThrow();
-    await expect(prepareDownloadCache(actual)).rejects.toThrow();
+    expect((await prepareDependencyCache(join(actual, 'canonical'))).path).toBe(join(actual, 'canonical'));
+    expect((await prepareDependencyCache(join(alias, 'lexical'))).path).toBe(join(actual, 'lexical'));
+    await expect(prepareDependencyCache(alias)).rejects.toThrow();
+    await expect(prepareDependencyCache(actual)).rejects.toThrow();
     const descendant = join(actual, 'linked');
     await symlink(directory, descendant, process.platform === 'win32' ? 'junction' : 'dir');
-    await expect(prepareDownloadCache(join(alias, 'linked', 'escape'))).rejects.toThrow();
-    await expect(prepareDownloadCache(join(actual, 'linked', 'escape'))).rejects.toThrow();
+    await expect(prepareDependencyCache(join(alias, 'linked', 'escape'))).rejects.toThrow();
+    await expect(prepareDependencyCache(join(actual, 'linked', 'escape'))).rejects.toThrow();
     const unrelated = join(directory, 'other-temp'); await mkdir(unrelated);
     process.env.TMPDIR = unrelated; process.env.TEMP = unrelated; process.env.TMP = unrelated;
     process.env.CI = 'true'; process.env.RUNNER_TEMP = alias;
-    expect((await prepareDownloadCache(join(actual, 'runner'))).path).toBe(join(actual, 'runner'));
-    await expect(prepareDownloadCache(actual)).rejects.toThrow();
+    expect((await prepareDependencyCache(join(actual, 'runner'))).path).toBe(join(actual, 'runner'));
+    await expect(prepareDependencyCache(actual)).rejects.toThrow();
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key]; else process.env[key] = value;
     }
   }
+});
+
+test('archived dependency tree round-trips long paths, symlinks and manifest verification', async () => {
+  const directory = await root();
+  const source = join(directory, 'source/node_modules');
+  await mkdir(join(source, '@deepseek-ai/dsh/lib'), { recursive: true });
+  await mkdir(join(source, 'pnpm'), { recursive: true });
+  await mkdir(join(source, '.bin'), { recursive: true });
+  await writeFile(join(source, '@deepseek-ai/dsh/lib/bin.js'), 'console.log("dsh");');
+  await writeFile(join(source, 'pnpm/package.json'), '{"name":"pnpm"}');
+  const longDir = join(source, 'a'.repeat(60), 'b'.repeat(60));
+  await mkdir(longDir, { recursive: true });
+  await writeFile(join(longDir, 'long-file.txt'), 'x'.repeat(1500));
+  await symlink(join(source, '@deepseek-ai/dsh'), join(source, '.bin/dsh-link'),
+    process.platform === 'win32' ? 'junction' : 'dir');
+  const archive = join(directory, 'dependency.tgz');
+  const packed = await packDependencyTree(source, archive);
+  expect(packed.sha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(packed.entryCount).toBeGreaterThan(5);
+  expect(await sha256File(archive)).toBe(packed.sha256);
+  const spec = dependencySpec({ dshVersion: '0.2.0-rc.2' });
+  const key = dependencyCacheKey(spec);
+  const manifest = { key, spec, ...packed };
+  const manifestFile = join(directory, 'dependency.json');
+  await writeDependencyManifest(manifestFile, manifest);
+  expect(await readDependencyManifest(manifestFile, key, spec)).toEqual(manifest);
+  expect(await readDependencyManifest(manifestFile, 'other-key', spec)).toBeNull();
+  const extracted = await extractDependencyArchive(archive, manifest, join(directory, 'restored/node_modules'));
+  expect(extracted.entryCount).toBe(packed.entryCount);
+  expect(await readFile(join(longDir.replace(source, join(directory, 'restored/node_modules')), 'long-file.txt'), 'utf8')).toBe('x'.repeat(1500));
+  const restoredLink = join(directory, 'restored/node_modules/.bin/dsh-link');
+  expect(await realpath(restoredLink)).toBe(await realpath(join(directory, 'restored/node_modules/@deepseek-ai/dsh')));
+  await linkDependencyTree(join(directory, 'restored/node_modules'), join(directory, 'shell'));
+  expect(await realpath(join(directory, 'shell/node_modules'))).toBe(await realpath(join(directory, 'restored/node_modules')));
+});
+
+test('dependency archive rejects path traversal and escaping links', async () => {
+  const directory = await root();
+  const archive = join(directory, 'malicious.tgz');
+  const pax = paxRecord('path', '../escape.txt');
+  const header = tarHeader({ name: 'PaxHeader/traversal', size: Buffer.byteLength(pax), typeflag: 'x' });
+  const content = Buffer.from('malicious');
+  const entry = tarHeader({ name: 'PaxHeader/entry', size: content.length, typeflag: '0' });
+  const padding = Buffer.alloc(512 - (content.length % 512));
+  await writeFile(archive, gzipSync(Buffer.concat([
+    header, Buffer.from(pax), Buffer.alloc(512 - (Buffer.byteLength(pax) % 512)),
+    entry, content, padding, Buffer.alloc(1024),
+  ])));
+  const manifest = { entryCount: 1 };
+  await expect(extractDependencyArchive(archive, manifest, join(directory, 'restored/node_modules'))).rejects.toThrow('Unsafe dependency archive path');
+  await expect(access(join(directory, 'escape.txt'))).rejects.toThrow();
+  const linkArchive = join(directory, 'escaping-link.tgz');
+  const linkHeader = tarHeader({ name: '.bin/escape', typeflag: '2', linkname: '../../../outside' });
+  await writeFile(linkArchive, gzipSync(Buffer.concat([linkHeader, Buffer.alloc(1024)])));
+  await expect(extractDependencyArchive(linkArchive, { entryCount: 1 }, join(directory, 'link-restored/node_modules'))).rejects.toThrow('Unsafe dependency archive link');
+});
+
+test('store manifest accepts only matching dependency keys with complete installed packages', async () => {
+  const directory = await root();
+  const spec = dependencySpec({ dshVersion: '0.2.0-rc.2' });
+  const key = dependencyCacheKey(spec);
+  expect(await readStoreManifest(directory, key, spec)).toBeNull();
+  await writeDependencyManifest(join(directory, 'manifest.json'), { key, spec });
+  expect(await readStoreManifest(directory, key, spec)).toBeNull();
+  await mkdir(join(directory, 'node_modules/@deepseek-ai/dsh/lib'), { recursive: true });
+  await mkdir(join(directory, 'node_modules/pnpm'), { recursive: true });
+  await writeFile(join(directory, 'node_modules/@deepseek-ai/dsh/lib/bin.js'), '');
+  await writeFile(join(directory, 'node_modules/pnpm/package.json'), '{}');
+  expect(await readStoreManifest(directory, key, spec)).toEqual({ key, spec });
+  expect(await readStoreManifest(directory, 'other-key', spec)).toBeNull();
 });
 
 
