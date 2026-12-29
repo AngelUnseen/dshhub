@@ -1,6 +1,6 @@
 # 会话审计：原型、接口与数据模型设计 v1.9
 
-- **日期**：2026-12-28（v2.2 修订：§7 六项待决问题收口——FAILED 同 sha 不自愈仅手动 `reparse`；仅管理员审计使用、不允许用户自查、不考虑组织隔离；会话内搜索本期不做；读时缓存改为 Guava Cache LRU（最多 20 条 / 30 分钟）；会话 ZIP 存腾讯云 COS，通过实现 `ObjectStorageService` 的 COS 提供方写入；检查器按现行设计且首版不解析 `subtool`；总耗时按墙钟计算。v2.1 修订：删除「子会话」页签与子会话能力——去掉原 #9 子会话目录接口、`subagent/catalog` 投影、`origin / parent_session_id` 列、父子兜底与面包屑切换，详情页仅保留 对话 / 轨迹 / 附件 3 个页签，接口重编号为 12 个（#1–#12 连续编号，本稿各处引用均以此为准）。v1.9 修订：`dsh_session` 行与当前归档对象不设定时清理、不自动删除（去掉 `retention-days` 清理任务）；上报不设应用层归档大小上限，沿用 HTTP 入口上限（Web 入口 `/api/` 的 `client_max_body_size 520M`，K8s Ingress 另受 `proxy-body-size` 约束），解压总量 / 条目上限仅作 zip bomb 防护；补充对象存储写入流程（临时 ZIP → `ObjectStorageService.putObject` → 写库 → 删旧对象）；删除未决项「附件上限」。v1.8 修订：列表会话开始时间由单选下拉改为「快捷项（最近 1 小时 / 今日 / 最近 24 小时 / 最近 7 天）+ 自定义起止时间」选择器；列表新增 3 张统计卡（会话总数 / 用户数 / Token 消耗），随筛选条件动态变化，由 #2 列表接口随页返回 `stats`（不另设 `/stats` 接口）；操作列「查看」去掉箭头，表头行按设计系统重做（40px 高 / 12px 内边距 / 底部分隔线）。v1.7：列表用户下拉支持多选与搜索、`userId` 可多值；工具栏「刷新」改为「查询」并增加「重置」；去掉列表页页头说明与列表统计/说明文案；详情页将 `sessionId` 与所属用户并入元信息卡（单行 7 格），去掉头部副标题。v1.6：详情页去掉解释性说明文案；元信息卡去掉「归档对象」「关联」及口径注释；页签提示、对话脱敏提示条、子会话目录来源说明、附件说明、事件分页说明与检查器口径脚注一并移除。v1.5：列表加会话开始时间与按会话开始时间筛选、去掉子会话开关（只列主会话）、`dsh_version` → `dsh_application_version`、保留 FAILED 行）
+- **日期**：2026-12-28（v2.3 修订：按前端实际消费收口读时投影字段——删除 #3 `warnings`、#5 `cumulativeUsage`，不提供 `cwd` / header 细项展示，#5 轨迹不产出 `subtool` 记录类型；#9 附件 `sha256` 与 #6 `schemaAvailable` 前端有消费，保留。v2.2 修订：§7 六项待决问题收口——FAILED 同 sha 不自愈仅手动 `reparse`；仅管理员审计使用、不允许用户自查、不考虑组织隔离；会话内搜索本期不做；读时缓存改为 Guava Cache LRU（最多 20 条 / 30 分钟）；会话 ZIP 存腾讯云 COS，通过实现 `ObjectStorageService` 的 COS 提供方写入；检查器按现行设计且首版不解析 `subtool`；总耗时按墙钟计算。v2.1 修订：删除「子会话」页签与子会话能力——去掉原 #9 子会话目录接口、`subagent/catalog` 投影、`origin / parent_session_id` 列、父子兜底与面包屑切换，详情页仅保留 对话 / 轨迹 / 附件 3 个页签，接口重编号为 12 个（#1–#12 连续编号，本稿各处引用均以此为准）。v1.9 修订：`dsh_session` 行与当前归档对象不设定时清理、不自动删除（去掉 `retention-days` 清理任务）；上报不设应用层归档大小上限，沿用 HTTP 入口上限（Web 入口 `/api/` 的 `client_max_body_size 520M`，K8s Ingress 另受 `proxy-body-size` 约束），解压总量 / 条目上限仅作 zip bomb 防护；补充对象存储写入流程（临时 ZIP → `ObjectStorageService.putObject` → 写库 → 删旧对象）；删除未决项「附件上限」。v1.8 修订：列表会话开始时间由单选下拉改为「快捷项（最近 1 小时 / 今日 / 最近 24 小时 / 最近 7 天）+ 自定义起止时间」选择器；列表新增 3 张统计卡（会话总数 / 用户数 / Token 消耗），随筛选条件动态变化，由 #2 列表接口随页返回 `stats`（不另设 `/stats` 接口）；操作列「查看」去掉箭头，表头行按设计系统重做（40px 高 / 12px 内边距 / 底部分隔线）。v1.7：列表用户下拉支持多选与搜索、`userId` 可多值；工具栏「刷新」改为「查询」并增加「重置」；去掉列表页页头说明与列表统计/说明文案；详情页将 `sessionId` 与所属用户并入元信息卡（单行 7 格），去掉头部副标题。v1.6：详情页去掉解释性说明文案；元信息卡去掉「归档对象」「关联」及口径注释；页签提示、对话脱敏提示条、子会话目录来源说明、附件说明、事件分页说明与检查器口径脚注一并移除。v1.5：列表加会话开始时间与按会话开始时间筛选、去掉子会话开关（只列主会话）、`dsh_version` → `dsh_application_version`、保留 FAILED 行）
 - **状态**：Draft（仅设计，未落代码与迁移）
 - **范围**：DSHHub 控制台新增独立「会话审计」页面；归档上报与只读查询接口；PostgreSQL DDL。
 - **依据**：`dsh-package-tool/design/会话记录采集方案.md`、`verify/session-collection/REPORT.md`，以及 DSH `0.2.2-rc.5` 包源码（`dsh-session`、`dsh-session-stats`、`dsh-subagent`、`dsh-client-ui-subagent`、`dsh-client-ui-chat`、`dsh-client-ui-trajectory`、`dsh-client-ui-conversation`、`dsh-session-log-export`、`dsh-token-meter`）和本机真实样本核对结果。
@@ -121,7 +121,7 @@ dshApplicationVersion, firstTurnStartAt, sessionReceivedAt, parseStatus, parseEr
 
 `stats` 与 `total` 使用同一组过滤条件（查询条件），覆盖全部命中行而非当前页；`totalTokens` 为命中会话 `total_tokens` 之和（FAILED 行记 0）；无命中时三项均为 0。
 
-**`DshSessionDetail`**：`DshSessionSummary` 全部字段 + `lastTurnEndAt, durationMs`（= `lastTurnEndAt - firstTurnStartAt`，会话总耗时）+ `totalTokens`（会话总 token）+ `sessionObjectKey` + `archiveAvailable: boolean` + `warnings?: string[]`。库内不存 `cwd`、`sessionStats`、token 四桶、工具计数；工作区（header.cwd）、对话规模 / 模型与工具耗时 / 工具调用、token 四桶与缓存命中由 #4 / #5 读取 ZIP 时投影返回，附件数由 #9 加载。
+**`DshSessionDetail`**：`DshSessionSummary` 全部字段 + `lastTurnEndAt, durationMs`（= `lastTurnEndAt - firstTurnStartAt`，会话总耗时）+ `totalTokens`（会话总 token）+ `sessionObjectKey` + `archiveAvailable: boolean`。库内不存 `cwd`、`sessionStats`、token 四桶、工具计数；对话规模 / 模型与工具耗时 / 工具调用、token 四桶与缓存命中由 #4 / #5 读取 ZIP 时投影返回，附件数由 #9 加载；不提供工作区（header.cwd）与 header 细项的展示接口。
 
 **`DshTurnView`**（对话）
 
@@ -141,17 +141,17 @@ assistantMessages: [{
 usage: DshUsage, routes: [{ provider, model }], cacheHitPercent?: number
 ```
 
-`process.items[].kind` 取自 DSH `stepProcess`：`thinking / read / write / edit / search / commands / code / webSearch / webFetch / subagents / plan / questions / tools / context`；`label` 用 DSH 中文文案（如「已完成分析」「已读取文件」「已搜索代码」「执行了命令」）。
+`process.items[].kind` 取自 DSH `stepProcess`：`thinking / read / readImage / write / edit / search / commands / code / webSearch / webFetch / subagents / plan / questions / tools`；`label` 用 DSH 中文文案（如「已完成分析」「已读取文件」「已搜索代码」「执行了命令」）。
 
 **`DshTrajectoryRecord`**（轨迹账本）
 
 ```
-id, type: 'system' | 'user' | 'context' | 'compacted' | 'assistant' | 'tool' | 'subtool',
+id, type: 'system' | 'user' | 'context' | 'compacted' | 'assistant' | 'tool',
 turn, step, requestNumber | null, status: 'completed' | 'failed' | 'running',
 label, preview, startedAt?, durationMs?, ttftMs?, decodeMs?,
 messageSource?: object, // 用户和上下文记录的脱敏来源，与消息正文分开
 argumentsPreview?: string, resultPreview?: string, // 工具参数和结果分别投影
-usage?: DshUsage, cumulativeUsage?: DshUsage, model?: { provider, model },
+usage?: DshUsage, model?: { provider, model },
 tool?: { name, callId, target, isError },
 frameSeqs: number[]     // 保留来源帧编号用于追溯
 ```
@@ -167,7 +167,7 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 5. 一次流式扫描其余行，只累计核心字段并丢弃正文：
    - 最新 `session/title`（`displayTitle` 回退 `title → sessionId`）与 `first_turn_start_at / last_turn_end_at`（最早 `turn/start.time` / 最晚 `turn/end.time`，缺失 `turn/end` 时回退该轮最后一条事件时间）；
    - 会话总 token：对 `assistant/message.data.usage` 按四桶求和 `totalTokens = uncachedInput + cacheRead + cacheWrite + output`（`uncachedInput = inputTokens - cacheRead - cacheWrite`；`reasoning` 为 output 子集，不重复相加），只存合计 `total_tokens`；
-   - 单行 JSON 损坏跳过并累计 warning；首行之后整体不可解析 → `FAILED`：**保留该行与归档包**，header 字段（`session_id / dsh_application_version`）、归档指针与 `parse_error` 照常入库；`title / first_turn_start_at / last_turn_end_at / total_tokens` 不可信（缺失或部分值按缺失处理，`total_tokens` 记 0 并在页面显示「—」）。详情页对 FAILED 行的元信息卡照常展示会话 ID、所属用户、DSH 应用版本、会话时间、最近采集并展示失败原因（归档对象键不在页面展示）；对话 / 轨迹 / 附件显示失败占位；超管可用 #12 reparse。
+   - 单行 JSON 损坏静默跳过；首行之后整体不可解析 → `FAILED`：**保留该行与归档包**，header 字段（`session_id / dsh_application_version`）、归档指针与 `parse_error` 照常入库；`title / first_turn_start_at / last_turn_end_at / total_tokens` 不可信（缺失或部分值按缺失处理，`total_tokens` 记 0 并在页面显示「—」）。详情页对 FAILED 行的元信息卡照常展示会话 ID、所属用户、DSH 应用版本、会话时间、最近采集并展示失败原因（归档对象键不在页面展示）；对话 / 轨迹 / 附件显示失败占位；超管可用 #12 reparse。
 6. **对象存储写入（腾讯云 COS）**：临时 ZIP 文件以流式调用 `ObjectStorageService.putObject(key, inputStream, size, "application/zip")`；对象键 `dsh-audit/{userId}/{sessionId}/{sha256}.zip`（`userId` 取当前登录用户 id；`sessionId` 做白名单校验 `[A-Za-z0-9._-]`，非法 400；`sha256` 为小写 hex 摘要）。会话 ZIP 存腾讯云 COS，由 `dshhub-storage` 新增实现 `ObjectStorageService` 接口的 COS 提供方（`CosStorageService`，`dshhub.storage.provider=cos` 装配，经 COS S3 兼容端点复用 `S3StorageService`，不绕过抽象直连 COS SDK）：写入前先落一份可重放暂存文件，再带 `contentLength` 与 `contentType` 单次 PUT 到 COS（不分片）；本地开发 / 测试可切换 `LocalFileStorageService`（`provider=local`），原子写入 `STORAGE_BASE_PATH` 下同名路径。写入失败 → 503 `error.dshSession.archiveUnavailable`，库内行与旧对象均不变。
 7. **幂等与入库**：`(user_id, session_id)` 行锁；新对象键与当前 `session_object_key` 相同 → 不重写对象、不更新行，返回 `duplicate:true`（`FAILED` 同键也不自愈，走 #12）；不同 → 先写新对象成功，再覆盖 `title / dsh_application_version / first_turn_start_at / last_turn_end_at / total_tokens / session_object_key / session_received_at / parse_status` 与 `parse_error`，提交后删旧对象；DB 写入失败时尽力删除刚写入的新对象并保留旧指针，不留悬空引用。
 8. `dsh_application_version` 取上报头 `X-DSH-Client-Version`（可空，展示为「DSH 应用版本」）；不要求与会话日志相关。
@@ -178,7 +178,7 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 - **入口**：`DshArchiveReader` 按 `session_object_key` 取 ZIP；`DshSessionProjector` 解析事件并投影；`DshAuditRedactor` 对返回文本脱敏（Bearer / Authorization / Cookie / `password|secret|token|api_key` 赋值 → `••••••`，规则可配）。原文始终只在对象存储 ZIP 与下载响应中。
 - **缓存**：按 `session_object_key` 的 Guava Cache LRU（解析后的不可变事件列表 + 投影索引），`maximumSize(20)`、`expireAfterWrite(Duration.ofMinutes(30))`；归档替换或对象被删除时 `invalidate(key)` 失效。
 - **对话投影**：按 `turn/start`…`turn/end` 分轮；`trigger` 取该轮首条 `user/message` 的 `source.kind`（`user` → 「收到执行请求」，其他按类型映射 DSH 触发文案）；`process` 按每个 step 的 `reasoning`（→ `已完成分析`）与工具种类聚合（`read_file` → `已读取文件`，`grep` → `已搜索代码`，`bash` → `执行了命令`…）；`assistantMessages` 保留每个 `assistant/message` 的 `content[]` 顺序，`tool-call` 按 `callId` 内联配对 `tool/result` 的 `status / durationMs / resultPreview / error`；`usage` 为该轮各次 `assistant/message.usage` 四桶求和，`routes` 去重，`cacheHitPercent = cacheRead / (uncached + cacheRead + cacheWrite)`。
-- **轨迹投影**：记录类型 `system`（首次请求的 `request/header` 系统提示词 + 工具定义）、`user`（`user/message` 且 `source.kind ∈ {user, subagent}`，即本轮的对话触发消息）、`context`（其余 `source.kind` 的注入消息）、`compacted`（`compaction/*`）、`assistant`（`assistant/message`，附请求序号、模型、用量、`ttft/decode`）、`tool`（配对工具调用）、`subtool`（嵌套子调用，若事件里可辨识）；轮次内顺序 = 事件顺序；`requestNumber` 为按出现顺序的模型请求编号（工具记录沿用所属请求号）；未捕获的请求选项标 `recorded:false`，不编造默认值。
+- **轨迹投影**：记录类型 `system`（首次请求的 `request/header` 系统提示词 + 工具定义）、`user`（`user/message` 且 `source.kind === 'user'`，即本轮的对话触发消息）、`context`（其余 `source.kind` 的注入消息，含 `subagent-settled` 子智能体完成通知）、`compacted`（`compaction/*`）、`assistant`（`assistant/message`，附请求序号、模型、用量、`ttft/decode`）、`tool`（配对工具调用）；首版不解析 `subtool` 嵌套调用；轮次内顺序 = 事件顺序；`requestNumber` 为按出现顺序的模型请求编号（工具记录沿用所属请求号）；未捕获的请求选项标 `recorded:false`，不编造默认值。
 - **统计口径**：严格按 §1.2 `sessionStats`；`turns` 不是 `turn/start` 计数；`steps` 是 `step/end` 计数；`llmMs` 只计组装出消息的 step；`toolMs` 只计成功配对；未记录耗时 / 用量的字段展示「未记录 / —」，不补 0 之外的假值（汇总默认 0 时也不显示成「0 毫秒」）。库内只持久化 `total_tokens`（会话级四桶之和）；**完整 sessionStats（含 `ttftMs / ttftSteps / decodeMs / decodeTokens`）、token 四桶与缓存命中率均由 #4 / #5 每次从 ZIP 投影**，不落库；对话 / 轨迹里的 `totalTokens` 为读时四桶之和，详情页的 `totalTokens` 来自 `total_tokens` 列。
 - **失败语义**：对象不存在 → 404；对象存储不可用 / 超时 → 503 可重试；ZIP 损坏或日志整体不可解析 → 422 `error.dshSession.parseFailed`，前端保留下载入口。读时失败**不改变** `parse_status`。
 - **保护**：单次解析超时（默认 5 秒）、节点级并发信号量、按用户读接口限流（429）。
@@ -227,14 +227,14 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 | 无归档历史表 | 采集端只上报最新一份；同内容幂等由对象键（`dsh-audit/{userId}/{sessionId}/{sha256}.zip`）判定；历史回执价值低 |
 | token 只存会话总量 `total_tokens` | 需求是会话总 token 与按用户 token 消耗统计，`SUM(total_tokens)` 即可；四桶、推理与缓存命中率在对话 / 轨迹页签订阅 ZIP 时投影，不落库 |
 | 总耗时存起止时间，不冗余存 `duration_ms` | 会话总耗时 = `last_turn_end_at - first_turn_start_at`；保留起止时间还能按会话发生时间筛选与展示 |
-| 不存 `cwd` | 列表不展示工作区、搜索不按路径匹配；详情需要工作区时从 ZIP header 读取，`displayTitle` 回退改为 `title → sessionId` |
+| 不存 `cwd` | 列表不展示工作区、搜索不按路径匹配；不提供工作区展示，`displayTitle` 回退改为 `title → sessionId` |
 | 不存规模 / 工具计数 | 列表不展示规模列与工具计数，这些值不为落库而存；v1.8 的列表统计卡只用存量列聚合（`COUNT(*)` / `COUNT(DISTINCT user_id)` / `SUM(total_tokens)`），随 #2 的 `stats` 返回，不额外落库也不增设 `/stats` 接口；对话规模等仍在打开对话 / 轨迹页签读 ZIP 时投影 |
 | 不存 `organization_id` | 当前为内部团队使用，不考虑组织级隔离；且用户与组织是多对多（`organization_membership`）、上报请求无组织上下文，不预埋组织列，将来如有需要另行设计 |
 | 归档只存对象键 + 接收时间 | sha256 已编码在对象键内，幂等比较对象键；归档大小不再展示，需要时查对象存储元数据 |
 | 保留 FAILED 行 | header 校验通过即入库；正文提取失败仅置 `FAILED` 并保留 header 字段与归档包，列表状态列可见、可下载排查、可 `reparse`，不因提取失败丢弃归档 |
 | 精确保留 `session_received_at` 与 `updated_at` | `session_received_at` 表示最近一次归档成功接收（排序 / 展示「最近采集」），reparse 与状态变化只改 `updated_at`，两者不等价 |
 | 不自动删除 `dsh_session` 行 | 审计数据长期保留；不设定时清理与级联删除任务，归档被新版本替换时只删旧对象；如后续需要淘汰另立策略 |
-| 详情专属统计不落库 | TTFT / 解码耗时（#4、#5 读 ZIP 投影）、事件总数（#7）、附件缺失（#9）、header 细项（归档可用时读 ZIP header）只在查看时计算，避免口径升级反复 reparse |
+| 详情专属统计不落库 | TTFT / 解码耗时（#4、#5 读 ZIP 投影）、事件总数（#7）、附件缺失（#9）只在查看时计算，避免口径升级反复 reparse |
 | 枚举加 `CHECK`（`parse_status`） | 业务词表稳定；`frame_type` 这类演进词表不入库 |
 | 全部时间 `TIMESTAMPTZ` | 与近期迁移一致，展示按浏览器时区 |
 

@@ -40,7 +40,6 @@ public record DshTrajectoryResponse(
             String argumentsPreview,
             String resultPreview,
             DshUsageResponse usage,
-            DshUsageResponse cumulativeUsage,
             DshConversationResponse.Route model,
             ToolInfo tool,
             List<Long> frameSeqs

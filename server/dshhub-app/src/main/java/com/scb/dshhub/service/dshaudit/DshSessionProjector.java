@@ -64,7 +64,6 @@ public class DshSessionProjector {
         final Map<Step, JsonNode> options = new HashMap<>();
         final Map<String, DshEvent> calls = new HashMap<>();
         final Map<String, DshEvent> results = new HashMap<>();
-        final Map<Long, DshUsageResponse> cumulative = new HashMap<>();
         final Map<Long, JsonNode> headers = new HashMap<>();
         final Set<Long> systemUpdates = new java.util.HashSet<>();
         final Set<Long> mergedHeaders = new java.util.HashSet<>();
@@ -141,7 +140,6 @@ public class DshSessionProjector {
                         if (data.hasNonNull("options")) options.put(key, data.get("options"));
                         DshUsageResponse delta = usageOf(data.path("usage"));
                         usage = addUsage(usage, delta);
-                        cumulative.put(event.seq(), usage);
                         Instant start = starts.get(key);
                         Long elapsed = betweenMs(start, event.time());
                         if (elapsed != null) llm += elapsed;
@@ -549,7 +547,7 @@ public class DshSessionProjector {
         return new DshTrajectoryResponse.Record(
                 "e-" + event.seq(), recordType, key.turn(), key.step() < 0 ? null : key.step(), request,
                 status, label, preview, started, duration, ttft, decode, messageSource, argumentsPreview,
-                resultPreview, usage, p.cumulative.get(event.seq()), model, tool, seqs);
+                resultPreview, usage, model, tool, seqs);
     }
 
     private DshTrajectoryRecordDetailResponse.Assistant assistantDetail(

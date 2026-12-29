@@ -91,7 +91,7 @@ public class DshSessionAuditAppService {
                 summary.firstTurnStartAt(), summary.sessionReceivedAt(),
                 summary.parseStatus(), summary.parseError(),
                 session.getLastTurnEndAt(), durationMs, session.getTotalTokens(),
-                session.getSessionObjectKey(), archiveAvailable, List.of());
+                session.getSessionObjectKey(), archiveAvailable);
     }
 
     public DshConversationResponse conversation(Long id, int fromTurn, int turnLimit) {

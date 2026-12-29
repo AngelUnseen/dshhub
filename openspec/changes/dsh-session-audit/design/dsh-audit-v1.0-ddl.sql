@@ -65,7 +65,7 @@ CREATE TABLE dsh_session (
     -- 会话身份（来自 header；session_id 须与上报头 X-DSH-Session-Id 一致）
     session_id              VARCHAR(160) NOT NULL,
 
-    -- 列表展示与时间（工作区 cwd 不落库，详情需要时读 ZIP header）
+    -- 列表展示与时间（工作区 cwd 不落库、不展示）
     title                   VARCHAR(1024),             -- 最后一条 session/title；展示名按 title → session_id 回退
     dsh_application_version VARCHAR(64),               -- 采集端上报头 X-DSH-Client-Version（DSH 应用版本）
     first_turn_start_at     TIMESTAMPTZ,               -- 最早 turn/start.time；与 last_turn_end_at 之差即会话总耗时

@@ -169,7 +169,6 @@ class DshSessionProjectorTest {
         var second = projector.recordDetail(parsed, "e-15");
         assertThat(second.record()).isEqualTo(next.turns().get(0).records().get(0));
         assertThat(second.record().requestNumber()).isEqualTo(2);
-        assertThat(second.record().cumulativeUsage().totalTokens()).isEqualTo(19);
         assertThat(second.options().recorded()).isFalse();
         assertThat(events.get(3).data().has("turn")).isFalse();
     }
