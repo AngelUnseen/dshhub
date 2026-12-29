@@ -201,6 +201,37 @@ describe('session audit', () => {
     expect(screen.getByText('user question')).toBeTruthy()
     expect(screen.getByText('processFailed')).toBeTruthy()
   })
+  it('renders stopped turns with neutral process row and collapsed process group like harness', async () => {
+    request.mockImplementation(async (url) => {
+      if (url === path) return { ...failed, parseStatus: 'PARSED' }
+      if (String(url).includes('/conversation?'))
+        return {
+          turns: [{
+            turn: 1,
+            userMessage: { text: '测试' },
+            endReason: 'aborted',
+            process: {
+              items: [
+                { label: '已执行命令', count: 1 },
+                { label: '已读取文件', count: 1 },
+              ],
+            },
+          }],
+        }
+      return {}
+    })
+    mount()
+    const stopped = await screen.findByText('stopped')
+    expect(stopped.className).not.toContain('text-destructive')
+    expect(stopped.closest('summary')?.className).toContain('border-b')
+    const group = screen.getByText('已执行命令并读取文件')
+    expect(group.closest('details')?.open).toBe(false)
+    expect(screen.getByText('已执行命令 ×1').closest('details')?.open).toBe(false)
+    fireEvent.click(group)
+    expect(group.closest('details')?.open).toBe(true)
+    expect(screen.getByText('已执行命令 ×1')).toBeTruthy()
+    expect(screen.getByText('已读取文件 ×1')).toBeTruthy()
+  })
   it('retries the projection without re-auditing detail and encodes attachment paths', async () => {
     let reads = 0
     request.mockImplementation(async (url) => {

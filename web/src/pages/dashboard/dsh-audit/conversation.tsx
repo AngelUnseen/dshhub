@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   ChevronDown,
+  ChevronRight,
   Clock,
   Database,
   Gauge,
@@ -220,26 +221,34 @@ function Round({ turn }: { turn: ChatTurn }) {
         <summary
           onClick={(event) => { if (!canFold) event.preventDefault() }}
           aria-disabled={!canFold}
-          className={cn('flex items-center gap-1 text-[13px]', fixed ? 'list-none text-destructive' : 'cursor-pointer')}
+          className={cn(
+            'flex min-h-[33px] w-full items-center gap-1 border-b border-border pb-2 text-sm text-muted-foreground',
+            canFold && 'cursor-pointer',
+          )}
         >
           {summary}
-          {canFold && <ChevronDown size={14} className={cn('shrink-0 transition-transform', folded && 'rotate-180')} />}
+          {canFold && <ChevronDown size={14} className={cn('ml-1 shrink-0 transition-transform', folded && 'rotate-180')} />}
         </summary>
         {(!!items.length || !!process.length) && <div className="space-y-3 sm:pl-5">
-          {!!items.length && <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">{processTitle(items)}</p>
-            <div className="divide-y divide-dashed border-y py-1">
-              {items.map((item, i) => (
-                <div key={i} className={cn('flex items-center gap-2 py-1.5 text-xs', item.status === 'FAILED' && 'text-destructive')}>
-                  <Wrench size={12} className="shrink-0" />
-                  <span className="min-w-0">{item.label} {item.count != null && '×' + item.count}</span>
-                  <span className="truncate font-mono" title={item.target}>{item.target}</span>
-                  {item.status === 'FAILED' && <span>{t('failed')}</span>}
-                  <span className="ml-auto whitespace-nowrap">{duration(item.durationMs)}</span>
-                </div>
-              ))}
-            </div>
-          </div>}
+          {!!items.length && (
+            <details className="group">
+              <summary className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
+                <ChevronRight size={13} className="shrink-0 transition-transform group-open:rotate-90" />
+                <span className="min-w-0 truncate">{processTitle(items)}</span>
+              </summary>
+              <div className="divide-y divide-dashed border-y py-1">
+                {items.map((item, i) => (
+                  <div key={i} className={cn('flex items-center gap-2 py-1.5 text-xs', item.status === 'FAILED' && 'text-destructive')}>
+                    <Wrench size={12} className="shrink-0" />
+                    <span className="min-w-0">{item.label} {item.count != null && '×' + item.count}</span>
+                    <span className="truncate font-mono" title={item.target}>{item.target}</span>
+                    {item.status === 'FAILED' && <span>{t('failed')}</span>}
+                    <span className="ml-auto whitespace-nowrap">{duration(item.durationMs)}</span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
           {process.map((part, i) => (
             <Message key={i} part={part} />
           ))}
