@@ -12889,7 +12889,7 @@ export interface components {
             userName?: string;
             dshApplicationVersion?: string;
             /** Format: date-time */
-            sessionCreatedAt?: string;
+            firstTurnStartAt?: string;
             /** Format: date-time */
             sessionReceivedAt?: string;
             parseStatus?: string;
@@ -12919,13 +12919,13 @@ export interface components {
             userName?: string;
             dshApplicationVersion?: string;
             /** Format: date-time */
-            sessionCreatedAt?: string;
+            firstTurnStartAt?: string;
             /** Format: date-time */
             sessionReceivedAt?: string;
             parseStatus?: string;
             parseError?: string;
             /** Format: date-time */
-            lastEventAt?: string;
+            lastTurnEndAt?: string;
             /** Format: int64 */
             durationMs?: number;
             /** Format: int64 */
@@ -13311,7 +13311,6 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
-        StreamingResponseBody: Record<string, never>;
         AdminClientDownloadsResponse: {
             platforms?: components["schemas"]["ClientPlatformResponse"][];
             releases?: components["schemas"]["ClientReleaseResponse"][];
@@ -27036,7 +27035,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["StreamingResponseBody"];
+                    "*/*": string;
                 };
             };
         };
@@ -27058,7 +27057,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["StreamingResponseBody"];
+                    "*/*": string;
                 };
             };
         };

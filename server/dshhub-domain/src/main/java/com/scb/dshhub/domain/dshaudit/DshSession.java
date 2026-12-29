@@ -39,11 +39,11 @@ public class DshSession {
     @Column(name = "dsh_application_version", length = 64)
     private String dshApplicationVersion;
 
-    @Column(name = "session_created_at")
-    private Instant sessionCreatedAt;
+    @Column(name = "first_turn_start_at")
+    private Instant firstTurnStartAt;
 
-    @Column(name = "last_event_at")
-    private Instant lastEventAt;
+    @Column(name = "last_turn_end_at")
+    private Instant lastTurnEndAt;
 
     @Column(name = "total_tokens", nullable = false)
     private long totalTokens;
@@ -88,8 +88,8 @@ public class DshSession {
 
     public void applyArchive(String dshApplicationVersion,
                              String title,
-                             Instant sessionCreatedAt,
-                             Instant lastEventAt,
+                             Instant firstTurnStartAt,
+                             Instant lastTurnEndAt,
                              long totalTokens,
                              String sessionObjectKey,
                              Instant sessionReceivedAt,
@@ -97,8 +97,8 @@ public class DshSession {
                              String parseError) {
         this.dshApplicationVersion = dshApplicationVersion;
         this.title = title;
-        this.sessionCreatedAt = sessionCreatedAt;
-        this.lastEventAt = lastEventAt;
+        this.firstTurnStartAt = firstTurnStartAt;
+        this.lastTurnEndAt = lastTurnEndAt;
         this.totalTokens = totalTokens;
         this.sessionObjectKey = sessionObjectKey;
         this.sessionReceivedAt = sessionReceivedAt;
@@ -111,8 +111,8 @@ public class DshSession {
     public String getSessionId() { return sessionId; }
     public String getTitle() { return title; }
     public String getDshApplicationVersion() { return dshApplicationVersion; }
-    public Instant getSessionCreatedAt() { return sessionCreatedAt; }
-    public Instant getLastEventAt() { return lastEventAt; }
+    public Instant getFirstTurnStartAt() { return firstTurnStartAt; }
+    public Instant getLastTurnEndAt() { return lastTurnEndAt; }
     public long getTotalTokens() { return totalTokens; }
     public String getSessionObjectKey() { return sessionObjectKey; }
     public Instant getSessionReceivedAt() { return sessionReceivedAt; }

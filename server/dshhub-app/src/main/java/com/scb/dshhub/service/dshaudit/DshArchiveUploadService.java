@@ -157,7 +157,8 @@ public class DshArchiveUploadService {
         DshSession row = existing.orElseGet(() -> new DshSession(userId, sessionId));
         String oldObjectKey = row.getSessionObjectKey();
         row.applyArchive(clientVersion, core.coreParseFailed() ? null : core.title(),
-                core.sessionCreatedAt(), core.coreParseFailed() ? null : core.lastEventAt(),
+                core.coreParseFailed() ? null : core.firstTurnStartAt(),
+                core.coreParseFailed() ? null : core.lastTurnEndAt(),
                 core.coreParseFailed() ? 0 : core.totalTokens(),
                 objectKey, receivedAt, parseStatus, parseError);
         repository.save(row);

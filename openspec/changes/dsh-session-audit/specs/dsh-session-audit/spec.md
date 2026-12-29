@@ -51,7 +51,7 @@
 
 ### Requirement: 会话列表与统计卡
 
-系统 SHALL 提供 `GET /api/v1/admin/dsh-sessions`，支持 `q`、`userId`（可重复多值）、`parseStatus`、`sessionStartFrom` / `sessionStartTo`（按 `session_created_at` 闭区间）、`page`、`size`，按 `session_received_at DESC, id DESC` 排序，并返回 `{ items, total, page, size, stats }`，其中 `stats = { sessionCount, userCount, totalTokens }` 由与列表相同的一组 WHERE 条件聚合全部命中行而非当前页得到。
+系统 SHALL 提供 `GET /api/v1/admin/dsh-sessions`，支持 `q`、`userId`（可重复多值）、`parseStatus`、`sessionStartFrom` / `sessionStartTo`（按 `first_turn_start_at` 闭区间）、`page`、`size`，按 `first_turn_start_at DESC NULLS LAST, id DESC` 排序，并返回 `{ items, total, page, size, stats }`，其中 `stats = { sessionCount, userCount, totalTokens }` 由与列表相同的一组 WHERE 条件聚合全部命中行而非当前页得到。
 
 #### Scenario: 筛选驱动统计
 
@@ -65,7 +65,7 @@
 
 ### Requirement: 详情元信息与读时投影
 
-系统 SHALL 提供详情 `#3` 与读时投影接口（对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`、原始事件列表 `#7`、单帧 `#8`、附件清单 `#9`、附件下载 `#10`、归档下载 `#11`），按 DSH chat / trajectory 口径从 ZIP 折叠投影，并对返回文本脱敏。详情元信息 SHALL 只来自库内字段，不展示 `sessionObjectKey`，会话总耗时按墙钟 `last_event_at - session_created_at` 计算；对话规模、`sessionStats`、token 四桶、缓存命中率与耗时明细 SHALL 在读时投影，不落库；未知事件类型 SHALL 透传，不因未知类型失败。读时缓存 SHALL 采用 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`），归档替换或对象删除时 `invalidate(key)` 失效。首版 SHALL NOT 解析 `subtool` 嵌套调用，只识别顶层 `tool/call` 与 `tool/result` 配对；会话内全文检索本期不做。
+系统 SHALL 提供详情 `#3` 与读时投影接口（对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`、原始事件列表 `#7`、单帧 `#8`、附件清单 `#9`、附件下载 `#10`、归档下载 `#11`），按 DSH chat / trajectory 口径从 ZIP 折叠投影，并对返回文本脱敏。详情元信息 SHALL 只来自库内字段，不展示 `sessionObjectKey`；会话开始时间 SHALL 取 `first_turn_start_at`（最早 `turn/start.time`），最后结束时间 SHALL 取 `last_turn_end_at`（最晚 `turn/end.time`，轮次缺少 `turn/end` 时回退该轮最后一条事件时间），会话总耗时按 `last_turn_end_at - first_turn_start_at` 计算，无轮次会话两字段为空、总耗时显示「—」；对话规模、`sessionStats`、token 四桶、缓存命中率与耗时明细 SHALL 在读时投影，不落库；未知事件类型 SHALL 透传，不因未知类型失败。读时缓存 SHALL 采用 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`），归档替换或对象删除时 `invalidate(key)` 失效。首版 SHALL NOT 解析 `subtool` 嵌套调用，只识别顶层 `tool/call` 与 `tool/result` 配对；会话内全文检索本期不做。
 
 #### Scenario: 打开会话详情
 
@@ -94,7 +94,7 @@
 
 ### Requirement: 核心字段重算
 
-系统 SHALL 提供 `POST /api/v1/admin/dsh-sessions/{id}/reparse`，仅 `SUPER_ADMIN` 可用，重读 ZIP 重新折叠 `title / dsh_application_version / session_created_at / last_event_at / total_tokens`，写 `REPARSE_DSH_SESSION` 审计，且只更新 `updated_at` 不改 `session_received_at`。
+系统 SHALL 提供 `POST /api/v1/admin/dsh-sessions/{id}/reparse`，仅 `SUPER_ADMIN` 可用，重读 ZIP 重新折叠 `title / dsh_application_version / first_turn_start_at / last_turn_end_at / total_tokens`，写 `REPARSE_DSH_SESSION` 审计，且只更新 `updated_at` 不改 `session_received_at`。
 
 #### Scenario: 提取规则升级或 FAILED 重试
 

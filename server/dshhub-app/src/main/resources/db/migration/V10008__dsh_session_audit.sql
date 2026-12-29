@@ -18,7 +18,7 @@
 --
 -- v1.5 相对 v1.4 的变化（当时列数仍 16：一列改名 + 查询口径）
 --   - dsh_version → dsh_application_version（展示名「DSH 应用版本」；仍取上报头 X-DSH-Client-Version）
---     列表展示会话开始时间（session_created_at），并支持按会话开始时间过滤
+--     列表展示会话开始时间（first_turn_start_at），并支持按会话开始时间过滤
 --   - 保留 FAILED 行：header 校验通过即入库，正文提取失败仅置 parse_status = 'FAILED'，
 --     保留 header 字段与归档包（可下载、可 reparse）；会话开始时间等 header 字段照常展示
 --
@@ -43,14 +43,15 @@
 --       对象键本身含 sha256（dsh-audit/{userId}/{sessionId}/{sha256}.zip），幂等比较对象键即可；
 --       归档大小不再展示，需要时对对象存储做元数据查询。
 --   保留：
---     · title / dsh_application_version / session_created_at / last_event_at
+--     · title / dsh_application_version / first_turn_start_at / last_turn_end_at
 --     · total_tokens（会话级 token 汇总，按 user_id SUM 即用户 token 消耗）
 --     · session_object_key + session_received_at（列表「最近采集」展示/排序）
 --
 -- 字段口径（对齐 DSH 0.2.2-rc.5 源码与真实样本，详见 dsh-audit-v1.0-design.md §1）
 --   header 首行：
 --     { type:'session', version:4, id, createdAt, cwd, delegationDepth?, agentPreset?, isSeeded }
---   DSH 没有 durationMs 字段；会话总耗时由 last_event_at - session_created_at 计算。
+--   DSH 没有 durationMs 字段；会话总耗时由 last_turn_end_at - first_turn_start_at 计算（实际对话窗口，
+--   first_turn_start_at = 最早 turn/start.time，last_turn_end_at = 最晚 turn/end.time，缺失 turn/end 时回退该轮最后事件时间）。
 --   DSH tokenUsage（四桶）：uncachedInputTokens / outputTokens / cacheReadTokens / cacheWriteTokens；
 --     totalTokens = 四桶之和（reasoningTokens 是 outputTokens 子集，不重复相加）。
 --     入库只存该会话四桶之和 total_tokens；四桶明细与缓存命中率读 ZIP 时投影，不落库。
@@ -69,8 +70,8 @@ CREATE TABLE dsh_session (
     -- 列表展示与时间（工作区 cwd 不落库，详情需要时读 ZIP header）
     title                   VARCHAR(1024),             -- 最后一条 session/title；展示名按 title → session_id 回退
     dsh_application_version VARCHAR(64),               -- 采集端上报头 X-DSH-Client-Version（DSH 应用版本）
-    session_created_at      TIMESTAMPTZ,               -- header.createdAt
-    last_event_at           TIMESTAMPTZ,               -- 最后一条事件 time；与 session_created_at 之差即会话总耗时
+    first_turn_start_at     TIMESTAMPTZ,               -- 最早 turn/start.time；与 last_turn_end_at 之差即会话总耗时
+    last_turn_end_at        TIMESTAMPTZ,               -- 最晚 turn/end.time（缺失时回退该轮最后事件时间）
 
     -- 会话总 token 消耗（DSH 四桶之和）；按 user_id SUM 即用户 token 消耗
     total_tokens            BIGINT       NOT NULL DEFAULT 0,
@@ -100,20 +101,20 @@ COMMENT ON TABLE  dsh_session IS '会话审计：只存列表展示、token 汇�
 COMMENT ON COLUMN dsh_session.session_id IS 'DSH 会话 id（header.id / 目录名），同一用户内唯一';
 COMMENT ON COLUMN dsh_session.title IS '最后一条 session/title.title；displayTitle 另按 title → session_id 回退';
 COMMENT ON COLUMN dsh_session.dsh_application_version IS '采集端上报的 DSH 应用版本（X-DSH-Client-Version），不是会话日志字段；列表与详情展示';
-COMMENT ON COLUMN dsh_session.session_created_at IS 'header.createdAt（会话开始时间）；列表展示并支持按会话开始时间筛选；与 last_event_at 之差为会话总耗时（墙钟，展示时计算，不单独存列）';
-COMMENT ON COLUMN dsh_session.last_event_at IS '最后一条事件的 time；提取失败或空会话可为空';
+COMMENT ON COLUMN dsh_session.first_turn_start_at IS '最早 turn/start.time（会话开始时间）；列表展示、倒序排序并支持按会话开始时间筛选；与 last_turn_end_at 之差为会话总耗时（展示时计算，不单独存列）；无轮次会话为空';
+COMMENT ON COLUMN dsh_session.last_turn_end_at IS '最晚 turn/end.time；轮次缺少 turn/end 时回退该轮最后一条事件时间；提取失败或无轮次会话可为空';
 COMMENT ON COLUMN dsh_session.total_tokens IS '会话总 token 消耗 = DSH 四桶之和（uncachedInput + cacheRead + cacheWrite + output；reasoning 为 output 子集不重复计）；按 user_id SUM 即用户 token 消耗';
 COMMENT ON COLUMN dsh_session.session_object_key IS '对象存储键：dsh-audit/{userId}/{sessionId}/{sha256}.zip；同会话只保留最新一份，幂等比较该键';
 COMMENT ON COLUMN dsh_session.session_received_at IS '最近一次归档接收时间（列表「最近采集」展示/排序）；仅在收到新归档时更新，reparse/状态变化只改 updated_at；不设定时清理，dsh_session 行不自动删除';
 COMMENT ON COLUMN dsh_session.parse_status IS '核心字段提取状态（不是详情读时解析状态）：PENDING 提取中 | PARSED 已提取 | FAILED 提取失败（保留行与归档包，可下载 / reparse）';
 
--- 列表排序：ORDER BY session_received_at DESC, id DESC；按会话开始时间筛选时追加 session_created_at 范围条件
-CREATE INDEX idx_dsh_session_received
-    ON dsh_session (session_received_at DESC, id DESC);
+-- 列表排序：ORDER BY first_turn_start_at DESC NULLS LAST, id DESC；按会话开始时间筛选时追加 first_turn_start_at 范围条件
+CREATE INDEX idx_dsh_session_first_turn
+    ON dsh_session (first_turn_start_at DESC NULLS LAST, id DESC);
 
 -- 按用户过滤 + 排序；按用户 SUM(total_tokens) 也走 user_id 前缀
-CREATE INDEX idx_dsh_session_user_received
-    ON dsh_session (user_id, session_received_at DESC, id DESC);
+CREATE INDEX idx_dsh_session_user_first_turn
+    ON dsh_session (user_id, first_turn_start_at DESC NULLS LAST, id DESC);
 
 -- 待提取 / 失败巡检
 CREATE INDEX idx_dsh_session_not_parsed

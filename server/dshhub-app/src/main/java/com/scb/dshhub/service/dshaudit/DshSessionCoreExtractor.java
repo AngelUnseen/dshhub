@@ -39,9 +39,9 @@ public class DshSessionCoreExtractor {
     }
 
     public record ArchiveCore(String sessionId,
-                              Instant sessionCreatedAt,
                               String title,
-                              Instant lastEventAt,
+                              Instant firstTurnStartAt,
+                              Instant lastTurnEndAt,
                               long totalTokens,
                               boolean coreParseFailed,
                               String parseError) {}
@@ -111,7 +111,7 @@ public class DshSessionCoreExtractor {
         }
 
         String title = null;
-        Instant lastEventAt = null;
+        TurnWindow turns = new TurnWindow();
         long totalTokens = 0;
         int validLines = 0;
         int brokenLines = 0;
@@ -126,17 +126,16 @@ public class DshSessionCoreExtractor {
                 continue;
             }
             validLines++;
+            String eventType = text(event, "type");
             Instant eventTime = instant(event.get("time"));
-            if (eventTime != null) {
-                lastEventAt = eventTime;
-            }
+            turns.accept(eventType, eventTime);
             JsonNode data = event.path("data");
-            if ("session/title".equals(text(event, "type"))) {
+            if ("session/title".equals(eventType)) {
                 String candidate = text(data, "title");
                 if (candidate != null && !candidate.isBlank()) {
                     title = candidate;
                 }
-            } else if ("assistant/message".equals(text(event, "type"))) {
+            } else if ("assistant/message".equals(eventType)) {
                 JsonNode usage = data.path("usage");
                 if (usage.isObject()) {
                     totalTokens += usageTokens(usage);
@@ -145,10 +144,11 @@ public class DshSessionCoreExtractor {
         }
 
         if (validLines == 0 && brokenLines > 0) {
-            return new ArchiveCore(id, createdAt, null, null, 0, true,
+            return new ArchiveCore(id, null, null, null, 0, true,
                     "session.v4.jsonl event lines are not parseable");
         }
-        return new ArchiveCore(id, createdAt, title, lastEventAt, totalTokens, false, null);
+        return new ArchiveCore(id, title, turns.firstTurnStartAt(), turns.lastTurnEndAt(),
+                totalTokens, false, null);
     }
 
     /** 基于读时解析结果重算核心字段（reparse 用，不重复解压 ZIP）。 */
@@ -165,12 +165,10 @@ public class DshSessionCoreExtractor {
             throw invalidArchive();
         }
         String title = null;
-        Instant lastEventAt = null;
+        TurnWindow turns = new TurnWindow();
         long totalTokens = 0;
         for (DshArchiveReader.DshEvent event : events) {
-            if (event.time() != null) {
-                lastEventAt = event.time();
-            }
+            turns.accept(event.type(), event.time());
             JsonNode data = event.data();
             if ("session/title".equals(event.type())) {
                 String candidate = text(data, "title");
@@ -185,8 +183,54 @@ public class DshSessionCoreExtractor {
             }
         }
         boolean failed = events.isEmpty();
-        return new ArchiveCore(id, createdAt, title, lastEventAt, totalTokens, failed,
+        return new ArchiveCore(id, title, turns.firstTurnStartAt(), turns.lastTurnEndAt(), totalTokens, failed,
                 failed ? "session.v4.jsonl event lines are not parseable" : null);
+    }
+
+    /**
+     * 实际对话窗口：first_turn_start_at 取最早 turn/start，last_turn_end_at 取最晚 turn/end；
+     * 轮次缺少 turn/end 时回退到该轮最后一条事件时间。
+     */
+    private static final class TurnWindow {
+        private Instant firstTurnStartAt;
+        private Instant lastTurnEndAt;
+        private Instant currentTurnLastEventAt;
+
+        void accept(String type, Instant time) {
+            if (time == null) {
+                return;
+            }
+            if ("turn/start".equals(type)) {
+                closeOpenTurn();
+                if (firstTurnStartAt == null || time.isBefore(firstTurnStartAt)) {
+                    firstTurnStartAt = time;
+                }
+                currentTurnLastEventAt = time;
+            } else if ("turn/end".equals(type)) {
+                if (lastTurnEndAt == null || time.isAfter(lastTurnEndAt)) {
+                    lastTurnEndAt = time;
+                }
+                currentTurnLastEventAt = null;
+            } else if (currentTurnLastEventAt != null && time.isAfter(currentTurnLastEventAt)) {
+                currentTurnLastEventAt = time;
+            }
+        }
+
+        private void closeOpenTurn() {
+            if (currentTurnLastEventAt != null
+                    && (lastTurnEndAt == null || currentTurnLastEventAt.isAfter(lastTurnEndAt))) {
+                lastTurnEndAt = currentTurnLastEventAt;
+            }
+        }
+
+        Instant firstTurnStartAt() {
+            return firstTurnStartAt;
+        }
+
+        Instant lastTurnEndAt() {
+            closeOpenTurn();
+            return lastTurnEndAt;
+        }
     }
 
     /**

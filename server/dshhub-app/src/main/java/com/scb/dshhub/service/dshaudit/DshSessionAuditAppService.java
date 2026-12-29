@@ -80,17 +80,17 @@ public class DshSessionAuditAppService {
         String name = queryRepository.userDisplayNames(List.of(session.getUserId()))
                 .get(session.getUserId());
         DshSessionSummaryResponse summary = summary(session, name);
-        Long durationMs = session.getSessionCreatedAt() != null && session.getLastEventAt() != null
-                ? Math.max(0, java.time.Duration.between(session.getSessionCreatedAt(),
-                        session.getLastEventAt()).toMillis())
+        Long durationMs = session.getFirstTurnStartAt() != null && session.getLastTurnEndAt() != null
+                ? Math.max(0, java.time.Duration.between(session.getFirstTurnStartAt(),
+                        session.getLastTurnEndAt()).toMillis())
                 : null;
         recordAudit(actor, AuditAction.VIEW_DSH_SESSION, session, auditContext, null);
         return new DshSessionDetailResponse(
                 summary.id(), summary.sessionId(), summary.title(), summary.displayTitle(),
                 summary.userId(), summary.userName(), summary.dshApplicationVersion(),
-                summary.sessionCreatedAt(), summary.sessionReceivedAt(),
+                summary.firstTurnStartAt(), summary.sessionReceivedAt(),
                 summary.parseStatus(), summary.parseError(),
-                session.getLastEventAt(), durationMs, session.getTotalTokens(),
+                session.getLastTurnEndAt(), durationMs, session.getTotalTokens(),
                 session.getSessionObjectKey(), archiveAvailable, List.of());
     }
 
@@ -161,7 +161,7 @@ public class DshSessionAuditAppService {
         DshSessionCoreExtractor.ArchiveCore core = extractor.extractFromParsed(
                 parsed.sessionId(), parsed.header(), parsed.events());
         session.applyArchive(session.getDshApplicationVersion(), core.title(),
-                core.sessionCreatedAt(), core.lastEventAt(),
+                core.firstTurnStartAt(), core.lastTurnEndAt(),
                 core.totalTokens(), objectKey, session.getSessionReceivedAt(),
                 core.coreParseFailed() ? DshSession.STATUS_FAILED : DshSession.STATUS_PARSED,
                 core.parseError());
@@ -196,7 +196,7 @@ public class DshSessionAuditAppService {
                 session.getUserId(),
                 userName,
                 session.getDshApplicationVersion(),
-                session.getSessionCreatedAt(),
+                session.getFirstTurnStartAt(),
                 session.getSessionReceivedAt(),
                 session.getParseStatus(),
                 session.getParseError());

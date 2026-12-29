@@ -11,7 +11,7 @@ public record DshSessionSummaryResponse(
         String userId,
         String userName,
         String dshApplicationVersion,
-        Instant sessionCreatedAt,
+        Instant firstTurnStartAt,
         Instant sessionReceivedAt,
         String parseStatus,
         String parseError

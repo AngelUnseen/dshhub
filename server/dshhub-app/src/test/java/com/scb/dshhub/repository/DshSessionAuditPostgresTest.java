@@ -107,9 +107,9 @@ class DshSessionAuditPostgresTest {
     }
 
     private void save(String userId, String sessionId, String title, String status, long tokens,
-                      Instant createdAt, Instant receivedAt) {
+                      Instant firstTurnStartAt, Instant receivedAt) {
         DshSession session = new DshSession(userId, sessionId);
-        session.applyArchive("0.2.2-rc.5", title, createdAt, createdAt.plusSeconds(60), tokens,
+        session.applyArchive("0.2.2-rc.5", title, firstTurnStartAt, firstTurnStartAt.plusSeconds(60), tokens,
                 "dsh-audit/" + userId + "/" + sessionId + "/" + sessionId + ".zip",
                 receivedAt, status, status.equals("FAILED") ? "parse error" : null);
         sessions.saveAndFlush(session);

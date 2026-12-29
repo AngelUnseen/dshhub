@@ -23,9 +23,10 @@ function Header({ item, path }: { item: Detail; path: string }) {
     id: item.sessionId,
     owner: item.userName ? item.userName + ' (' + item.userId + ')' : item.userId,
     version: item.dshApplicationVersion,
-    interval:
-      date(item.sessionCreatedAt) +
-      (parsed && item.lastEventAt ? ' → ' + timestamp(item.lastEventAt, item.sessionCreatedAt) : ''),
+    interval: item.firstTurnStartAt
+      ? date(item.firstTurnStartAt) +
+        (parsed && item.lastTurnEndAt ? ' → ' + timestamp(item.lastTurnEndAt, item.firstTurnStartAt) : '')
+      : '—',
     duration: parsed ? duration(item.durationMs) : '—',
     received: timestamp(item.sessionReceivedAt),
     tokens: parsed && item.totalTokens != null ? num(item.totalTokens) + ' ' + t('unit') : '—',

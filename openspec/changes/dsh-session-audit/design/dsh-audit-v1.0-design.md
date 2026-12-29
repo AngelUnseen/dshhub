@@ -57,7 +57,7 @@
 1. **字段口径**：删除无来源的 `workspace_name`；v1.3 起库内只存会话总 token `total_tokens`（DSH 四桶之和），四桶、推理与缓存命中率读时投影。
 2. **视图对齐**：对话页签按 DSH chat 的「统计胶囊 + 轮次（触发 / 过程折叠 / 助手消息 / 轮尾用量） + 轮次导航」重做；轨迹页签按 DSH trajectory 的「工具栏 + 概览时间线 + 轮次账本 + 多页签检查器」重做。保留审计增强：只读、附件、脱敏标注、下载归档。
 3. **存储原则不变**：库内只存核心摘要 + 当前归档指针；原文在对象存储，读时解析。
-4. **列收敛（v1.3）**：库内只留 **16 列**——归属、header 身份、列表展示（`title / dsh_application_version / session_received_at`）、时间（`session_created_at / last_event_at`，总耗时 = 两者之差）、会话总 token（`total_tokens`，四桶之和）、归档指针（`session_object_key / session_received_at`）、提取状态。去掉：`organization_id`（用户可多组织、上报无组织上下文）、`cwd`（列表不展示工作区、搜索不按路径）、规模与工具计数、`archive_sha256`（编码在对象键里）、`archive_size_bytes`、token 四桶（只留总量）；DSH stats、TTFT、解码耗时、事件总数、附件缺失读 ZIP 时投影。
+4. **列收敛（v1.3）**：库内只留 **16 列**——归属、header 身份、列表展示（`title / dsh_application_version / session_received_at`）、时间（`first_turn_start_at / last_turn_end_at`，总耗时 = 两者之差）、会话总 token（`total_tokens`，四桶之和）、归档指针（`session_object_key / session_received_at`）、提取状态。去掉：`organization_id`（用户可多组织、上报无组织上下文）、`cwd`（列表不展示工作区、搜索不按路径）、规模与工具计数、`archive_sha256`（编码在对象键里）、`archive_size_bytes`、token 四桶（只留总量）；DSH stats、TTFT、解码耗时、事件总数、附件缺失读 ZIP 时投影。
 
 ---
 
@@ -65,7 +65,7 @@
 
 | 放哪 | 存什么 | 不存什么 |
 | --- | --- | --- |
-| PostgreSQL `dsh_session`（单表，14 列） | 归属（`user_id`）、header 身份（`session_id` / `session_created_at`）、列表展示（`title` / `dsh_application_version` / `session_received_at`）、末事件时间（`last_event_at`）、会话总 token（`total_tokens`）、当前归档指针（`session_object_key` / `session_received_at`）、提取状态（`parse_status` / `parse_error` / `created_at` / `updated_at`） | 帧、payload、对话、轨迹、`cwd`、`sessionStats`、token 四桶、工具计数、附件清单、历史归档回执、组织归属 |
+| PostgreSQL `dsh_session`（单表，14 列） | 归属（`user_id`）、header 身份（`session_id`）、列表展示（`title` / `dsh_application_version` / `session_received_at`）、实际对话窗口（`first_turn_start_at` / `last_turn_end_at`）、会话总 token（`total_tokens`）、当前归档指针（`session_object_key` / `session_received_at`）、提取状态（`parse_status` / `parse_error` / `created_at` / `updated_at`） | 帧、payload、对话、轨迹、`cwd`、`sessionStats`、token 四桶、工具计数、附件清单、历史归档回执、组织归属 |
 | 对象存储（腾讯云 COS） | `dsh-audit/{userId}/{sessionId}/{sha256}.zip`（每会话只留最新一份；附件就在 ZIP 内），经 `ObjectStorageService` 端口写入 COS 实现（`dshhub-storage` 新增 `CosStorageService` 实现该接口，基于 COS S3 兼容端点复用 `S3StorageService` 的暂存重放写入，不绕过抽象直连 COS SDK；开发/测试可切换 local） | 数据库记录 |
 | 读时（不落盘） | 从 ZIP 解析出的对话 / 轨迹 / 记录详情 / 事件列表 / 事件详情 / 附件清单 / 附件字节 | — |
 
@@ -89,8 +89,8 @@
 | # | 方法 & 路径 | 输入 | 输出 | 职责 |
 | --- | --- | --- | --- | --- |
 | 1 | `POST /api/v1/dsh/sessions/archive` | 头：`Content-Type: application/zip`、`X-DSH-Session-Id`、`X-DSH-Content-Sha256`，可选 `X-DSH-Client-Version`；体：ZIP；Cookie + `X-XSRF-TOKEN` | `{ id, sessionId, sha256, duplicate, parseStatus, receivedAt }` | **归档上报**。按 HTTP 入口上限流式接收（不设应用层大小上限）→ 边收边算 SHA → 打开 ZIP 校验 `session.v4.jsonl` 首行 header→ 一次流式折叠核心字段（§3.3）→ ZIP 经 `ObjectStorageService` 写入对象存储 → 按 `(user_id, session_id)` upsert 单行。新对象键与当前 `session_object_key` 相同返回 `duplicate:true`，不重写 |
-| 2 | `GET /api/v1/admin/dsh-sessions` | `q`（标题 / sessionId）、`userId`（可重复多值，对应列表用户多选，按 `user_id IN (...)` 过滤）、`parseStatus`、`sessionStartFrom`、`sessionStartTo`（按 `session_created_at` 会话开始时间过滤，ISO-8601，闭区间，未传的一端不限；页面快捷项「最近 1 小时 / 今日 / 最近 24 小时 / 最近 7 天」与自定义起止时间都由前端换算成这两个参数）、`page`、`size` | `DshSessionListResponse`：`{ items: DshSessionSummary[], total, page, size, stats: DshSessionListStats }`（`DshSessionListStats = { sessionCount, userCount, totalTokens }`） | **列表**。只查 `dsh_session`；按 `session_received_at DESC, id DESC`；不访问对象存储；用户下拉支持多选与按姓名 / 用户 ID 搜索；**同一组 WHERE 条件聚合全部命中行（不只当前页）得到 `stats`**：`sessionCount = COUNT(*)`（与 `total` 同值）、`userCount = COUNT(DISTINCT user_id)`、`totalTokens = COALESCE(SUM(total_tokens), 0)`，供列表 3 张统计卡使用；页面渲染 7 列：会话（`displayTitle` + `sessionId`）、用户、DSH 应用版本、会话开始时间、最近采集、状态、操作 |
-| 3 | `GET /api/v1/admin/dsh-sessions/{id}` | 路径 `id` | `DshSessionDetail`：`DshSessionSummary` + `sessionCreatedAt / lastEventAt / durationMs / totalTokens / sessionObjectKey` + `archiveAvailable` | **详情头部 / 元信息卡**。只读库，不读 ZIP；每次打开写一条 `VIEW_DSH_SESSION` |
+| 2 | `GET /api/v1/admin/dsh-sessions` | `q`（标题 / sessionId）、`userId`（可重复多值，对应列表用户多选，按 `user_id IN (...)` 过滤）、`parseStatus`、`sessionStartFrom`、`sessionStartTo`（按 `first_turn_start_at` 会话开始时间过滤，ISO-8601，闭区间，未传的一端不限；页面快捷项「最近 1 小时 / 今日 / 最近 24 小时 / 最近 7 天」与自定义起止时间都由前端换算成这两个参数）、`page`、`size` | `DshSessionListResponse`：`{ items: DshSessionSummary[], total, page, size, stats: DshSessionListStats }`（`DshSessionListStats = { sessionCount, userCount, totalTokens }`） | **列表**。只查 `dsh_session`；按 `first_turn_start_at DESC NULLS LAST, id DESC`；不访问对象存储；用户下拉支持多选与按姓名 / 用户 ID 搜索；**同一组 WHERE 条件聚合全部命中行（不只当前页）得到 `stats`**：`sessionCount = COUNT(*)`（与 `total` 同值）、`userCount = COUNT(DISTINCT user_id)`、`totalTokens = COALESCE(SUM(total_tokens), 0)`，供列表 3 张统计卡使用；页面渲染 7 列：会话（`displayTitle` + `sessionId`）、用户、DSH 应用版本、会话开始时间、最近采集、状态、操作 |
+| 3 | `GET /api/v1/admin/dsh-sessions/{id}` | 路径 `id` | `DshSessionDetail`：`DshSessionSummary` + `firstTurnStartAt / lastTurnEndAt / durationMs / totalTokens / sessionObjectKey` + `archiveAvailable` | **详情头部 / 元信息卡**。只读库，不读 ZIP；每次打开写一条 `VIEW_DSH_SESSION` |
 | 4 | `GET /api/v1/admin/dsh-sessions/{id}/conversation` | `fromTurn`、`turnLimit`（默认 20，上限 50） | `{ stats, usage, totalTurns, fromTurn, turnLimit, hasMore, turns: DshTurnView[] }` | **对话页签**。拉 ZIP → 按 DSH chat 口径折叠轮次 / 触发 / 过程摘要 / 助手消息 / 轮尾用量（`stats` 为完整 sessionStats；`usage` 为四桶 + 推理；均为读时投影，含 TTFT / 解码耗时）→ 脱敏 |
 | 5 | `GET /api/v1/admin/dsh-sessions/{id}/trajectory` | `fromTurn`、`turnLimit`（默认 20，上限 50） | `{ stats, usage, totalTurns, fromTurn, turnLimit, hasMore, turns: [{ turn, startedAt, endedAt, durationMs, records: DshTrajectoryRecord[] }] }` | **轨迹页签**。拉 ZIP → 按 §3.4 生成轨迹账本（含请求序号、模型、用量、耗时、工具配对；`stats` 同 #4）→ 脱敏 |
 | 6 | `GET /api/v1/admin/dsh-sessions/{id}/trajectory/records/{recordId}` | `recordId`（来自 #5） | `DshTrajectoryRecordDetail`：该记录的检查器数据（概述 / 输出 / 参数 / 结果 / 用量 / 计时 / 系统提示词 / 工具 / 选项 / 原始脱敏 JSON） | **轨迹记录检查器**。按记录取对应事件与请求级信息（系统提示词、工具定义）；`options` 未捕获时返回 `recorded:false` |
@@ -99,7 +99,7 @@
 | 9 | `GET /api/v1/admin/dsh-sessions/{id}/attachments` | `page`、`size` | `{ items: [{ entryPath, kind, fileName, mediaType, sizeBytes, sha256 }], attachmentsMissing, total, page, size }` | **附件页签**。只读 ZIP 中央目录（不解压正文）：`media/` → MEDIA、`files/` → FILE、`attachments-missing.txt` → 缺失标记 |
 | 10 | `GET /api/v1/admin/dsh-sessions/{id}/attachments/download?entryPath=…` | `entryPath`（来自 #9，白名单 + 路径校验） | 附件原始字节；`Content-Type` 白名单、`X-Content-Type-Options: nosniff`、`Content-Disposition: attachment` | **附件下载**。从 ZIP 流式抽出条目；写 `DOWNLOAD_DSH_SESSION_ATTACHMENT` |
 | 11 | `GET /api/v1/admin/dsh-sessions/{id}/archive` | 无 | `application/zip` 流；`Content-Disposition: attachment; filename="dsh-session-<安全化 sessionId>.zip"` | **归档包下载**。代理对象存储；写 `DOWNLOAD_DSH_SESSION_ARCHIVE`；归档对象不存在返回 404 |
-| 12 | `POST /api/v1/admin/dsh-sessions/{id}/reparse` | 无 | `{ id, parseStatus, totalTokens }` | **重算核心字段**（仅 `SUPER_ADMIN`）。重读 ZIP 重新折叠 #1 摘要列（`title / dsh_application_version / session_created_at / last_event_at / total_tokens`）；用于提取规则升级或 `FAILED` 重试；写 `REPARSE_DSH_SESSION` |
+| 12 | `POST /api/v1/admin/dsh-sessions/{id}/reparse` | 无 | `{ id, parseStatus, totalTokens }` | **重算核心字段**（仅 `SUPER_ADMIN`）。重读 ZIP 重新折叠 #1 摘要列（`title / dsh_application_version / first_turn_start_at / last_turn_end_at / total_tokens`）；用于提取规则升级或 `FAILED` 重试；写 `REPARSE_DSH_SESSION` |
 
 审计动作统一 `resourceType = DSH_SESSION`，`resourceId = dsh_session.id`，`detail_json` 记 `sessionId`、`userId`、`sha256`、`entryPath` 等。页签内读取（#4–#9）不逐次写日志，打开详情（#3）记一次；下载附件 / 归档与重算单独记。
 
@@ -109,7 +109,7 @@
 
 ```
 id, sessionId, title, displayTitle,
-dshApplicationVersion, sessionCreatedAt, sessionReceivedAt, parseStatus, parseError
+dshApplicationVersion, firstTurnStartAt, sessionReceivedAt, parseStatus, parseError
 ```
 
 **`DshSessionListResponse` / `DshSessionListStats`**（#2 列表返回，沿用仓库 `AdminNamespaceListResponse` 的列表 + `stats` 约定）
@@ -121,7 +121,7 @@ dshApplicationVersion, sessionCreatedAt, sessionReceivedAt, parseStatus, parseEr
 
 `stats` 与 `total` 使用同一组过滤条件（查询条件），覆盖全部命中行而非当前页；`totalTokens` 为命中会话 `total_tokens` 之和（FAILED 行记 0）；无命中时三项均为 0。
 
-**`DshSessionDetail`**：`DshSessionSummary` 全部字段 + `lastEventAt, durationMs`（= `lastEventAt - sessionCreatedAt`，会话总耗时）+ `totalTokens`（会话总 token）+ `sessionObjectKey` + `archiveAvailable: boolean` + `warnings?: string[]`。库内不存 `cwd`、`sessionStats`、token 四桶、工具计数；工作区（header.cwd）、对话规模 / 模型与工具耗时 / 工具调用、token 四桶与缓存命中由 #4 / #5 读取 ZIP 时投影返回，附件数由 #9 加载。
+**`DshSessionDetail`**：`DshSessionSummary` 全部字段 + `lastTurnEndAt, durationMs`（= `lastTurnEndAt - firstTurnStartAt`，会话总耗时）+ `totalTokens`（会话总 token）+ `sessionObjectKey` + `archiveAvailable: boolean` + `warnings?: string[]`。库内不存 `cwd`、`sessionStats`、token 四桶、工具计数；工作区（header.cwd）、对话规模 / 模型与工具耗时 / 工具调用、token 四桶与缓存命中由 #4 / #5 读取 ZIP 时投影返回，附件数由 #9 加载。
 
 **`DshTurnView`**（对话）
 
@@ -165,11 +165,11 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 3. `ZipFile` 打开：必须存在根目录 `session.v4.jsonl`（缺失或结构非法 → 422）；解压总量 / 单条目 / 条目数上限**只作 zip bomb 防护，不是归档大小策略**（默认解压总量 4 GiB、单条目 1 GiB，按入口上限与正常膨胀比配置；触发按非法归档 422 处理）。
 4. 读首行 header（上限 64 KiB）：`type='session'`、`version ∈ 支持集合`（当前 4）、`id == X-DSH-Session-Id`（否则 422）。
 5. 一次流式扫描其余行，只累计核心字段并丢弃正文：
-   - 最新 `session/title`（`displayTitle` 回退 `title → sessionId`）与 `last_event_at`（最后一条事件 time）；
+   - 最新 `session/title`（`displayTitle` 回退 `title → sessionId`）与 `first_turn_start_at / last_turn_end_at`（最早 `turn/start.time` / 最晚 `turn/end.time`，缺失 `turn/end` 时回退该轮最后一条事件时间）；
    - 会话总 token：对 `assistant/message.data.usage` 按四桶求和 `totalTokens = uncachedInput + cacheRead + cacheWrite + output`（`uncachedInput = inputTokens - cacheRead - cacheWrite`；`reasoning` 为 output 子集，不重复相加），只存合计 `total_tokens`；
-   - 单行 JSON 损坏跳过并累计 warning；首行之后整体不可解析 → `FAILED`：**保留该行与归档包**，header 字段（`session_id / session_created_at / dsh_application_version`）、归档指针与 `parse_error` 照常入库；`title / last_event_at / total_tokens` 不可信（缺失或部分值按缺失处理，`total_tokens` 记 0 并在页面显示「—」）。详情页对 FAILED 行的元信息卡照常展示会话 ID、所属用户、DSH 应用版本、会话时间、最近采集并展示失败原因（归档对象键不在页面展示）；对话 / 轨迹 / 附件显示失败占位；超管可用 #12 reparse。
+   - 单行 JSON 损坏跳过并累计 warning；首行之后整体不可解析 → `FAILED`：**保留该行与归档包**，header 字段（`session_id / dsh_application_version`）、归档指针与 `parse_error` 照常入库；`title / first_turn_start_at / last_turn_end_at / total_tokens` 不可信（缺失或部分值按缺失处理，`total_tokens` 记 0 并在页面显示「—」）。详情页对 FAILED 行的元信息卡照常展示会话 ID、所属用户、DSH 应用版本、会话时间、最近采集并展示失败原因（归档对象键不在页面展示）；对话 / 轨迹 / 附件显示失败占位；超管可用 #12 reparse。
 6. **对象存储写入（腾讯云 COS）**：临时 ZIP 文件以流式调用 `ObjectStorageService.putObject(key, inputStream, size, "application/zip")`；对象键 `dsh-audit/{userId}/{sessionId}/{sha256}.zip`（`userId` 取当前登录用户 id；`sessionId` 做白名单校验 `[A-Za-z0-9._-]`，非法 400；`sha256` 为小写 hex 摘要）。会话 ZIP 存腾讯云 COS，由 `dshhub-storage` 新增实现 `ObjectStorageService` 接口的 COS 提供方（`CosStorageService`，`dshhub.storage.provider=cos` 装配，经 COS S3 兼容端点复用 `S3StorageService`，不绕过抽象直连 COS SDK）：写入前先落一份可重放暂存文件，再带 `contentLength` 与 `contentType` 单次 PUT 到 COS（不分片）；本地开发 / 测试可切换 `LocalFileStorageService`（`provider=local`），原子写入 `STORAGE_BASE_PATH` 下同名路径。写入失败 → 503 `error.dshSession.archiveUnavailable`，库内行与旧对象均不变。
-7. **幂等与入库**：`(user_id, session_id)` 行锁；新对象键与当前 `session_object_key` 相同 → 不重写对象、不更新行，返回 `duplicate:true`（`FAILED` 同键也不自愈，走 #12）；不同 → 先写新对象成功，再覆盖 `title / dsh_application_version / session_created_at / last_event_at / total_tokens / session_object_key / session_received_at / parse_status` 与 `parse_error`，提交后删旧对象；DB 写入失败时尽力删除刚写入的新对象并保留旧指针，不留悬空引用。
+7. **幂等与入库**：`(user_id, session_id)` 行锁；新对象键与当前 `session_object_key` 相同 → 不重写对象、不更新行，返回 `duplicate:true`（`FAILED` 同键也不自愈，走 #12）；不同 → 先写新对象成功，再覆盖 `title / dsh_application_version / first_turn_start_at / last_turn_end_at / total_tokens / session_object_key / session_received_at / parse_status` 与 `parse_error`，提交后删旧对象；DB 写入失败时尽力删除刚写入的新对象并保留旧指针，不留悬空引用。
 8. `dsh_application_version` 取上报头 `X-DSH-Client-Version`（可空，展示为「DSH 应用版本」）；不要求与会话日志相关。
 
 
@@ -211,7 +211,7 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 | --- | --- |
 | 归属 | `id`、`user_id`（不存 `organization_id`：用户可多组织、上报无组织上下文） |
 | header 身份 | `session_id`；唯一键 `(user_id, session_id)` |
-| 列表展示与时间 | `title`、`dsh_application_version`（上报头，展示「DSH 应用版本」）、`session_created_at`（列表展示 + 按会话开始时间筛选）、`last_event_at`（与 `session_created_at` 之差 = 会话总耗时，展示时计算）；不存 `cwd` |
+| 列表展示与时间 | `title`、`dsh_application_version`（上报头，展示「DSH 应用版本」）、`first_turn_start_at`（列表展示 + 倒序排序 + 按会话开始时间筛选）、`last_turn_end_at`（与 `first_turn_start_at` 之差 = 会话总耗时，展示时计算）；不存 `cwd` |
 | Token | `total_tokens`（会话总 token = DSH 四桶之和；按 `user_id` SUM 即用户 token 消耗） |
 | 当前归档 | `session_object_key`（含 sha256）、`session_received_at`（成对约束） |
 | 状态 | `parse_status`（`PENDING`/`PARSED`/`FAILED`，仅表示核心字段提取）、`parse_error`、`created_at`、`updated_at` |
@@ -226,7 +226,7 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 | 原文只在对象存储（ZIP，每会话一份） | 归档是唯一事实来源；附件与子目录都在 ZIP / 日志内；替换即删旧对象 |
 | 无归档历史表 | 采集端只上报最新一份；同内容幂等由对象键（`dsh-audit/{userId}/{sessionId}/{sha256}.zip`）判定；历史回执价值低 |
 | token 只存会话总量 `total_tokens` | 需求是会话总 token 与按用户 token 消耗统计，`SUM(total_tokens)` 即可；四桶、推理与缓存命中率在对话 / 轨迹页签订阅 ZIP 时投影，不落库 |
-| 总耗时存起止时间，不冗余存 `duration_ms` | 会话总耗时 = `last_event_at - session_created_at`；保留起止时间还能按会话发生时间筛选与展示 |
+| 总耗时存起止时间，不冗余存 `duration_ms` | 会话总耗时 = `last_turn_end_at - first_turn_start_at`；保留起止时间还能按会话发生时间筛选与展示 |
 | 不存 `cwd` | 列表不展示工作区、搜索不按路径匹配；详情需要工作区时从 ZIP header 读取，`displayTitle` 回退改为 `title → sessionId` |
 | 不存规模 / 工具计数 | 列表不展示规模列与工具计数，这些值不为落库而存；v1.8 的列表统计卡只用存量列聚合（`COUNT(*)` / `COUNT(DISTINCT user_id)` / `SUM(total_tokens)`），随 #2 的 `stats` 返回，不额外落库也不增设 `/stats` 接口；对话规模等仍在打开对话 / 轨迹页签读 ZIP 时投影 |
 | 不存 `organization_id` | 当前为内部团队使用，不考虑组织级隔离；且用户与组织是多对多（`organization_membership`）、上报请求无组织上下文，不预埋组织列，将来如有需要另行设计 |
@@ -253,10 +253,10 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 
 - **入口**：控制台侧栏「管理员」分组、位于「审计日志」之后：`会话审计`（`MessagesSquare`），`AUDITOR` / `SUPER_ADMIN` 可见。
 - **路由**：列表 `/dashboard/dsh-audit`；详情 `/dashboard/dsh-audit/$id`（`id` 为 `dsh_session.id`）。
-- **列表页**：页头仅标题（放 27px 标题，不放说明文字）+ 筛选行（搜索 / **用户多选下拉（支持按姓名或用户 ID 搜索）** / 状态 / **会话开始时间选择器**：点击展开弹层，选择快捷项「最近 1 小时 / 今日 / 最近 24 小时 / 最近 7 天 / 全部开始时间」，或填自定义起止时间（开始、结束两个 `datetime-local`，开始晚于结束时就地报错不合入），确定后在按钮上显示当前范围，按 `session_created_at` 过滤并映射 `sessionStartFrom` / `sessionStartTo`；右侧「查询」「重置」按钮，不设刷新按钮）+ **3 张统计卡**（会话总数 / 用户数 / Token 消耗，取 #2 的 `stats`，随筛选条件实时变化；无命中时展示 0）+ **7 列表格**（会话 `displayTitle` + 第二行 `sessionId`、用户、DSH 应用版本、会话开始时间、最近采集、状态、操作；操作列「查看」为纯文字不带箭头；表头按设计系统：40px 高、12px 内边距、底部分隔线、灰底）+ 分页 + 空态。不展示「共 N 个主会话 · 按最近采集时间排序」等统计/说明行。
+- **列表页**：页头仅标题（放 27px 标题，不放说明文字）+ 筛选行（搜索 / **用户多选下拉（支持按姓名或用户 ID 搜索）** / 状态 / **会话开始时间选择器**：点击展开弹层，选择快捷项「最近 1 小时 / 今日 / 最近 24 小时 / 最近 7 天 / 全部开始时间」，或填自定义起止时间（开始、结束两个 `datetime-local`，开始晚于结束时就地报错不合入），确定后在按钮上显示当前范围，按 `first_turn_start_at` 过滤并映射 `sessionStartFrom` / `sessionStartTo`；右侧「查询」「重置」按钮，不设刷新按钮）+ **3 张统计卡**（会话总数 / 用户数 / Token 消耗，取 #2 的 `stats`，随筛选条件实时变化；无命中时展示 0）+ **7 列表格**（会话 `displayTitle` + 第二行 `sessionId`、用户、DSH 应用版本、会话开始时间、最近采集、状态、操作；操作列「查看」为纯文字不带箭头；表头按设计系统：40px 高、12px 内边距、底部分隔线、灰底）+ 分页 + 空态。不展示「共 N 个主会话 · 按最近采集时间排序」等统计/说明行。
 - **详情页**：
   - 页头为「返回会话审计」；其下是标题 + 状态徽标 +（无 title 时的回退提示）；不设头部副标题，右侧为复制会话 ID、下载归档包。
-  - 单行 7 格元信息卡（只来自 #3 库内字段）：会话 ID / 所属用户（`userName`（`userId`））/ DSH 应用版本 / 会话时间（创建 → 最后事件）/ 总耗时（起止之差）/ 最近采集 / Token 用量（`totalTokens`）。只展示标签与值，不放口径注释；归档对象键（`sessionObjectKey`）只用于服务端取数与下载、页面不展示；附件数由页签计数呈现。工作区、对话规模、工具调用等库内没有的字段不在元信息卡展示；对话规模在「对话」页签的统计胶囊 / 统计面板里看。
+  - 单行 7 格元信息卡（只来自 #3 库内字段）：会话 ID / 所属用户（`userName`（`userId`））/ DSH 应用版本 / 会话时间（首个 turn/start → 最后 turn/end）/ 总耗时（起止之差）/ 最近采集 / Token 用量（`totalTokens`）。只展示标签与值，不放口径注释；归档对象键（`sessionObjectKey`）只用于服务端取数与下载、页面不展示；附件数由页签计数呈现。工作区、对话规模、工具调用等库内没有的字段不在元信息卡展示；对话规模在「对话」页签的统计胶囊 / 统计面板里看。
   - **FAILED 行**：元信息卡仍展示可用的 header 字段（会话 ID / 所属用户 / DSH 应用版本 / 会话时间 / 最近采集）与失败原因，总耗时与 Token 用量显示「—」，对话 / 轨迹 / 附件显示失败占位（含下载归档包、超管 reparse）。
   - 3 个页签，当前项使用蓝色下划线标识。**对话 / 轨迹 / 附件(N)**。
   - **对话（对齐 DSH chat）**：
@@ -299,7 +299,7 @@ frameSeqs: number[]     // 保留来源帧编号用于追溯
 3. **会话内搜索**：**本期暂不做**；列表 `q` 只匹配标题 / `sessionId`，会话内全文检索留待后续版本并单独做隐私评审。
 4. **读时缓存参数**：**Guava Cache LRU，最多 20 条会话 / TTL 30 分钟**（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`，按 `session_object_key` 淘汰，归档替换或对象删除时 `invalidate(key)`）；依赖 `com.google.guava:guava:33.7.2-jre`。解析超时与并发上限按 §3.4 的现行设计执行，后续按压测结果调整。
 5. **轨迹检查器页签范围**：**按现行设计实现**——未捕获到的数据按「未记录 / 不可用」显示，不编造默认值；首版**不解析 `subtool` 嵌套调用**，只识别顶层 `tool/call` 与 `tool/result` 配对。
-6. **会话总耗时口径**：**按墙钟计算**（`last_event_at - session_created_at`，含轮次之间的等待），不改为有效用时投影。
+6. **会话总耗时口径**：**按实际对话窗口计算**（`last_turn_end_at - first_turn_start_at`，含轮次之间的等待，不含会话创建到首轮之间及末轮之后的空闲），不改为有效用时投影。
 
 ---
 

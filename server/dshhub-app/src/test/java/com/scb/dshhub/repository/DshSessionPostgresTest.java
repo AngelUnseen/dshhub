@@ -69,7 +69,7 @@ class DshSessionPostgresTest {
                 "SELECT column_name FROM information_schema.columns WHERE table_name = 'dsh_session'", String.class);
         assertThat(columns).hasSize(14).contains(
                 "id", "user_id", "session_id", "title", "dsh_application_version",
-                "session_created_at", "last_event_at", "total_tokens", "session_object_key",
+                "first_turn_start_at", "last_turn_end_at", "total_tokens", "session_object_key",
                 "session_received_at", "parse_status", "parse_error", "created_at", "updated_at");
 
         assertThat(jdbc.queryForObject(
@@ -83,7 +83,7 @@ class DshSessionPostgresTest {
                 .isEqualTo(1);
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM pg_indexes WHERE tablename = 'dsh_session' AND indexname IN "
-                        + "('idx_dsh_session_received', 'idx_dsh_session_user_received', 'idx_dsh_session_not_parsed')",
+                        + "('idx_dsh_session_first_turn', 'idx_dsh_session_user_first_turn', 'idx_dsh_session_not_parsed')",
                 Integer.class)).isEqualTo(3);
     }
 

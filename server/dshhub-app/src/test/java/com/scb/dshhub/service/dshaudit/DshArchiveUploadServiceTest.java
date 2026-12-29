@@ -72,8 +72,8 @@ class DshArchiveUploadServiceTest {
         verify(storage).putObject(eq(key), any(), eq((long) zip.length), eq("application/zip"));
         verify(repository).save(saved.capture());
         assertThat(saved.getValue().getTitle()).isEqualTo("修复登录 401");
-        assertThat(saved.getValue().getSessionCreatedAt()).isEqualTo(Instant.ofEpochMilli(1766881920000L));
-        assertThat(saved.getValue().getLastEventAt()).isEqualTo(Instant.ofEpochMilli(1766881925000L));
+        assertThat(saved.getValue().getFirstTurnStartAt()).isEqualTo(Instant.ofEpochMilli(1766881921000L));
+        assertThat(saved.getValue().getLastTurnEndAt()).isEqualTo(Instant.ofEpochMilli(1766881926000L));
         assertThat(saved.getValue().getTotalTokens()).isEqualTo(15110);
         assertThat(saved.getValue().getDshApplicationVersion()).isEqualTo("0.2.2-rc.5");
         assertThat(saved.getValue().getSessionObjectKey()).isEqualTo(key);
@@ -156,9 +156,9 @@ class DshArchiveUploadServiceTest {
         assertThat(saved.getValue().getParseStatus()).isEqualTo(DshSession.STATUS_FAILED);
         assertThat(saved.getValue().getParseError()).isNotBlank();
         assertThat(saved.getValue().getSessionObjectKey()).isEqualTo("dsh-audit/user-1/sess-1/" + sha256 + ".zip");
-        assertThat(saved.getValue().getSessionCreatedAt()).isEqualTo(Instant.ofEpochMilli(1766881920000L));
+        assertThat(saved.getValue().getFirstTurnStartAt()).isNull();
         assertThat(saved.getValue().getTitle()).isNull();
-        assertThat(saved.getValue().getLastEventAt()).isNull();
+        assertThat(saved.getValue().getLastTurnEndAt()).isNull();
         assertThat(saved.getValue().getTotalTokens()).isZero();
         assertThat(response.parseStatus()).isEqualTo(DshSession.STATUS_FAILED);
     }
@@ -206,7 +206,8 @@ class DshArchiveUploadServiceTest {
                 "{\"type\":\"assistant/message\",\"seq\":2,\"time\":1766881922000,\"data\":{\"usage\":{\"inputTokens\":900,\"outputTokens\":100,\"cacheReadTokens\":14000,\"cacheWriteTokens\":50}}}",
                 "{\"type\":\"session/title\",\"seq\":3,\"time\":1766881923000,\"data\":{\"title\":\"修复登录问题\"}}",
                 "{\"type\":\"session/title\",\"seq\":4,\"time\":1766881924000,\"data\":{\"title\":\"修复登录 401\"}}",
-                "{\"type\":\"assistant/message\",\"seq\":5,\"time\":1766881925000,\"data\":{\"usage\":{\"inputTokens\":10,\"outputTokens\":20,\"cacheReadTokens\":30,\"cacheWriteTokens\":0}}}"));
+                "{\"type\":\"assistant/message\",\"seq\":5,\"time\":1766881925000,\"data\":{\"usage\":{\"inputTokens\":10,\"outputTokens\":20,\"cacheReadTokens\":30,\"cacheWriteTokens\":0}}}",
+                "{\"type\":\"turn/end\",\"seq\":6,\"time\":1766881926000,\"data\":{}}"));
     }
 
     private byte[] zipWithLog(String log) {

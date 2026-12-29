@@ -73,7 +73,7 @@ export function DshAuditList() {
                         {item.userName || item.userId}
                       </TableCell>
                       <TableCell className="font-mono text-xs">{item.dshApplicationVersion || '—'}</TableCell>
-                      <TableCell>{date(item.sessionCreatedAt)}</TableCell>
+                      <TableCell>{date(item.firstTurnStartAt)}</TableCell>
                       <TableCell>{date(item.sessionReceivedAt)}</TableCell>
                       <TableCell>
                         <State status={item.parseStatus} />

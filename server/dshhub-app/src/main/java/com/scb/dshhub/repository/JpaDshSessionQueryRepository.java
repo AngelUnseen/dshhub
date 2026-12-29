@@ -37,7 +37,12 @@ public class JpaDshSessionQueryRepository implements DshSessionQueryRepository {
         Root<DshSession> root = query.from(DshSession.class);
         query.select(root)
                 .where(predicates(builder, root, q, userIds, parseStatus, sessionStartFrom, sessionStartTo))
-                .orderBy(builder.desc(root.get("sessionReceivedAt")), builder.desc(root.get("id")));
+                .orderBy(
+                        builder.asc(builder.selectCase()
+                                .when(root.get("firstTurnStartAt").isNull(), 1)
+                                .otherwise(0)),
+                        builder.desc(root.get("firstTurnStartAt")),
+                        builder.desc(root.get("id")));
         TypedQuery<DshSession> typed = entityManager.createQuery(query);
         typed.setFirstResult(page * size);
         typed.setMaxResults(size);
@@ -110,10 +115,10 @@ public class JpaDshSessionQueryRepository implements DshSessionQueryRepository {
             predicates.add(builder.equal(root.get("parseStatus"), parseStatus.trim()));
         }
         if (sessionStartFrom != null) {
-            predicates.add(builder.greaterThanOrEqualTo(root.get("sessionCreatedAt"), sessionStartFrom));
+            predicates.add(builder.greaterThanOrEqualTo(root.get("firstTurnStartAt"), sessionStartFrom));
         }
         if (sessionStartTo != null) {
-            predicates.add(builder.lessThanOrEqualTo(root.get("sessionCreatedAt"), sessionStartTo));
+            predicates.add(builder.lessThanOrEqualTo(root.get("firstTurnStartAt"), sessionStartTo));
         }
         return predicates.toArray(Predicate[]::new);
     }

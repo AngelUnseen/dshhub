@@ -29,14 +29,15 @@ class DshSessionCoreExtractorTest {
                 "{\"type\":\"assistant/message\",\"seq\":2,\"time\":1766881922000,\"data\":{\"usage\":{\"inputTokens\":900,\"outputTokens\":100,\"cacheReadTokens\":14000,\"cacheWriteTokens\":50,\"reasoningTokens\":20}}}",
                 "{\"type\":\"session/title\",\"seq\":3,\"time\":1766881923000,\"data\":{\"title\":\"修复登录问题\"}}",
                 "{\"type\":\"session/title\",\"seq\":4,\"time\":1766881924000,\"data\":{\"title\":\"修复登录 401\"}}",
-                "{\"type\":\"assistant/message\",\"seq\":5,\"time\":1766881925000,\"data\":{\"usage\":{\"inputTokens\":10,\"outputTokens\":20,\"cacheReadTokens\":30,\"cacheWriteTokens\":0}}}");
+                "{\"type\":\"assistant/message\",\"seq\":5,\"time\":1766881925000,\"data\":{\"usage\":{\"inputTokens\":10,\"outputTokens\":20,\"cacheReadTokens\":30,\"cacheWriteTokens\":0}}}",
+                "{\"type\":\"turn/end\",\"seq\":6,\"time\":1766881926000,\"data\":{}}");
         Path zip = writeZip(dir, Map.of("session.v4.jsonl", log, "media/a.png", "binary"));
 
         var core = extractor.extract(zip, "sess-1");
 
         assertThat(core.sessionId()).isEqualTo("sess-1");
-        assertThat(core.sessionCreatedAt()).isEqualTo(Instant.ofEpochMilli(1766881920000L));
-        assertThat(core.lastEventAt()).isEqualTo(Instant.ofEpochMilli(1766881925000L));
+        assertThat(core.firstTurnStartAt()).isEqualTo(Instant.ofEpochMilli(1766881921000L));
+        assertThat(core.lastTurnEndAt()).isEqualTo(Instant.ofEpochMilli(1766881926000L));
         assertThat(core.title()).isEqualTo("修复登录 401");
         assertThat(core.totalTokens()).isEqualTo(900 + 100 + 14000 + 50 + 10 + 20 + 30);
         assertThat(core.coreParseFailed()).isFalse();
@@ -56,7 +57,9 @@ class DshSessionCoreExtractorTest {
 
         assertThat(core.coreParseFailed()).isFalse();
         assertThat(core.title()).isEqualTo("有效标题");
-        assertThat(core.lastEventAt()).isEqualTo(Instant.ofEpochMilli(1766881922000L));
+        assertThat(core.firstTurnStartAt()).isEqualTo(Instant.ofEpochMilli(1766881921000L));
+        // 缺少 turn/end：回退到该轮最后一条事件时间
+        assertThat(core.lastTurnEndAt()).isEqualTo(Instant.ofEpochMilli(1766881922000L));
     }
 
     @Test
@@ -72,9 +75,9 @@ class DshSessionCoreExtractorTest {
         assertThat(core.coreParseFailed()).isTrue();
         assertThat(core.parseError()).isNotBlank();
         assertThat(core.title()).isNull();
-        assertThat(core.lastEventAt()).isNull();
+        assertThat(core.firstTurnStartAt()).isNull();
+        assertThat(core.lastTurnEndAt()).isNull();
         assertThat(core.totalTokens()).isZero();
-        assertThat(core.sessionCreatedAt()).isEqualTo(Instant.ofEpochMilli(1766881920000L));
     }
 
     @Test
