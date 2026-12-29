@@ -28,4 +28,10 @@
 
 ## 已决议（2026-12-28）
 
-`design/dsh-audit-v1.0-design.md` §7 六项问题已收口：FAILED 同 sha 不自愈（仅超管手动 `reparse`）；仅管理员审计、不允许用户自查、不考虑组织隔离；会话内搜索本期不做；读时缓存 Guava Cache LRU 最多 20 条 / 30 分钟；会话 ZIP 存腾讯云 COS，通过实现 `ObjectStorageService` 的 COS 提供方写入；轨迹检查器按现行设计且首版不解析 `subtool`；会话总耗时按墙钟计算。
+`design/dsh-audit-v1.0-design.md` §7 六项问题已收口：FAILED 同 sha 不自愈（仅超管手动 `reparse`）；仅管理员审计、不允许用户自查、不考虑组织隔离；会话内搜索本期不做；读时缓存 Guava Cache LRU 最多 20 条 / 30 分钟；会话 ZIP 存腾讯云 COS，通过实现 `ObjectStorageService` 的 COS 提供方写入；兼容轨迹接口只解析顶层调用，前端事件视图可展示归档中的子调用；会话总耗时按墙钟计算。
+
+## 对话与轨迹的共享事件视图
+
+详情在解析成功后读取一次 `event-stream`。服务端沿用归档缓存、解析限制和递归脱敏，按序返回每个事件的 seq、type、time、data 和 surfaceOp。前端按会话生成时间线，以 callId、commandId 和 parentCallId 关联记录，按显示策略分别派生对话过程组、轮次导航及轨迹行。检查器直接使用已脱敏的关联帧。旧的 #4–#8 接口继续服务已有调用方。
+
+一次加载的传输量及内存随会话大小增长。轨迹表只挂载可见范围及缓冲区的行，原始帧仅在选中记录时格式化。缓存键包含登录身份，离开详情清除查询缓存。

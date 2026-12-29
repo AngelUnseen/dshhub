@@ -49,6 +49,19 @@ class DshSessionAuditControllerTest {
     }
 
     @Test
+    void onlyAuditRolesCanReadTheCompleteEventStream() throws Exception {
+        String path = "/api/v1/admin/dsh-sessions/1/event-stream";
+        mockMvc.perform(get(path).with(authentication(auth()))).andExpect(status().isForbidden());
+        verify(service, never()).eventStream(1L);
+        given(service.eventStream(1L)).willReturn(new com.scb.dshhub.dto.dshaudit.DshEventStreamResponse(List.of()));
+        for (String role : List.of("AUDITOR", "SUPER_ADMIN")) {
+            mockMvc.perform(get(path).with(authentication(auth(role))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.events").isArray());
+        }
+    }
+
+    @Test
     void auditorCanListSessions() throws Exception {
         given(service.list(any(), any(), any(), any(), any(), eq(0), eq(20)))
                 .willReturn(new DshSessionListResponse(List.of(), 0, 0, 20,

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/utils'
 import type { Entry } from './api'
 import { useLabels } from './common'
@@ -7,6 +7,7 @@ export function tint(type?: string) {
   switch (type) {
     case 'assistant':
       return 'bg-purple-500/15 text-purple-700 dark:text-purple-300'
+    case 'subtool':
     case 'tool':
       return 'bg-warning/10 text-warning'
     case 'user':
@@ -20,15 +21,43 @@ export function tint(type?: string) {
 
 export type Selection = [number, number] | null
 
-export function Timeline({
+export function timelineSpans(rows: Entry[], timed: boolean, actualTime: boolean) {
+  const spans = rows.map((row, index) => {
+    const start = Date.parse(row.startedAt ?? '')
+    const lane = row.type === 'assistant' ? 1 : row.type === 'tool' || row.type === 'subtool' ? 2 : 0
+    return { start, duration: row.durationMs ?? 0, lane, left: index, right: index + 1 }
+  })
+  const ordered = spans.filter(s => Number.isFinite(s.start)).sort((a, b) => a.start - b.start)
+  if ((!timed && !actualTime) || !ordered.length) return { spans, total: Math.max(1, rows.length) }
+  let covered = ordered[0].start
+  let offset = covered
+  let total = 1
+  for (const span of ordered) {
+    if (!actualTime && span.start > covered) offset += span.start - covered
+    covered = Math.max(covered, span.start + span.duration)
+    span.left = span.start - offset
+    span.right = span.left + (timed ? Math.max(1, span.duration) : 1)
+    total = Math.max(total, span.right)
+  }
+  let last = 0
+  for (const span of spans) {
+    if (Number.isFinite(span.start)) last = span.left
+    else { span.left = last; span.right = last + 1 }
+  }
+  return { spans, total }
+}
+
+export function TrajectoryTimeline({
   rows,
   timed,
+  actualTime,
   select,
   range,
   setRange,
 }: {
   rows: Entry[]
   timed: boolean
+  actualTime: boolean
   select: (row: Entry) => void
   range: Selection
   setRange: (r: Selection) => void
@@ -36,19 +65,19 @@ export function Timeline({
   const t = useLabels()
   const [zoom, setZoom] = useState(1)
   const drag = useRef<{ x: number; left: number; pan: boolean; start: number } | null>(null)
-  const weights = rows.map((r) => (timed && r.durationMs ? Math.max(1, Math.log2(1 + r.durationMs)) : 1))
-  const total = weights.reduce((a, b) => a + b, 0)
-  let cursor = 0
-  const spans = rows.map((r, i) => {
-    const left = cursor
-    cursor += weights[i] / total
-    const lane = r.type === 'assistant' ? 1 : r.type === 'tool' ? 2 : 0
-    return { left, right: cursor, lane }
-  })
+  // Duration and wall time are independent: preserve overlaps in wall-clock
+  // mode, otherwise pack records together in event sequence.
+  const { spans, total } = useMemo(() => timelineSpans(rows, timed, actualTime), [rows, timed, actualTime])
   function index(el: HTMLDivElement, x: number) {
     const fraction = (x - el.getBoundingClientRect().left + el.scrollLeft) / el.scrollWidth
-    const i = spans.findIndex((s) => s.right > fraction)
-    return i < 0 ? rows.length - 1 : i
+    const at = fraction * total
+    let closest = 0
+    let distance = Infinity
+    spans.forEach(({ left, right }, i) => {
+      const diff = Math.max(left - at, at - right, 0)
+      if (diff < distance) { closest = i; distance = diff }
+    })
+    return closest
   }
   return (
     <div className="flex border-y bg-muted/30 text-xs">
@@ -68,7 +97,7 @@ export function Timeline({
           setRange(null)
         }}
         onPointerDown={(e) => {
-          if (e.pointerType !== 'mouse') return
+          if (!rows.length || e.pointerType !== 'mouse') return
           const el = e.currentTarget
           drag.current = { x: e.clientX, left: el.scrollLeft, pan: e.button === 2, start: index(el, e.clientX) }
         }}
@@ -92,7 +121,7 @@ export function Timeline({
         <div className="relative h-12" style={{ width: zoom * 100 + '%' }}>
           {rows.map((r, i) => {
             const { left, right, lane } = spans[i]
-            const label = [r.label, r.startedAt, r.preview || r.argumentsPreview].join(' · ')
+            const label = [r.label, r.startedAt, r.preview?.slice(0, 120) || r.argumentsPreview?.slice(0, 120)].join(' · ')
             return (
               <button
                 key={r.id}
@@ -112,7 +141,7 @@ export function Timeline({
                           : 'bg-muted-foreground',
                   range && (i < range[0] || i > range[1]) && 'opacity-25',
                 )}
-                style={{ top: 3 + 16 * lane, left: left * 100 + '%', width: (right - left) * 100 + '%' }}
+                style={{ top: 3 + 16 * lane, left: left / total * 100 + '%', width: (right - left) / total * 100 + '%', minWidth: 2 }}
               />
             )
           })}

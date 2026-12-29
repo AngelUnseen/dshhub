@@ -6,6 +6,7 @@ import com.scb.dshhub.service.dshaudit.DshArchiveReader.DshEvent;
 import com.scb.dshhub.dto.dshaudit.DshConversationResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventDetailResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventItemResponse;
+import com.scb.dshhub.dto.dshaudit.DshEventStreamResponse;
 import com.scb.dshhub.dto.dshaudit.DshSessionStatsResponse;
 import com.scb.dshhub.dto.dshaudit.DshTrajectoryRecordDetailResponse;
 import com.scb.dshhub.dto.dshaudit.DshTrajectoryResponse;
@@ -251,6 +252,15 @@ public class DshSessionProjector {
                             preview(redactor.redact(event.data()), PREVIEW_LIMIT));
                 })
                 .toList();
+    }
+
+    public DshEventStreamResponse eventStream(DshArchiveReader.ParsedSession parsed) {
+        return new DshEventStreamResponse(parsed.events().stream()
+                .sorted(Comparator.comparingLong(DshEvent::seq))
+                .map(event -> new DshEventStreamResponse.DshSessionEvent(
+                        event.seq(), redactor.redact(event.type()), event.time(), redactor.redact(event.data()),
+                        redactor.redact(text(event.raw(), "surfaceOp"))))
+                .toList());
     }
 
     public long eventCount(DshArchiveReader.ParsedSession parsed, String type) {

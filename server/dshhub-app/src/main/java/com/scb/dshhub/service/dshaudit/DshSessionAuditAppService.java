@@ -9,6 +9,7 @@ import com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse;
 import com.scb.dshhub.dto.dshaudit.DshConversationResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventDetailResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventItemResponse;
+import com.scb.dshhub.dto.dshaudit.DshEventStreamResponse;
 import com.scb.dshhub.dto.dshaudit.DshReparseResponse;
 import com.scb.dshhub.dto.dshaudit.DshSessionDetailResponse;
 import com.scb.dshhub.dto.dshaudit.DshSessionListResponse;
@@ -108,6 +109,10 @@ public class DshSessionAuditAppService {
             throw new DomainNotFoundException("error.dshSession.notFound");
         }
         return detail;
+    }
+
+    public DshEventStreamResponse eventStream(Long id) {
+        return projector.eventStream(readArchive(id));
     }
 
     public List<DshEventItemResponse> events(Long id, String type, int page, int size) {

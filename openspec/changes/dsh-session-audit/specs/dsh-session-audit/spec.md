@@ -65,7 +65,13 @@
 
 ### Requirement: 详情元信息与读时投影
 
-系统 SHALL 提供详情 `#3` 与读时投影接口（对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`、原始事件列表 `#7`、单帧 `#8`、附件清单 `#9`、附件下载 `#10`、归档下载 `#11`），按 DSH chat / trajectory 口径从 ZIP 折叠投影，并对返回文本脱敏。详情元信息 SHALL 只来自库内字段，不展示 `sessionObjectKey`；会话开始时间 SHALL 取 `first_turn_start_at`（最早 `turn/start.time`），最后结束时间 SHALL 取 `last_turn_end_at`（最晚 `turn/end.time`，轮次缺少 `turn/end` 时回退该轮最后一条事件时间），会话总耗时按 `last_turn_end_at - first_turn_start_at` 计算，无轮次会话两字段为空、总耗时显示「—」；对话规模、`sessionStats`、token 四桶、缓存命中率与耗时明细 SHALL 在读时投影，不落库；未知事件类型 SHALL 透传，不因未知类型失败。读时缓存 SHALL 采用 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`），归档替换或对象删除时 `invalidate(key)` 失效。首版 SHALL NOT 解析 `subtool` 嵌套调用，只识别顶层 `tool/call` 与 `tool/result` 配对；会话内全文检索本期不做。
+系统 SHALL 提供详情 `#3` 与读时投影接口（对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`、原始事件列表 `#7`、单帧 `#8`、附件清单 `#9`、附件下载 `#10`、归档下载 `#11`），按 DSH chat / trajectory 口径从 ZIP 折叠投影，并对返回文本脱敏。详情元信息 SHALL 只来自库内字段，不展示 `sessionObjectKey`；会话开始时间 SHALL 取 `first_turn_start_at`（最早 `turn/start.time`），最后结束时间 SHALL 取 `last_turn_end_at`（最晚 `turn/end.time`，轮次缺少 `turn/end` 时回退该轮最后一条事件时间），会话总耗时按 `last_turn_end_at - first_turn_start_at` 计算，无轮次会话两字段为空、总耗时显示「—」；对话规模、`sessionStats`、token 四桶、缓存命中率与耗时明细 SHALL 在读时投影，不落库；未知事件类型 SHALL 透传，不因未知类型失败。读时缓存 SHALL 采用 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`），归档替换或对象删除时 `invalidate(key)` 失效。兼容接口 #4–#6 保留首版的顶层调用配对。会话内全文检索本期不做。
+
+#### Scenario: 共用完整事件流
+
+- **WHEN** 审计员或超级管理员打开已解析归档，在对话、轨迹及记录检查器之间切换
+- **THEN** 前端 SHALL 按身份和会话共享一次 `GET /api/v1/admin/dsh-sessions/{id}/event-stream` 返回的脱敏事件，按 `seq` 顺序在客户端还原轮次、步骤、命令、工具调用及其结果。轨迹支持归档已有的子调用记录、记录过滤和本地检查，不按轮次分页，不执行归档中的命令。列表和附件仍独立分页。
+- **AND** 事件接口沿用管理员会话访问限制。未授权请求不得读取归档，切换页签不重复触发详情审计。
 
 #### Scenario: 打开会话详情
 

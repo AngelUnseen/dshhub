@@ -94,6 +94,39 @@ class DshArchiveReaderTest {
         }
     }
 
+    @Test
+    void wholeStreamPreservesCommandsAndUnknownEventsAcrossTurnBoundaries() throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        try (var zip = new ZipOutputStream(bytes)) {
+            zip.putNextEntry(new ZipEntry("session.v4.jsonl"));
+            zip.write("""
+                    {"type":"session","version":4,"id":"sess-1","createdAt":1700000000000}
+                    {"seq":2,"type":"command/done","data":{"commandId":"a","kind":"success"}}
+                    {"seq":1,"type":"command/run","data":{"commandId":"a","name":"compact"}}
+                    {"seq":3,"type":"future/event","surfaceOp":"append","data":{"nested":[{"apiKey":"example-value"}]}}
+                    """.getBytes(StandardCharsets.UTF_8));
+            for (int turn = 1; turn <= 25; turn++) {
+                zip.write(("{\"seq\":" + (turn + 3) + ",\"type\":\"turn/start\",\"data\":{\"turn\":" + turn + "}}\n")
+                        .getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        ObjectStorageService storage = mock(ObjectStorageService.class);
+        when(storage.exists(KEY)).thenReturn(true);
+        when(storage.getObject(KEY)).thenReturn(new ByteArrayInputStream(bytes.toByteArray()));
+        var reader = new DshArchiveReader(storage, mapper);
+        try {
+            var events = new DshSessionProjector(new DshAuditRedactor()).eventStream(reader.read(KEY)).events();
+            assertThat(events).hasSize(28);
+            assertThat(events.get(0).type()).isEqualTo("command/run");
+            assertThat(events.get(1).data().path("commandId").asText()).isEqualTo("a");
+            assertThat(events.get(2).surfaceOp()).isEqualTo("append");
+            assertThat(events.get(2).data().at("/nested/0/apiKey").asText()).isEqualTo(DshAuditRedactor.MASK);
+            assertThat(events.get(27).data().path("turn").asInt()).isEqualTo(25);
+        } finally {
+            reader.shutdown();
+        }
+    }
+
     private byte[] validZip() {
         try (ByteArrayOutputStream bytes = new ByteArrayOutputStream();
              ZipOutputStream zip = new ZipOutputStream(bytes)) {

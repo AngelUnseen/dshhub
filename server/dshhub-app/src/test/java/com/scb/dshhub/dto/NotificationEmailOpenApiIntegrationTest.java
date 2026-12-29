@@ -74,6 +74,9 @@ class NotificationEmailOpenApiIntegrationTest {
             assertThat(contact.path("properties").path(field).path("nullable").asBoolean()).as(field).isTrue();
         }
         var schemas = document.path("components").path("schemas");
+        assertThat(paths.has("/api/v1/admin/dsh-sessions/{id}/event-stream")).isTrue();
+        assertThat(schemas.at("/DshEventStreamResponse/properties/events/items/$ref").asText())
+                .isEqualTo("#/components/schemas/DshSessionEvent");
         assertThat(schemas.at("/DshConversationResponse/properties/turns/items/$ref").asText())
                 .isEqualTo("#/components/schemas/DshConversationTurn");
         assertThat(schemas.at("/DshTrajectoryResponse/properties/turns/items/$ref").asText())

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Copy } from 'lucide-react'
@@ -9,8 +9,9 @@ import { Table, TableBody, TableCell, TableRow } from '@/shared/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { base, reparse, useAuditKey, useAuditRead, type Attachments, type Schema } from './api'
 import { Columns, date, DownloadLink, duration, Feedback, num, Pages, State, timestamp, useLabels } from './common'
-import { Conversation } from './conversation'
-import { Trajectory } from './trajectory'
+import { ChatView } from './conversation'
+import { buildSnapshot } from './trajectory-snapshot-builder'
+import { TrajectoryView } from './trajectory'
 
 type Detail = Schema['DshSessionDetailResponse']
 
@@ -142,6 +143,8 @@ function Session({ path }: { path: string }) {
   const [page, change] = useState(0)
   const parsed = item?.parseStatus === 'PARSED'
   const files = useAuditRead<Attachments>(path + '/attachments?page=' + page + '&size=20', parsed)
+  const stream = useAuditRead<Schema['DshEventStreamResponse']>(path + '/event-stream', parsed)
+  const snapshot = useMemo(() => stream.data?.events && buildSnapshot(stream.data.events), [stream.data])
   const mutation = useMutation({
     mutationFn: () => reparse(path),
     onSuccess: () => client.invalidateQueries({ queryKey: key }),
@@ -168,6 +171,7 @@ function Session({ path }: { path: string }) {
         </Button>
       </div>
     )
+  const pending = parsed ? <Feedback parsing error={stream.error} retry={() => stream.refetch()} /> : blocked
   return (
     <>
       <Header item={item} path={path} />
@@ -182,8 +186,8 @@ function Session({ path }: { path: string }) {
             </TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value="conversation">{parsed ? <Conversation path={path} /> : blocked}</TabsContent>
-        <TabsContent value="trajectory">{parsed ? <Trajectory path={path} /> : blocked}</TabsContent>
+        <TabsContent value="conversation">{snapshot ? <ChatView snapshot={snapshot} /> : pending}</TabsContent>
+        <TabsContent value="trajectory">{snapshot ? <TrajectoryView turns={snapshot.turns} /> : pending}</TabsContent>
         <TabsContent value="attachments">
           {!parsed ? (
             blocked

@@ -2,21 +2,27 @@ import { useState, type ReactNode } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { useAuditRead, type Schema } from './api'
+import type { Entry } from './api'
+import { CopyButton } from '@/shared/components/copy-button'
 import { tint } from './timeline'
 import { cn } from '@/shared/lib/utils'
-import { Feedback, num, Tokens, useLabels } from './common'
+import { num, Tokens, useLabels } from './common'
 
 function Payload({ value }: { value: unknown }) {
   const t = useLabels()
+  const [wrapped, setWrapped] = useState(true)
+  const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
   return (
-    <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-all text-xs leading-5">
-      {value == null || value === ''
-        ? t('unrecorded')
-        : typeof value === 'string'
-          ? value
-          : JSON.stringify(value, null, 2)}
-    </pre>
+    <div className="group relative">
+      <Button variant="ghost" size="xs" aria-pressed={wrapped} onClick={() => setWrapped(!wrapped)}>
+        {t('wrapLines')}
+      </Button>
+      {value != null && <CopyButton className="absolute right-1 top-1 h-6 px-2 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        text={text} />}
+      <pre className={cn('max-h-72 overflow-auto text-xs leading-5', wrapped && 'whitespace-pre-wrap break-all')}>
+        {text === '' || value == null ? t('unrecorded') : text}
+      </pre>
+    </div>
   )
 }
 
@@ -41,10 +47,9 @@ function millis(value?: number) {
 }
 
 export function Inspector({
-  path, id, close, jump, parent, request, setRequest,
+  record: r, close, jump, parent, request, setRequest,
 }: {
-  path: string
-  id: string
+  record: Entry
   close: () => void
   jump: (callId: string) => void
   parent?: () => void
@@ -54,15 +59,10 @@ export function Inspector({
   const t = useLabels()
   const [unix, setUnix] = useState(false)
   const [tab, setTab] = useState('overview')
-  const query = useAuditRead<Schema['DshTrajectoryRecordDetailResponse']>(
-    path + '/trajectory/records/' + encodeURIComponent(id),
-  )
-  if (!query.data) return <Feedback parsing error={query.error} retry={() => query.refetch()} />
-  const { record: r, assistant, toolCall, systemPrompt, raw, options } = query.data
-  const time = r?.startedAt || raw?.time
-  const kind = r?.type
+  const time = r.startedAt
+  const kind = r.type
   const isAssistant = kind === 'assistant'
-  const isTool = kind === 'tool'
+  const isTool = kind === 'tool' || kind === 'subtool'
   const source = r?.messageSource
   const requestLabel = r?.requestNumber != null ? t('requestNo', { n: r.requestNumber }) : t('request')
   const position = [
@@ -74,17 +74,18 @@ export function Inspector({
   )
   const preview = (
     <div className="space-y-2">
-      {assistant?.reasoning && (
+      {r.reasoning && (
         <details className="border-l-2 pl-2 text-muted-foreground">
           <summary className="cursor-pointer">{t('reasoning')}</summary>
-          <Payload value={assistant.reasoning} />
+          <Payload value={r.reasoning} />
         </details>
       )}
-      <Payload value={assistant?.text || systemPrompt?.text || r?.preview} />
-      {assistant?.toolCalls?.map((call) => (
+      <Payload value={r.preview || r.result} />
+      {r.attachments?.length ? <Payload value={r.attachments} /> : null}
+      {r.calls?.map((call) => (
         <div key={call.callId}>{call.callId ? link(call.name || call.callId, () => call.callId && jump(call.callId)) : call.name}</div>
       ))}
-      {systemPrompt?.tools?.length ? <Payload value={systemPrompt.tools} /> : null}
+      {r.tools?.length ? <Payload value={r.tools} /> : null}
     </div>
   )
   const timing = (
@@ -101,13 +102,15 @@ export function Inspector({
   )
   const usage = r?.usage
   const sections: Record<string, ReactNode> = request ? {
-    options: <Payload value={options?.recorded ? options.value : null} />,
+    options: <Payload value={r.options} />,
     tokens: <Tokens usage={usage} />,
     timing,
+  } : kind === 'command' ? {
+    args: <Payload value={r.args} />, result: <Payload value={r.result} />, timing,
   } : isTool ? {
-    args: <Payload value={toolCall?.arguments ?? t('noArgs')} />,
-    result: <Payload value={toolCall?.result || toolCall?.error || t('noResult')} />,
-    schema: <Payload value={toolCall?.schemaAvailable ? t('unrecorded') : t('noSchema')} />,
+    args: <Payload value={r.args ?? t('noArgs')} />,
+    result: <Payload value={r.result || t('noResult')} />,
+    schema: <Payload value={r.schema ?? t('noSchema')} />,
     timing,
   } : { preview, ...(isAssistant && { timing }) }
   const panels: Record<string, ReactNode> = {
@@ -115,7 +118,7 @@ export function Inspector({
     ...(!request && source != null && {
       source: <details open><summary className="cursor-pointer">{t('source')}</summary><Payload value={source} /></details>,
     }),
-    ...(!request && { raw: <Payload value={raw?.payload} /> }),
+    ...(!request && { raw: <Payload value={r.frames.length === 1 ? r.frames[0] : r.frames} /> }),
   }
   const status = r?.status
   const fields = request ? {
@@ -124,7 +127,7 @@ export function Inspector({
   } : {
     ...(source != null && { source: link(typeof source.kind === 'string' ? source.kind : t('source'), () => setTab('source')) }),
     ...(isAssistant && { source: link(requestLabel, () => setRequest(true)) }),
-    ...(isTool && { hierarchy: parent && link(t('assistantMessage'), parent) }),
+    ...(isTool && { hierarchy: parent && link(t(kind === 'subtool' ? 'tool' : 'assistantMessage'), parent) }),
     status: status === 'failed' ? <span className="text-destructive">{t('failed')}</span>
       : status === 'completed' ? t('done') : status === 'waiting' || status === 'pending' ? t('waiting') : undefined,
     ...(isAssistant ? {
@@ -139,7 +142,7 @@ export function Inspector({
       <div className="flex items-center gap-2 px-3 py-1">
         {request ? <span className="font-mono text-xs">● {requestLabel}</span> :
           <span className={cn('rounded px-1.5 text-[10px] font-semibold leading-[19px]', tint(kind))}>{kind && t(kind)}</span>}
-        <span className="truncate font-mono text-[11px] text-muted-foreground">{kind === 'system' ? r?.label : position}</span>
+        <span className="truncate font-mono text-[11px] text-muted-foreground">{kind === 'system' ? t('system') : position}</span>
         <Button className="ml-auto" variant="ghost" size="icon" aria-label={t('close')} onClick={close}><X size={15} /></Button>
       </div>
       <Tabs className="flex min-h-0 flex-1 flex-col" value={tab} onValueChange={setTab}>

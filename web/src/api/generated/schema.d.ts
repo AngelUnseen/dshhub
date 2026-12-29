@@ -7628,6 +7628,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/dsh-sessions/{id}/event-stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["eventStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/dsh-sessions/{id}/conversation": {
         parameters: {
             query?: never;
@@ -12932,7 +12948,6 @@ export interface components {
             totalTokens?: number;
             sessionObjectKey?: string;
             archiveAvailable?: boolean;
-            warnings?: string[];
         };
         ApiResponseDshTrajectoryResponse: {
             /** Format: int32 */
@@ -13027,7 +13042,6 @@ export interface components {
             argumentsPreview?: string;
             resultPreview?: string;
             usage?: components["schemas"]["DshUsageResponse"];
-            cumulativeUsage?: components["schemas"]["DshUsageResponse"];
             model?: components["schemas"]["Route"];
             tool?: components["schemas"]["ToolInfo"];
             frameSeqs?: number[];
@@ -13169,6 +13183,32 @@ export interface components {
             step?: number;
             redacted?: boolean;
             payload?: components["schemas"]["JsonNode"];
+        };
+        ApiResponseDshEventStreamResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshEventStreamResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshEventStreamResponse: {
+            events?: components["schemas"]["DshSessionEvent"][];
+        };
+        DshSessionEvent: {
+            /** Format: int64 */
+            seq?: number;
+            type?: string;
+            /** Format: date-time */
+            time?: string;
+            data?: components["schemas"]["JsonNode"];
+            surfaceOp?: string;
         };
         ApiResponseDshConversationResponse: {
             /** Format: int32 */
@@ -26962,6 +27002,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseDshEventDetailResponse"];
+                };
+            };
+        };
+    };
+    eventStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshEventStreamResponse"];
                 };
             };
         };

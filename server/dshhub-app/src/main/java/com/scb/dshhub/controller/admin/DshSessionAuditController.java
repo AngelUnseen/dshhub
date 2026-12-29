@@ -9,6 +9,7 @@ import com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse;
 import com.scb.dshhub.dto.dshaudit.DshConversationResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventDetailResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventItemResponse;
+import com.scb.dshhub.dto.dshaudit.DshEventStreamResponse;
 import com.scb.dshhub.dto.dshaudit.DshReparseResponse;
 import com.scb.dshhub.dto.dshaudit.DshSessionDetailResponse;
 import com.scb.dshhub.dto.dshaudit.DshSessionListResponse;
@@ -111,6 +112,12 @@ public class DshSessionAuditController extends BaseApiController {
             @PathVariable Long id,
             @PathVariable String recordId) {
         return ok("response.success.read", service.recordDetail(id, recordId));
+    }
+
+    @GetMapping("/{id}/event-stream")
+    @RateLimit(category = "dsh-audit-read", authenticated = 120, anonymous = 0)
+    public ApiResponse<DshEventStreamResponse> eventStream(@PathVariable Long id) {
+        return ok("response.success.read", service.eventStream(id));
     }
 
     /** #7 原始事件列表。 */

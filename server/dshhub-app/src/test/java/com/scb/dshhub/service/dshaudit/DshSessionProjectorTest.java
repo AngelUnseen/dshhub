@@ -79,6 +79,13 @@ class DshSessionProjectorTest {
         assertThat(detail.raw().payload().path("type").asText()).isEqualTo("assistant/message");
 
         assertThat(projector.eventItems(parsed, "unknown/future-event", 0, 50)).hasSize(1);
+        var stream = projector.eventStream(parsed).events();
+        assertThat(stream).hasSize(parsed.events().size());
+        assertThat(stream.stream().map(e -> e.seq()).toList()).isSorted();
+        assertThat(stream.stream().filter(e -> e.seq() == 11).findFirst().orElseThrow().data().toString())
+                .contains(DshAuditRedactor.MASK).doesNotContain("tok123");
+        assertThat(parsed.events().stream().filter(e -> e.seq() == 11).findFirst().orElseThrow()
+                .data().toString()).contains("tok123");
         assertThat(projector.eventDetail(parsed, 11).payload().toString())
                 .contains(DshAuditRedactor.MASK).doesNotContain("tok123");
         assertThat(projector.recordDetail(parsed, "e-9999")).isNull();

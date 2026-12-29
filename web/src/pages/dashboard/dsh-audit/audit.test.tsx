@@ -8,7 +8,7 @@ import { base, listUrl } from './api'
 import { bounds } from './filters'
 import { DshAuditList } from './list'
 import { DshAuditDetail } from './detail'
-import { excerpt } from './trajectory'
+import { excerpt } from './trajectory-table'
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ id: '42' }),
@@ -32,6 +32,16 @@ const failed = {
   archiveAvailable: true,
   totalTokens: 12345,
   sessionObjectKey: 'private.zip',
+}
+const frame = (type: string, data: unknown = {}) => ({ type, data })
+const user = (text: string) => frame('user/message', { text, source: { kind: 'user' } })
+const assistant = (text: string) => frame('assistant/message', { message: { content: [{ type: 'text', text }] } })
+function mockStream(events: ReturnType<typeof frame>[]) {
+  request.mockImplementation(async (url) => {
+    if (url === path) return { ...failed, parseStatus: 'PARSED' }
+    if (url === path + '/event-stream') return { events }
+    return {}
+  })
 }
 function mount(role = 'AUDITOR') {
   const client = new QueryClient()
@@ -87,47 +97,32 @@ describe('session audit', () => {
     expect(await screen.findByText('Demo')).toBeTruthy()
     expect((screen.getByLabelText('search') as HTMLInputElement).value).toBe('')
   })
-  it('uses inclusive turn cursors and loads only the selected tool record', async () => {
-    request.mockImplementation(async (url) => {
-      if (url === path) return { ...failed, parseStatus: 'PARSED' }
-      if (String(url).endsWith('/records/e-7'))
-        return {
-          record: { type: 'tool' },
-          toolCall: { arguments: { file: 'test' }, result: 'ok' },
-          raw: { payload: { redacted: true } },
-        }
-      if (String(url).includes('/trajectory?'))
-        return {
-          turns: [{ turn: 5, records: [{ id: 'e-7', type: 'tool', tool: { name: 'read_file' } }] }],
-        }
-      if (String(url).includes('/conversation?')) {
-        const next = String(url).includes('fromTurn=6')
-        return { totalTurns: 2, turns: [{ turn: next ? 8 : 5, userMessage: { text: next ? 'second' : 'first' } }] }
-      }
-      return {}
-    })
+  it('shares one complete stream across chat, trajectory and raw inspection', async () => {
+    mockStream([
+      frame('turn/start', { turn: 5 }), user('first'), frame('turn/end'),
+      frame('turn/start', { turn: 8 }), user('second'), frame('tool/call', {
+        name: 'read_file', callId: 'c', arguments: { file: 'redacted' },
+      }), frame('turn/end'),
+    ])
     mount()
-    fireEvent.click(await screen.findByText('more'))
     await screen.findByText('second')
     expect(screen.getByText('first')).toBeTruthy()
+    expect(screen.queryByText('more')).toBeNull()
     fireEvent.click(screen.getByText('trajectory'))
     fireEvent.click(await screen.findByText('read_file'))
-    fireEvent.click(await screen.findByText('raw'))
-    expect(screen.getByText(/redacted/)).toBeTruthy()
+    fireEvent.click(await screen.findByRole('tab', { name: 'raw' }))
+    expect(screen.getByText(/"type": "tool\/call"/).textContent).toContain('redacted')
+    fireEvent.click(screen.getByText('conversation'))
+    expect(request.mock.calls.filter(([url]) => String(url).endsWith('/event-stream'))).toHaveLength(1)
+    expect(request.mock.calls.some(([url]) => /trajectory|conversation|turnLimit/.test(String(url)))).toBe(false)
   })
-  it('filters loaded records by source and navigates between a tool, its assistant and request', async () => {
-    const records = [
-      { id: 'u', type: 'user', turn: 1, preview: 'question', messageSource: { kind: 'editor' } },
-      { id: 'a', type: 'assistant', turn: 1, step: 1, preview: 'answer', requestNumber: 3 },
-      { id: 'b', type: 'tool', turn: 1, step: 1, tool: { name: 'read_file', callId: 'c' } },
-    ]
-    request.mockImplementation(async (url) => {
-      if (url === path) return { ...failed, parseStatus: 'PARSED' }
-      if (String(url).includes('/trajectory?')) return { turns: [{ turn: 1, records }] }
-      if (String(url).endsWith('/records/b')) return { record: records[2], toolCall: { result: 'found' } }
-      if (String(url).endsWith('/records/a')) return { record: records[1], assistant: { text: 'reply' } }
-      return {}
-    })
+  it('filters records by source and navigates between a tool, its assistant and request', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), frame('user/message', { text: 'question', source: { kind: 'editor' } }),
+      frame('step/start', { step: 1 }), frame('request/header', { options: { model: 'test-model' } }),
+      assistant('reply'), frame('tool/call', { callId: 'c', name: 'read_file' }),
+      frame('tool/result', { message: { source: { callId: 'c' }, content: 'found' } }),
+    ])
     mount()
     fireEvent.click(await screen.findByText('trajectory'))
     const search = await screen.findByRole('searchbox')
@@ -140,7 +135,7 @@ describe('session audit', () => {
     fireEvent.click(screen.getByText('showTools'))
     fireEvent.click(screen.getByText('read_file'))
     fireEvent.click(await screen.findByText('assistantMessage'))
-    await screen.findByText('reply')
+    await screen.findAllByText('reply')
     fireEvent.click(screen.getByText('requestNo'))
     expect(await screen.findByRole('tab', { name: 'options' })).toBeTruthy()
   })
@@ -166,32 +161,16 @@ describe('session audit', () => {
     await screen.findByText('PARSED')
     expect(request).toHaveBeenCalledWith(path + '/reparse', { method: 'POST', headers: { 'X-XSRF-TOKEN': 'test' } })
     await waitFor(() =>
-      expect(request.mock.calls.some(([url]) => String(url).includes('/conversation?'))).toBe(true),
+      expect(request.mock.calls.some(([url]) => String(url).includes('/event-stream'))).toBe(true),
     )
   })
   it('renders non-user triggers as notification cards instead of user bubbles', async () => {
-    request.mockImplementation(async (url) => {
-      if (url === path) return { ...failed, parseStatus: 'PARSED' }
-      if (String(url).includes('/conversation?'))
-        return {
-          turns: [
-            {
-              turn: 1,
-              trigger: { kind: 'job', label: 'job label', text: 'job body' },
-              userMessage: { text: 'job user message' },
-              assistantMessages: [{ content: [{ kind: 'text', text: 'job reply' }] }],
-            },
-            {
-              turn: 2,
-              trigger: { kind: 'user', label: '收到执行请求' },
-              userMessage: { text: 'user question' },
-              endReason: 'error',
-              assistantMessages: [{ content: [{ kind: 'text', text: 'partial reply' }] }],
-            },
-          ],
-        }
-      return {}
-    })
+    mockStream([
+      frame('turn/start', { turn: 1 }),
+      frame('user/message', { source: { kind: 'job', label: 'job label' }, text: 'job body' }),
+      assistant('job reply'), frame('turn/end'), frame('turn/start', { turn: 2 }),
+      user('user question'), assistant('partial reply'), frame('turn/end', { reason: { kind: 'error' } }),
+    ])
     mount()
     const trigger = await screen.findByRole('button', { name: /job label/ })
     expect(screen.queryByText('job user message')).toBeNull()
@@ -202,35 +181,53 @@ describe('session audit', () => {
     expect(screen.getByText('processFailed')).toBeTruthy()
   })
   it('renders stopped turns with neutral process row and collapsed process group like harness', async () => {
-    request.mockImplementation(async (url) => {
-      if (url === path) return { ...failed, parseStatus: 'PARSED' }
-      if (String(url).includes('/conversation?'))
-        return {
-          turns: [{
-            turn: 1,
-            userMessage: { text: '测试' },
-            endReason: 'aborted',
-            process: {
-              items: [
-                { label: '已执行命令', count: 1 },
-                { label: '已读取文件', count: 1 },
-              ],
-            },
-          }],
-        }
-      return {}
-    })
+    mockStream([
+      frame('turn/start', { turn: 1 }), user('测试'),
+      frame('tool/call', { callId: 'a', name: 'bash' }), frame('tool/call', { callId: 'b', name: 'read_file' }),
+      frame('turn/end', { reason: { kind: 'aborted' } }),
+    ])
     mount()
     const stopped = await screen.findByText('stopped')
     expect(stopped.className).not.toContain('text-destructive')
-    expect(stopped.closest('summary')?.className).toContain('border-b')
-    const group = screen.getByText('已执行命令并读取文件')
+    expect(stopped.closest('button')?.disabled).toBe(true)
+    const group = screen.getByText('activities.commands · activities.read')
     expect(group.closest('details')?.open).toBe(false)
-    expect(screen.getByText('已执行命令 ×1').closest('details')?.open).toBe(false)
+    expect(screen.getByText('bash').closest('details')?.open).toBe(false)
     fireEvent.click(group)
     expect(group.closest('details')?.open).toBe(true)
-    expect(screen.getByText('已执行命令 ×1')).toBeTruthy()
-    expect(screen.getByText('已读取文件 ×1')).toBeTruthy()
+    expect(screen.getByText('bash')).toBeTruthy()
+    expect(screen.getByText('read_file')).toBeTruthy()
+  })
+  it('keeps replies between process groups and opens usage without fetching the session again', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), user('investigate'),
+      frame('assistant/message', { usage: { outputTokens: 42 }, message: { content: [
+        { type: 'reasoning', text: 'check logs' }, { type: 'text', text: 'opening logs' },
+        { type: 'tool-call', name: 'read_file', id: 'a' },
+      ] } }),
+      frame('tool/call', { callId: 'a', name: 'read_file' }),
+      frame('tool/result', { message: { toolCallId: 'a', isError: true, content: 'missing log' } }),
+      assistant('no logs'), frame('turn/end'),
+    ])
+    mount()
+    await screen.findByText('opening logs')
+    expect(screen.getByText('no logs')).toBeTruthy()
+    expect(screen.queryByText('activities.thinking')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /completed/ }))
+    const rows = ['activities.thinking', 'opening logs', 'activities.read', 'no logs'].map(label => screen.getByText(label))
+    rows.slice(1).forEach((row, i) => {
+      expect(rows[i].compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+    fireEvent.click(rows[2])
+    fireEvent.click(screen.getByText('read_file'))
+    expect(screen.getByText('missing log').closest('details')?.open).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /completed/ }))
+    expect(screen.queryByText('read_file')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /tokens 42 tok/ }))
+    expect(await screen.findByRole('dialog', { name: 'tokens' })).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(request.mock.calls.filter(([url]) => url === path)).toHaveLength(1)
   })
   it('retries the projection without re-auditing detail and encodes attachment paths', async () => {
     let reads = 0
@@ -243,21 +240,19 @@ describe('session audit', () => {
           items: [{ entryPath: 'media/a & b#1', fileName: 'test', kind: 'MEDIA', sizeBytes: 100 }],
         }
       if (++reads === 1) throw new Error()
-      return {
-        turns: [
-          {
-            turn: 0,
-            userMessage: { text: 'question' },
-            assistantMessages: [{ content: [{ kind: 'text', text: 'reply' }] }],
-          },
-        ],
-      }
+      return { events: [
+        frame('turn/start', { turn: 0 }), user('question'),
+        { ...frame('step/start', { step: 1 }), time: '2026-01-01T00:00:00Z' },
+        { ...assistant('reply'), time: '2026-01-01T00:00:01Z' }, frame('turn/end'),
+      ] }
     })
     mount()
     fireEvent.click(await screen.findByText('retry'))
     await screen.findByText('reply')
-    fireEvent.click(screen.getByRole('button', { name: 'stats' }))
+    fireEvent.click(screen.getByRole('button', { name: 'scale' }))
     expect(screen.getByText('llm')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'turn' }))
     expect(screen.getByRole('tooltip').textContent).toContain('reply')
     expect(request.mock.calls.filter(([url]) => url === path)).toHaveLength(1)
