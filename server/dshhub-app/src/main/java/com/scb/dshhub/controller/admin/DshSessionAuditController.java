@@ -19,9 +19,13 @@ import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.dshaudit.DshArchiveReader;
 import com.scb.dshhub.service.dshaudit.DshSessionAuditAppService;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.FilterInputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -33,7 +37,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /**
  * 会话审计只读查询与下载接口 #2–#12：仅 AUDITOR / SUPER_ADMIN 可用，不对 API Token 开放。
@@ -148,7 +151,7 @@ public class DshSessionAuditController extends BaseApiController {
     /** #10 附件下载。 */
     @GetMapping("/{id}/attachments/download")
     @RateLimit(category = "dsh-audit-download", authenticated = 30, anonymous = 0)
-    public ResponseEntity<StreamingResponseBody> downloadAttachment(
+    public ResponseEntity<InputStreamResource> downloadAttachment(
             @PathVariable Long id,
             @RequestParam String entryPath,
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -161,33 +164,44 @@ public class DshSessionAuditController extends BaseApiController {
                 .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"" + fileName + "\"")
-                .body(out -> {
-                    try (DshArchiveReader.AttachmentStream stream = attachment;
-                         InputStream in = stream.open()) {
-                        in.transferTo(out);
-                    }
-                });
+                .body(attachmentBody(attachment));
     }
 
     /** #11 归档包下载。 */
     @GetMapping("/{id}/archive")
     @RateLimit(category = "dsh-audit-download", authenticated = 30, anonymous = 0)
-    public ResponseEntity<StreamingResponseBody> downloadArchive(
+    public ResponseEntity<InputStreamResource> downloadArchive(
             @PathVariable Long id,
             @AuthenticationPrincipal PlatformPrincipal principal,
             HttpServletRequest request) {
         InputStream archive = service.downloadArchive(id, principal.userId(),
                 AuditRequestContext.from(request));
         return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .contentType(MediaType.parseMediaType("application/zip"))
                 .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "attachment; filename=\"dsh-session-" + service.safeSessionId(id) + ".zip\"")
-                .body(out -> {
-                    try (InputStream in = archive) {
-                        in.transferTo(out);
+                .body(new InputStreamResource(archive));
+    }
+
+    // 物化响应：公共请求日志过滤器会缓存同步响应体，StreamingResponseBody 会被截断。
+    private InputStreamResource attachmentBody(DshArchiveReader.AttachmentStream attachment) {
+        try {
+            InputStream opened = attachment.open();
+            return new InputStreamResource(new FilterInputStream(opened) {
+                @Override
+                public void close() throws IOException {
+                    try {
+                        super.close();
+                    } finally {
+                        attachment.close();
                     }
-                });
+                }
+            });
+        } catch (IOException e) {
+            attachment.close();
+            throw new UncheckedIOException("Unable to open attachment", e);
+        }
     }
 
     /** #12 重算核心字段（仅 SUPER_ADMIN）。 */

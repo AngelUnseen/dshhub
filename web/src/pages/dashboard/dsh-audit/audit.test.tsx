@@ -169,6 +169,38 @@ describe('session audit', () => {
       expect(request.mock.calls.some(([url]) => String(url).includes('/conversation?'))).toBe(true),
     )
   })
+  it('renders non-user triggers as notification cards instead of user bubbles', async () => {
+    request.mockImplementation(async (url) => {
+      if (url === path) return { ...failed, parseStatus: 'PARSED' }
+      if (String(url).includes('/conversation?'))
+        return {
+          turns: [
+            {
+              turn: 1,
+              trigger: { kind: 'job', label: 'job label', text: 'job body' },
+              userMessage: { text: 'job user message' },
+              assistantMessages: [{ content: [{ kind: 'text', text: 'job reply' }] }],
+            },
+            {
+              turn: 2,
+              trigger: { kind: 'user', label: '收到执行请求' },
+              userMessage: { text: 'user question' },
+              endReason: 'error',
+              assistantMessages: [{ content: [{ kind: 'text', text: 'partial reply' }] }],
+            },
+          ],
+        }
+      return {}
+    })
+    mount()
+    const trigger = await screen.findByRole('button', { name: /job label/ })
+    expect(screen.queryByText('job user message')).toBeNull()
+    fireEvent.click(trigger)
+    expect(screen.getByText('notify')).toBeTruthy()
+    expect(screen.getByText('job body')).toBeTruthy()
+    expect(screen.getByText('user question')).toBeTruthy()
+    expect(screen.getByText('processFailed')).toBeTruthy()
+  })
   it('retries the projection without re-auditing detail and encodes attachment paths', async () => {
     let reads = 0
     request.mockImplementation(async (url) => {

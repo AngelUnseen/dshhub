@@ -1,10 +1,97 @@
 import { useState } from 'react'
-import { ChevronDown, Clock, Database, Gauge, ScrollText, Wrench } from 'lucide-react'
+import {
+  ChevronDown,
+  Clock,
+  Database,
+  Gauge,
+  GitBranch,
+  Globe,
+  Inbox,
+  Layers,
+  Package,
+  Play,
+  ScrollText,
+  Send,
+  Target,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react'
 import Markdown from 'react-markdown'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { useConversation, type ChatTurn, type Schema } from './api'
 import { date, duration, Feedback, Metrics, num, Tokens, useLabels } from './common'
+
+const TRIGGER_ICONS: Record<string, LucideIcon> = {
+  continue: Play,
+  retry: Play,
+  request: Layers,
+  context: Layers,
+  goal: Target,
+  agent: Send,
+  team: Send,
+  subagent: Users,
+  'subagent-settled': Users,
+  github: GitBranch,
+  webhook: Globe,
+  schedule: Clock,
+  job: Clock,
+  'tool-jobs': Clock,
+  plugin: Package,
+  'cordis-host-runner': Package,
+}
+
+function TriggerCard({ turn }: { turn: ChatTurn }) {
+  const t = useLabels()
+  const [open, setOpen] = useState(false)
+  const trigger = turn.trigger
+  const text = trigger?.text || turn.userMessage?.text || ''
+  const Icon = TRIGGER_ICONS[trigger?.kind ?? 'request'] ?? Inbox
+  return (
+    <section className="rounded-xl border bg-card transition-colors hover:bg-muted/40">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-[13px] text-muted-foreground hover:text-foreground"
+      >
+        <Icon size={14} className="shrink-0" />
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{trigger?.label || t('context')}</span>
+        <time className="flex-none text-[11.5px] tabular-nums">{date(trigger?.time || turn.startedAt)}</time>
+        <ChevronDown size={13} className={cn('shrink-0 transition-transform', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="px-3.5 pb-3 pl-[38px]">
+          <p className="mb-2 text-xs text-foreground/80">{t('notify')}</p>
+          <div className="max-h-60 overflow-auto whitespace-pre-wrap text-xs leading-relaxed [overflow-wrap:anywhere]">
+            {text || t('notifyEmpty')}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function processTitle(items: NonNullable<ChatTurn['process']>['items']) {
+  const list = items ?? []
+  const ranked = [...list].sort((a, b) => (b.count || 1) - (a.count || 1))
+  const labels: string[] = []
+  for (const item of ranked) {
+    const label = String(item.label ?? '').trim()
+    if (label && !labels.includes(label) && labels.length < 3) labels.push(label)
+  }
+  if (!labels.length) return '已完成分析'
+  if (labels.length === 1) return labels[0]
+  const lowerFirst = (value: string) => value.charAt(0).toLowerCase() + value.slice(1)
+  if (labels.length === 2) {
+    const [a, b] = labels
+    const shared = a.startsWith('已') && b.startsWith('已')
+    return a + '并' + lowerFirst(shared ? b.slice(1) : b)
+  }
+  return [labels[0], lowerFirst(labels[1]), lowerFirst(labels[2])].join('，') +
+    (ranked.length > 3 || list.length > 3 ? '等' : '')
+}
 
 function Summary({ stats: s, usage: u }: Schema['DshConversationResponse']) {
   const t = useLabels()
@@ -93,53 +180,71 @@ function Message({ part }: { part: Schema['DshConversationContent'] }) {
 function Round({ turn }: { turn: ChatTurn }) {
   const t = useLabels()
   const messages = turn.assistantMessages ?? []
-  const failed =
-    /fail|interrupt|abort|cancel|error/i.test(turn.endReason ?? '') ||
-    messages.some((m) => m.status === 'interrupted')
-  const final = messages.at(-1)?.content?.filter((part) => part.kind === 'text')
+  const stopped = turn.endReason === 'aborted' || turn.endReason === 'interrupted'
+  const failed = turn.endReason === 'error'
+  const fixed = stopped || failed
+  const final = fixed ? undefined : messages.at(-1)?.content?.filter((part) => part.kind === 'text')
   const process = messages.flatMap(
-    (m, index) => m.content?.filter((part) => index < messages.length - 1 || part.kind !== 'text') ?? [],
+    (m, index) => m.content?.filter((part) => fixed || index < messages.length - 1 || part.kind !== 'text') ?? [],
   )
   const user = turn.userMessage
+  const trigger = turn.trigger
+  const human = trigger ? trigger.kind === 'user' : Boolean(user)
+  const [open, setOpen] = useState(fixed)
+  const items = turn.process?.items ?? []
+  const canFold = !fixed && (messages.length > (final?.length ? 1 : 0) || messages.some((m) => m.content?.some((part) => part.kind === 'reasoning')) || items.length > 0)
+  const folded = !canFold || open
+  const summary = stopped ? t('stopped') : failed ? t('processFailed') : `${t('completed')} ${duration(turn.process?.durationMs || turn.durationMs)}`
   return (
     <article id={'turn-' + turn.turn} className="scroll-mt-20 space-y-5 pb-10 text-[15px] [overflow-wrap:anywhere]">
-      {user ? (
+      {human ? (
         <div className="ml-auto max-w-[85%] sm:max-w-[70%]">
           <div className="ml-auto w-fit whitespace-pre-wrap rounded-xl bg-info/10 px-3.5 py-2.5">
-            {user.text}
-            {user.attachments?.map((a, i) => (
+            {user?.text || trigger?.text}
+            {user?.attachments?.map((a, i) => (
               <div key={i} className="text-xs">
                 {a.name}
               </div>
             ))}
           </div>
-          <p className="mt-1 text-right text-xs text-muted-foreground">{date(user.time || turn.startedAt)}</p>
+          <p className="mt-1 text-right text-xs text-muted-foreground">{date(user?.time || trigger?.time || turn.startedAt)}</p>
         </div>
       ) : (
-        <div className="rounded-lg border p-3">
-          {turn.trigger?.label || t('context')} {turn.trigger?.text}
-        </div>
+        <TriggerCard turn={turn} />
       )}
-      <details open={failed} className="space-y-3 text-sm text-muted-foreground">
-        <summary onClick={(event) => { if (failed) event.preventDefault() }}
-          aria-disabled={failed} className={cn('text-[13px]', failed ? 'list-none text-destructive' : 'cursor-pointer')}>
-          {t(failed ? 'interrupted' : 'completed')} · {duration(turn.process?.durationMs || turn.durationMs)}
+      <details
+        open={folded}
+        onToggle={(event) => { if (canFold) setOpen(event.currentTarget.open) }}
+        className="space-y-3 text-sm text-muted-foreground"
+      >
+        <summary
+          onClick={(event) => { if (!canFold) event.preventDefault() }}
+          aria-disabled={!canFold}
+          className={cn('flex items-center gap-1 text-[13px]', fixed ? 'list-none text-destructive' : 'cursor-pointer')}
+        >
+          {summary}
+          {canFold && <ChevronDown size={14} className={cn('shrink-0 transition-transform', folded && 'rotate-180')} />}
         </summary>
-        {!!turn.process?.items?.length && <div className="divide-y divide-dashed border-y py-1 sm:pl-5">
-          {turn.process.items.map((item, i) => (
-            <div key={i} className={cn('flex items-center gap-2 py-1.5 text-xs', item.status === 'FAILED' && 'text-destructive')}>
-              <Wrench size={12} className="shrink-0" />
-              <span className="min-w-0">{item.label} {item.count != null && '×' + item.count}</span>
-              <span className="truncate font-mono" title={item.target}>{item.target}</span>
-              {item.status === 'FAILED' && <span>{t('failed')}</span>}
-              <span className="ml-auto whitespace-nowrap">{duration(item.durationMs)}</span>
+        {(!!items.length || !!process.length) && <div className="space-y-3 sm:pl-5">
+          {!!items.length && <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">{processTitle(items)}</p>
+            <div className="divide-y divide-dashed border-y py-1">
+              {items.map((item, i) => (
+                <div key={i} className={cn('flex items-center gap-2 py-1.5 text-xs', item.status === 'FAILED' && 'text-destructive')}>
+                  <Wrench size={12} className="shrink-0" />
+                  <span className="min-w-0">{item.label} {item.count != null && '×' + item.count}</span>
+                  <span className="truncate font-mono" title={item.target}>{item.target}</span>
+                  {item.status === 'FAILED' && <span>{t('failed')}</span>}
+                  <span className="ml-auto whitespace-nowrap">{duration(item.durationMs)}</span>
+                </div>
+              ))}
             </div>
+          </div>}
+          {process.map((part, i) => (
+            <Message key={i} part={part} />
           ))}
         </div>}
-        {process.map((part, i) => (
-          <Message key={i} part={part} />
-        ))}
-        {!process.length && !turn.process?.items?.length && t('unrecorded')}
+        {!process.length && !items.length && t('unrecorded')}
       </details>
       {final?.map((part, i) => (
         <Message key={i} part={part} />
@@ -187,8 +292,9 @@ export function Conversation({ path }: { path: string }) {
         <nav aria-label={t('navigate')} className="sticky top-24 max-h-[70vh] overflow-auto py-2">
           {turns.map((turn, i) => {
             const answer = turn.assistantMessages?.at(-1)?.content?.find((part) => part.kind === 'text')
+            const trigger = turn.trigger
             const preview = [
-              turn.userMessage?.text || turn.trigger?.label,
+              trigger && trigger.kind !== 'user' ? trigger.label || '' : (turn.userMessage?.text || (trigger?.kind === 'user' ? trigger.text : '')),
               answer?.kind === 'text' ? answer.text : undefined,
             ]
               .map((s) => s?.replace(/\s+/g, ' ').slice(0, 120))

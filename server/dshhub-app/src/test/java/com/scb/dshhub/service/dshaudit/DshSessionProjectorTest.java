@@ -84,6 +84,143 @@ class DshSessionProjectorTest {
         assertThat(projector.recordDetail(parsed, "e-9999")).isNull();
     }
 
+    @Test
+    void foldsV4FramesWithoutMutatingTheArchiveOrLosingRequestContext() {
+        List<DshArchiveReader.DshEvent> events = List.of(
+                event(1, "turn/start", 100, "{\"turn\":1}"),
+                event(2, "step/start", 120, "{\"turn\":1,\"step\":1}"),
+                event(3, "system/message", 122, """
+                        {"turn":1,"step":1,"message":{"content":[{"type":"text","text":"System Bearer secret123"}]}}
+                        """),
+                event(4, "user/message", 123, """
+                        {"source":{"kind":"user"},"content":[{"type":"text","text":"question"}]}
+                        """),
+                event(5, "user/message", 124, """
+                        {"source":{"kind":"runtime-context"},"content":[{"type":"text","text":"context"}]}
+                        """),
+                event(6, "request/header", 125, """
+                        {"header":{"tools":[{"name":"read_file"}],"options":{"model":"m","apiKey":"secret123"}}}
+                        """),
+                event(7, "assistant/message", 220, """
+                        {"turn":1,"step":1,"usage":{"inputTokens":10,"outputTokens":4},
+                         "stream":[{"type":"chunk","time":121},{"type":"reasoning-chunks","time0":130,
+                                    "texts":["","","first"],"dt":[2,3]}],
+                         "message":{"content":[{"type":"reasoning","text":"a"},{"type":"reasoning","text":"b"},
+                         {"type":"text","text":"answer"},{"type":"tool-call","id":"call","name":"read_file",
+                         "arguments":{"file":"a","password":"secret123"}}]}}
+                        """),
+                event(8, "tool/call", 225, """
+                        {"turn":1,"step":1,"name":"read_file","callId":"call","arguments":{"file":"a"}}
+                        """),
+                event(9, "tool/result", 250, """
+                        {"turn":1,"step":1,"message":{"toolCallId":"call","isError":false,
+                         "content":[{"type":"text","text":"file content"}]}}
+                        """),
+                event(10, "step/end", 251, "{\"turn\":1,\"step\":1}"),
+                event(11, "turn/end", 253, "{\"turn\":1}"),
+                event(12, "user/message", 260, "{\"content\":[]}"),
+                event(13, "turn/start", 300, "{\"turn\":5}"),
+                event(14, "step/start", 320, "{\"turn\":5,\"step\":1}"),
+                event(15, "assistant/message", 420, """
+                        {"turn":5,"step":1,"stream":[{"type":"tool-call-chunks","time0":360,"args":["x"]}],
+                         "usage":{"outputTokens":5},"message":{"content":[{"type":"text","text":"second"}]}}
+                        """),
+                event(16, "step/end", 425, "{\"turn\":5,\"step\":1}"));
+        var parsed = new DshArchiveReader.ParsedSession("key", json("{}"), events, "session", Instant.EPOCH);
+        var conversation = projector.conversation(parsed, 1, 1);
+        assertThat(conversation.hasMore()).isTrue();
+        assertThat(conversation.stats()).isEqualTo(new DshSessionStatsResponse(2, 2, 200, 25, 55, 2, 145, 9));
+        var turn = conversation.turns().get(0);
+        assertThat(turn.userMessage().text()).isEqualTo("question");
+        assertThat(turn.process().items().get(0).count()).isEqualTo(1);
+        var message = turn.assistantMessages().get(0);
+        assertThat(message.ttftMs()).isEqualTo(15);
+        assertThat(message.decodeMs()).isEqualTo(85);
+        var call = (DshConversationResponse.ToolCallContent) message.content().get(3);
+        assertThat(call.callId()).isEqualTo("call");
+        assertThat(call.arguments()).contains("file").doesNotContain("secret123");
+        assertThat(call.durationMs()).isEqualTo(25);
+        assertThat(call.resultPreview()).isEqualTo("file content");
+
+        var trajectory = projector.trajectory(parsed, 1, 1);
+        assertThat(trajectory.hasMore()).isTrue();
+        var rows = trajectory.turns().get(0).records();
+        assertThat(rows).extracting(DshTrajectoryResponse.Record::type)
+                .containsExactly("system", "user", "context", "assistant", "tool");
+        assertThat(rows.get(1).preview()).isEqualTo("question");
+        assertThat(rows.get(2).turn()).isEqualTo(1);
+        assertThat(rows.get(3).preview()).isEqualTo("answer");
+        assertThat(rows.get(4).requestNumber()).isEqualTo(1);
+        assertThat(rows.get(4).frameSeqs()).containsExactly(8L, 9L);
+        assertThat(rows.get(4).durationMs()).isEqualTo(25);
+        var system = projector.recordDetail(parsed, "e-3").systemPrompt();
+        assertThat(system.text()).contains(DshAuditRedactor.MASK).doesNotContain("secret123");
+        assertThat(system.tools()).containsExactly("read_file");
+        var detail = projector.recordDetail(parsed, "e-7");
+        assertThat(detail.record()).isEqualTo(rows.get(3));
+        assertThat(detail.assistant().reasoning()).isEqualTo("ab");
+        assertThat(detail.assistant().toolCalls()).containsExactly(call);
+        assertThat(detail.options().recorded()).isTrue();
+        assertThat(detail.options().value().toString()).contains("model").doesNotContain("secret123");
+        assertThat(projector.recordDetail(parsed, "e-12")).isNull();
+
+        var next = projector.trajectory(parsed, 5, 1);
+        assertThat(next.hasMore()).isFalse();
+        var second = projector.recordDetail(parsed, "e-15");
+        assertThat(second.record()).isEqualTo(next.turns().get(0).records().get(0));
+        assertThat(second.record().requestNumber()).isEqualTo(2);
+        assertThat(second.record().cumulativeUsage().totalTokens()).isEqualTo(19);
+        assertThat(second.options().recorded()).isFalse();
+        assertThat(events.get(3).data().has("turn")).isFalse();
+    }
+
+    @Test
+    void keepsTurnBoundsFollowUpLabelsAndMissingUsageAligned() {
+        List<DshArchiveReader.DshEvent> events = List.of(
+                event(1, "turn/start", 100, "{\"turn\":1}"),
+                event(2, "step/start", 120, "{\"turn\":1,\"step\":1}"),
+                event(3, "user/message", 125, """
+                        {"source":{"kind":"tool-jobs"},"content":[{"type":"text","text":"job done"}]}
+                        """),
+                event(4, "user/message", 130, """
+                        {"source":{"kind":"user"},"content":[{"type":"text","text":"follow up"}]}
+                        """),
+                event(5, "assistant/message", 140, """
+                        {"turn":1,"step":1,"message":{"content":[{"type":"text","text":"reply"}]}}
+                        """),
+                event(6, "step/end", 150, "{\"turn\":1,\"step\":1}"),
+                event(7, "turn/end", 160, "{\"turn\":1,\"reason\":{\"kind\":\"completed\"}}"),
+                event(8, "turn/start", 200, "{\"turn\":2}"),
+                event(9, "step/start", 210, "{\"turn\":2,\"step\":1}"),
+                event(10, "workspace/changes", 220, "{\"turn\":1}"),
+                event(11, "assistant/message", 230, """
+                        {"turn":2,"step":1,"usage":{"outputTokens":5},
+                         "message":{"content":[{"type":"text","text":"second"}]}}
+                        """),
+                event(12, "step/end", 240, "{\"turn\":2,\"step\":1}"),
+                event(13, "turn/end", 250, "{\"turn\":2,\"reason\":{\"kind\":\"completed\"}}"));
+        var parsed = new DshArchiveReader.ParsedSession("key", json("{}"), events, "session", Instant.EPOCH);
+
+        var conversation = projector.conversation(parsed, 1, 10);
+        var first = conversation.turns().get(0);
+        assertThat(first.trigger().kind()).isEqualTo("job");
+        assertThat(first.trigger().label()).isEqualTo("后台任务状态更新");
+        assertThat(first.userMessage().text()).isEqualTo("follow up");
+        assertThat(first.endedAt()).isEqualTo(Instant.ofEpochMilli(160));
+        assertThat(first.durationMs()).isEqualTo(60);
+        assertThat(first.assistantMessages().get(0).usage()).isNull();
+        assertThat(first.assistantMessages().get(0).decodeMs()).isNull();
+        assertThat(conversation.turns().get(1).endedAt()).isEqualTo(Instant.ofEpochMilli(250));
+        assertThat(conversation.turns().get(1).durationMs()).isEqualTo(50);
+        assertThat(conversation.turns().get(1).assistantMessages().get(0).usage().outputTokens()).isEqualTo(5);
+
+        var rows = projector.trajectory(parsed, 1, 10).turns().get(0).records();
+        assertThat(rows).extracting(DshTrajectoryResponse.Record::label)
+                .containsExactly("后台任务通知", "用户追加消息", "助手消息");
+        assertThat(rows.get(2).usage()).isNull();
+        assertThat(rows.get(2).decodeMs()).isNull();
+    }
+
     private DshArchiveReader.ParsedSession sample() {
         JsonNode header = json("""
                 {"type":"session","version":4,"id":"sess-1","createdAt":1700000000000}

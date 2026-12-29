@@ -24,7 +24,7 @@ public class DshAuditRedactor {
             "(?i)\\b(password|passwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|token)\\b"
                     + "\\s*([\"']?[:=][\"']?)\\s*(\"[^\"]*\"|'[^']*'|[^\\s,;}\\]]+)");
     private static final Pattern SENSITIVE_FIELD = Pattern.compile(
-            "(?i).*(password|passwd|secret|api[_-]?key|token|authorization|cookie).*");
+            "(?i)(?:.*(password|passwd|secret|api[_-]?key|authorization|cookie)|[a-z0-9_-]*token)");
 
     public String redact(String text) {
         if (text == null || text.isEmpty()) {
@@ -47,8 +47,11 @@ public class DshAuditRedactor {
 
     /** 返回脱敏后的深拷贝，不修改输入节点（缓存中的事件必须保持不可变）。 */
     public JsonNode redact(JsonNode node) {
-        if (node == null || node.isNull() || node.isValueNode()) {
-            return node == null || node.isNull() ? node : JsonNodeFactory.instance.textNode(redact(node.asText()));
+        if (node == null || node.isNull()) {
+            return node;
+        }
+        if (node.isTextual()) {
+            return JsonNodeFactory.instance.textNode(redact(node.asText()));
         }
         if (node.isArray()) {
             ArrayNode copy = JsonNodeFactory.instance.arrayNode();
