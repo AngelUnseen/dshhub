@@ -3,7 +3,6 @@ import { Check, X, Download } from 'lucide-react'
 import { ApiError, buildApiUrl } from '@/api/client'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { TableHead, TableHeader, TableRow } from '@/shared/ui/table'
-import { Pagination } from '@/shared/components/pagination'
 import { toLocalDateTimeInputValue } from '@/shared/lib/date-time'
 import { cn } from '@/shared/lib/utils'
 import type { Usage } from './api'
@@ -92,11 +91,17 @@ export function Columns({ names }: { names: string[] }) {
 
 export function Pages({ page, total = 0, change }: { page: number; total?: number; change: (n: number) => void }) {
   const t = useLabels()
+  const { t: label } = useTranslation()
+  const count = Math.ceil(total / 20)
   if (!total) return null
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       {t('range', { start: page * 20 + 1, end: Math.min(total, (page + 1) * 20), total })}
-      <Pagination compact page={page} totalPages={Math.ceil(total / 20)} onPageChange={change} />
+      <nav aria-label={label('pagination.label')} className="flex flex-wrap items-center gap-1.5">
+        <span aria-live="polite">{label('pagination.pageIndicator', { page: page + 1, total: count })}</span>
+        <Button size="sm" variant="outline" disabled={!page} onClick={() => change(page - 1)}>{label('pagination.prev')}</Button>
+        <Button size="sm" variant="outline" disabled={page + 1 >= count} onClick={() => change(page + 1)}>{label('pagination.next')}</Button>
+      </nav>
     </div>
   )
 }
@@ -105,7 +110,7 @@ export function DownloadLink({ path, entry }: { path: string; entry?: string }) 
   const t = useLabels()
   const url = path + (entry ? '/attachments/download?' + new URLSearchParams({ entryPath: entry }) : '/archive')
   return (
-    <a download href={buildApiUrl(url)} className={buttonVariants(entry ? { variant: 'outline', size: 'sm' } : {})}>
+    <a download href={buildApiUrl(url)} className={buttonVariants(entry ? { variant: 'outline', size: 'xs' } : {})}>
       <Download size={14} />
       {t(entry ? 'download' : 'archive')}
     </a>
@@ -115,11 +120,11 @@ export function DownloadLink({ path, entry }: { path: string; entry?: string }) 
 export function Metrics({ values }: { values: Record<string, string | number | undefined> }) {
   const t = useLabels()
   return (
-    <dl className="grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-3 text-xs sm:grid-cols-3">
+    <dl className="space-y-1 text-xs">
       {Object.entries(values).map(([key, value]) => (
-        <div key={key}>
+        <div key={key} className="flex items-baseline justify-between gap-3 leading-5">
           <dt className="text-muted-foreground">{t(key)}</dt>
-          <dd className="break-words font-medium tabular-nums">{value ?? t('unrecorded')}</dd>
+          <dd className="min-w-0 break-words text-right font-medium tabular-nums text-foreground">{value ?? t('unrecorded')}</dd>
         </div>
       ))}
     </dl>
@@ -128,7 +133,7 @@ export function Metrics({ values }: { values: Record<string, string | number | u
 
 export function Tokens({ usage }: { usage?: Usage }) {
   const t = useLabels()
-  if (!usage?.totalTokens) return <span>{t('unrecorded')}</span>
+  if (usage?.totalTokens == null) return <span>{t('unrecorded')}</span>
   return (
     <Metrics
       values={{

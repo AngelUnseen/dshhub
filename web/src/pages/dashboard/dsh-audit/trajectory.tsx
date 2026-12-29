@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Clock, Search, Minus, Plus } from 'lucide-react'
+import { Input } from '@/shared/ui/input'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
 import { useTurns, type Entry, type Schema } from './api'
@@ -22,19 +24,43 @@ export function Trajectory({ path }: { path: string }) {
   const [timed, setTimed] = useState(false)
   const [range, setRange] = useState<Selection>(null)
   const [collapsed, setCollapsed] = useState<number[]>([])
-  const [hideTools, setHideTools] = useState(false)
+  const [folded, setFolded] = useState<string[]>([])
+  const [search, setSearch] = useState('')
+  const [request, setRequest] = useState(false)
   const [selected, setSelected] = useState<string>()
-  const [width, setWidth] = useState(40)
+  const [width, setWidth] = useState(38)
   if (!query.data) return <Feedback parsing error={query.error} retry={() => query.refetch()} />
   const turns = query.data.pages.flatMap((page) => page.turns ?? [])
   const rows = turns.flatMap((turn) => turn.records ?? [])
   const indices = new Map(rows.map((row, index) => [row.id, index]))
   const canTime = rows.some((row) => !!row.durationMs)
+  const needle = search.trim().toLowerCase()
+  const groups = new Map<Entry, Entry>()
+  for (const turn of turns) {
+    let owner: Entry | undefined
+    for (const row of turn.records ?? []) {
+      if (row.type !== 'tool') owner = row.type === 'assistant' ? row : undefined
+      else if (owner && (row.step == null || owner.step == null || row.step === owner.step)) groups.set(row, owner)
+    }
+  }
+
+  const selectedRow = rows.find((row) => row.id === selected)
+  const parent = selectedRow && groups.get(selectedRow)
+  const matches = rows.filter((row) => !needle || [
+    row.label, row.preview, row.tool?.name, row.argumentsPreview, row.resultPreview, JSON.stringify(row.messageSource),
+  ].join(' ').toLowerCase().includes(needle))
+  const visible = new Set(matches)
+  const owners = new Set<Entry>()
+  for (const [tool, owner] of groups) {
+    if (visible.has(tool) && visible.has(owner)) owners.add(owner)
+  }
   function locate(row: Entry) {
+    setRequest(false)
+    setSearch('')
     setSelected(row.id)
     setCollapsed([])
-    setHideTools(false)
-    requestAnimationFrame(() => document.getElementById('entry-' + row.id)?.scrollIntoView({ block: 'center' }))
+    setFolded([])
+    requestAnimationFrame(() => document.getElementById('entry-' + row.id)?.scrollIntoView?.({ block: 'center' }))
   }
   return (
     <div
@@ -45,16 +71,16 @@ export function Trajectory({ path }: { path: string }) {
         }
       }}
     >
-      <div className="flex flex-wrap items-center gap-1 py-1">
+      <div className="flex flex-wrap items-center gap-1 px-1.5 py-1 text-muted-foreground">
         <Button
           size="xs"
           variant={timed ? 'secondary' : 'ghost'}
           disabled={!canTime}
+          title={!canTime ? t('unrecorded') : undefined}
           aria-pressed={timed}
           onClick={() => setTimed(!timed)}
         >
-          {t('timing')}
-          {!canTime && ' · ' + t('unrecorded')}
+          <Clock size={12} />{t('length')}
         </Button>
         <Button
           size="xs"
@@ -62,11 +88,20 @@ export function Trajectory({ path }: { path: string }) {
           aria-pressed={!!collapsed.length}
           onClick={() => setCollapsed(collapsed.length ? [] : turns.map((_, i) => i))}
         >
+          {collapsed.length ? <Plus size={12} /> : <Minus size={12} />}
           {t(collapsed.length ? 'expand' : 'collapse')}
         </Button>
-        <Button size="xs" variant="ghost" aria-pressed={hideTools} onClick={() => setHideTools(!hideTools)}>
-          {t(hideTools ? 'showTools' : 'hideTools')}
+        <Button size="xs" variant="ghost" disabled={!owners.size} aria-pressed={!!folded.length}
+          onClick={() => setFolded(folded.length ? [] : Array.from(owners).flatMap(row => row.id ? [row.id] : []))}>
+          {folded.length ? <Plus size={12} /> : <Minus size={12} />}
+          {t(folded.length ? 'showTools' : 'hideTools')}
         </Button>
+        <label className="relative ml-auto w-48 max-w-full">
+          <Search size={13} className="absolute left-2 top-1/2 -translate-y-1/2" />
+          <Input type="search" className="h-7 bg-muted/40 pl-7 text-xs" value={search}
+            placeholder={t('searchRows')} aria-label={t('searchRows')}
+            onChange={(e) => { setSearch(e.target.value); setCollapsed([]); setFolded([]); setSelected(undefined) }} />
+        </label>
         {range && (
           <Button variant="outline" size="xs" onClick={() => setRange(null)}>
             {t('clear')}
@@ -78,10 +113,11 @@ export function Trajectory({ path }: { path: string }) {
         className={cn('grid min-w-0', selected && 'min-[1281px]:grid-cols-[minmax(0,1fr)_6px_var(--inspector)]')}
         style={{ '--inspector': width + '%' } as React.CSSProperties}
       >
-        <div className="max-h-[70vh] min-w-0 overflow-auto text-xs">
-          {!rows.length && <p className="p-6 text-center">{t('empty')}</p>}
+        <div className={cn('h-[68vh] min-w-0 overflow-auto text-[13px]', selected && 'max-[1280px]:h-[32vh]')}>
+          {!matches.length && <p className="p-6 text-center">{t('empty')}</p>}
           {turns.map((turn, i) => {
-            const records = turn.records ?? []
+            const records = turn.records?.filter(row => visible.has(row)) ?? []
+            if (!records.length) return null
             const first = records.find((row) => row.type !== 'system') ?? records[0]
             if (collapsed.includes(i))
               return (
@@ -90,7 +126,7 @@ export function Trajectory({ path }: { path: string }) {
                   className="block h-[30px] w-full truncate bg-muted/50 px-2 text-left"
                   onClick={() => setCollapsed(collapsed.filter((n) => n !== i))}
                 >
-                  ▸ {t('turn', { n: i + 1 })} · {excerpt(first?.preview)}
+                  ▸ {t('turn', { n: turn.turn ?? i + 1 })} · {excerpt(first?.preview)}
                 </button>
               )
             return (
@@ -98,43 +134,60 @@ export function Trajectory({ path }: { path: string }) {
                 {records.map((row) => {
                   const index = indices.get(row.id) ?? 0
                   const tool = row.type === 'tool'
-                  if (tool && hideTools) return null
+                  const owner = groups.get(row)
+                  if (owner?.id && folded.includes(owner.id)) return null
+                  const isFolded = !!row.id && folded.includes(row.id)
                   return (
-                    <button
-                      id={'entry-' + row.id}
-                      key={row.id}
-                      aria-pressed={row.id === selected}
-                      onDoubleClick={() => setCollapsed([...collapsed, i])}
-                      onClick={() => setSelected(row.id)}
-                      className={cn(
-                        'flex h-[30px] w-full items-center gap-2 px-1 text-left hover:bg-muted focus-visible:outline-offset-[-2px]',
-                        row.id === selected && 'bg-info/10',
-                        range && (index < range[0] || index > range[1]) && 'opacity-40',
+                    <div key={row.id} className="relative">
+                      {row.type === 'assistant' && (
+                        <button aria-label={row.requestNumber != null ? t('requestNo', { n: row.requestNumber }) : t('request')}
+                          className="absolute left-0 top-0 z-10 flex h-[30px] w-7 items-center justify-center text-muted-foreground hover:text-info"
+                          onClick={() => { setSelected(row.id); setRequest(true) }}>
+                          <span className="h-[5px] w-[5px] rounded-full bg-current" />
+                        </button>
                       )}
-                    >
-                      <span className="w-7 shrink-0 text-center text-muted-foreground">
-                        {row === first ? i + 1 : '·'}
-                      </span>
-                      <span className={cn('shrink-0 rounded px-1', tint(row.type))}>{row.type && t(row.type)}</span>
-                      {tool ? (
-                        <>
-                          <span className="flex-1 truncate font-mono">
-                            <b>{row.tool?.name}</b> {excerpt(row.argumentsPreview)}
-                          </span>
-                          <span
-                            className={cn(
-                              'flex-1 truncate font-mono',
-                              row.status === 'failed' && 'text-destructive',
-                            )}
-                          >
-                            → {excerpt(row.resultPreview) || t('unrecorded')}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="flex-1 truncate">{excerpt(row.preview) || row.label}</span>
-                      )}
-                      {timed && <span>{duration(row.durationMs)}</span>}
-                    </button>
+                      <button
+                        id={'entry-' + row.id}
+                        aria-pressed={row.id === selected}
+                        onDoubleClick={() => {
+                          if (row === first) setCollapsed([...collapsed, i])
+                          else if (row.id && owners.has(row)) setFolded(isFolded ? folded.filter(id => id !== row.id) : [...folded, row.id])
+                        }}
+                        onClick={() => {
+                          if (isFolded) setFolded(folded.filter(id => id !== row.id))
+                          setRequest(false)
+                          setSelected(row.id)
+                        }}
+                        className={cn(
+                          'flex h-[30px] w-full items-center gap-2 px-1 text-left hover:bg-muted focus-visible:outline-offset-[-2px]',
+                          row.id === selected && 'bg-info/10 shadow-[inset_2px_0_0_currentColor] shadow-info',
+                          range && (index < range[0] || index > range[1]) && 'opacity-40',
+                        )}
+                      >
+                        <span className="w-8 shrink-0 self-start truncate text-[10px] text-muted-foreground">
+                          {row === first ? t('turn', { n: turn.turn ?? i + 1 }) : ''}
+                        </span>
+                        <span className={cn('shrink-0 rounded px-1.5 text-[10px] font-semibold leading-[19px]', tint(row.type))}>{row.type && t(row.type)}</span>
+                        {tool ? (
+                          <>
+                            <span className="flex-1 truncate font-mono">
+                              <b>{row.tool?.name}</b> {excerpt(row.argumentsPreview)}
+                            </span>
+                            <span
+                              className={cn(
+                                'flex-1 truncate font-mono',
+                                row.status === 'failed' && 'text-destructive',
+                              )}
+                            >
+                              → {excerpt(row.resultPreview) || t('unrecorded')}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="flex-1 truncate">{isFolded && '▸ '}{row.type === 'system' ? row.label : excerpt(row.preview) || row.label}</span>
+                        )}
+                        {timed && <span>{duration(row.durationMs)}</span>}
+                      </button>
+                    </div>
                   )
                 })}
               </div>
@@ -156,7 +209,7 @@ export function Trajectory({ path }: { path: string }) {
             aria-valuemax={70}
             aria-valuenow={width}
             className="hidden cursor-col-resize touch-none hover:bg-info/30 min-[1281px]:block"
-            onDoubleClick={() => setWidth(40)}
+            onDoubleClick={() => setWidth(38)}
             onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
             onPointerMove={(e) => {
               if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
@@ -173,11 +226,14 @@ export function Trajectory({ path }: { path: string }) {
         {selected && (
           <Inspector
             path={path}
-            key={selected}
+            key={selected + (request ? ':request' : ':record')}
+            request={request}
+            setRequest={setRequest}
+            parent={parent ? () => locate(parent) : undefined}
             id={selected}
             close={() => setSelected(undefined)}
             jump={(id) => {
-              const row = rows.find((r) => r.tool?.callId === id)
+              const row = rows.find((r) => r.tool?.callId === id && r.turn === selectedRow?.turn)
               if (row) locate(row)
             }}
           />

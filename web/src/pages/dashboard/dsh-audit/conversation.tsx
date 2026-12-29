@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { ChevronDown, Clock, Database, Gauge, ScrollText, Wrench } from 'lucide-react'
 import Markdown from 'react-markdown'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
@@ -10,32 +12,49 @@ function Summary({ stats: s, usage: u }: Schema['DshConversationResponse']) {
   const rate = input && u?.cacheReadTokens != null ? ((100 * u.cacheReadTokens) / input).toFixed(1) + '%' : '—'
   const speed = s?.decodeMs && s.decodeTokens ? ((1000 * s.decodeTokens) / s.decodeMs).toFixed(1) + ' tok/s' : '—'
   const latency = s?.ttftSteps && s.ttftMs ? duration(Math.round(s.ttftMs / s.ttftSteps)) : '—'
+  const [open, setOpen] = useState(false)
+  const scale = t('scale', { turns: num(s?.turns), steps: num(s?.steps) })
   return (
-    <details className="space-y-2 py-4 text-xs text-muted-foreground">
-      <summary className="flex cursor-pointer flex-wrap justify-center gap-x-4 gap-y-2">
-        <span>
-          {t('scale', { turns: num(s?.turns), steps: num(s?.steps) })} · {speed}
-        </span>
-        <span>
-          {u?.totalTokens ? num(u.totalTokens) + ' tok' : '—'} · {t('hit')} {rate}
-        </span>
-        <span>
-          {t('ttft')} {latency}
-        </span>
-        <span>{t('stats')} ⌄</span>
-      </summary>
-      <Metrics
-        values={{
-          llm: duration(s?.llmMs),
-          tool: duration(s?.toolMs),
-          decode: duration(s?.decodeMs),
-          ttft: duration(s?.ttftMs),
-          ttftSteps: s?.ttftSteps,
-          decodeTokens: s?.decodeTokens,
-        }}
-      />
-      <Tokens usage={u} />
-    </details>
+    <div className="py-4 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 tabular-nums [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5">
+        <span><Gauge size={13} />{scale} · {speed}</span>
+        <span><Database size={13} />{u?.totalTokens != null ? num(u.totalTokens) + ' tok' : '—'} · {t('hit')} {rate}</span>
+        <span><Clock size={13} />{t('ttft')} {latency}</span>
+        <Button size="xs" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <ScrollText size={13} />{t('stats')}<ChevronDown size={12} className={open ? 'rotate-180' : ''} />
+        </Button>
+      </div>
+      {open && (
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <section className="min-w-0 rounded-xl border bg-card px-4 py-3 shadow-sm">
+            <h3 className="mb-2 flex items-center gap-1.5 border-b pb-2 font-medium text-foreground">
+              <Database size={14} />{t('tokens')}<span className="ml-auto">{num(u?.totalTokens)} tok</span>
+            </h3>
+            <Metrics values={{
+              hit: rate,
+              input: num(u?.uncachedInputTokens),
+              cacheRead: num(u?.cacheReadTokens),
+              cacheWrite: num(u?.cacheWriteTokens),
+              output: num(u?.outputTokens),
+              reasoning: num(u?.reasoningTokens),
+            }} />
+          </section>
+          <section className="min-w-0 rounded-xl border bg-card px-4 py-3 shadow-sm">
+            <h3 className="mb-2 flex items-center gap-1.5 border-b pb-2 font-medium text-foreground">
+              <Gauge size={14} />{t('stats')}<span className="ml-auto">{scale}</span>
+            </h3>
+            <Metrics values={{
+              llm: duration(s?.llmMs),
+              tool: duration(s?.toolMs),
+              ttft: latency,
+              speed,
+              decode: duration(s?.decodeMs),
+              decodeTokens: num(s?.decodeTokens),
+            }} />
+          </section>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -59,7 +78,7 @@ function Message({ part }: { part: Schema['DshConversationContent'] }) {
   if (part.kind !== 'tool-call') return null
   return (
     <details>
-      <summary className="cursor-pointer font-mono">
+      <summary className="cursor-pointer rounded-lg border px-3 py-2 font-mono text-xs">
         {part.name} · {duration(part.durationMs)}
       </summary>
       <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded bg-muted p-3">
@@ -83,10 +102,10 @@ function Round({ turn }: { turn: ChatTurn }) {
   )
   const user = turn.userMessage
   return (
-    <article id={'turn-' + turn.turn} className="scroll-mt-20 space-y-4 pb-10 text-sm [overflow-wrap:anywhere]">
+    <article id={'turn-' + turn.turn} className="scroll-mt-20 space-y-5 pb-10 text-[15px] [overflow-wrap:anywhere]">
       {user ? (
         <div className="ml-auto max-w-[85%] sm:max-w-[70%]">
-          <div className="ml-auto w-fit whitespace-pre-wrap rounded-xl bg-info/10 px-4 py-3">
+          <div className="ml-auto w-fit whitespace-pre-wrap rounded-xl bg-info/10 px-3.5 py-2.5">
             {user.text}
             {user.attachments?.map((a, i) => (
               <div key={i} className="text-xs">
@@ -101,15 +120,22 @@ function Round({ turn }: { turn: ChatTurn }) {
           {turn.trigger?.label || t('context')} {turn.trigger?.text}
         </div>
       )}
-      <details open={failed} className="space-y-2 text-sm text-muted-foreground">
-        <summary className={cn('cursor-pointer', failed && 'text-destructive')}>
+      <details open={failed} className="space-y-3 text-sm text-muted-foreground">
+        <summary onClick={(event) => { if (failed) event.preventDefault() }}
+          aria-disabled={failed} className={cn('text-[13px]', failed ? 'list-none text-destructive' : 'cursor-pointer')}>
           {t(failed ? 'interrupted' : 'completed')} · {duration(turn.process?.durationMs || turn.durationMs)}
         </summary>
-        {turn.process?.items?.map((item, i) => (
-          <div key={i} className={cn('text-xs', item.status === 'FAILED' && 'text-destructive')}>
-            {item.label} {item.target} × {item.count} · {duration(item.durationMs)}
-          </div>
-        ))}
+        {!!turn.process?.items?.length && <div className="divide-y divide-dashed border-y py-1 sm:pl-5">
+          {turn.process.items.map((item, i) => (
+            <div key={i} className={cn('flex items-center gap-2 py-1.5 text-xs', item.status === 'FAILED' && 'text-destructive')}>
+              <Wrench size={12} className="shrink-0" />
+              <span className="min-w-0">{item.label} {item.count != null && '×' + item.count}</span>
+              <span className="truncate font-mono" title={item.target}>{item.target}</span>
+              {item.status === 'FAILED' && <span>{t('failed')}</span>}
+              <span className="ml-auto whitespace-nowrap">{duration(item.durationMs)}</span>
+            </div>
+          ))}
+        </div>}
         {process.map((part, i) => (
           <Message key={i} part={part} />
         ))}
@@ -118,15 +144,15 @@ function Round({ turn }: { turn: ChatTurn }) {
       {final?.map((part, i) => (
         <Message key={i} part={part} />
       ))}
-      <details className="space-y-2 text-xs text-muted-foreground">
-        <summary className="cursor-pointer">
-          {t('tokens')} {turn.usage?.totalTokens ? num(turn.usage.totalTokens) + ' tok' : '—'}
-          <span className="float-right">
+      <details className="space-y-2 border-t pt-2 text-xs text-muted-foreground">
+        <summary className="flex cursor-pointer flex-wrap items-center gap-2">
+          <Database size={13} />{t('tokens')} {turn.usage?.totalTokens != null ? num(turn.usage.totalTokens) + ' tok' : '—'}
+          <span className="ml-auto">
             {t('output')} {num(turn.usage?.outputTokens)} · {t('hit')}{' '}
             {turn.cacheHitPercent == null ? '—' : turn.cacheHitPercent + '%'}
           </span>
         </summary>
-        <Tokens usage={turn.usage} />
+        <div className="rounded-xl border p-4 shadow-sm"><Tokens usage={turn.usage} /></div>
         {turn.routes?.map((route) => [route.provider, route.model].join('/')).join(' · ')}
       </details>
     </article>
@@ -136,11 +162,16 @@ function Round({ turn }: { turn: ChatTurn }) {
 export function Conversation({ path }: { path: string }) {
   const t = useLabels()
   const query = useConversation(path)
+  const [tip, setTip] = useState<{ text: string; top: number; right: number } | null>(null)
+  function showPreview(button: HTMLElement, text: string) {
+    const rect = button.getBoundingClientRect()
+    setTip({ text, top: Math.max(8, Math.min(rect.top, window.innerHeight - 180)), right: window.innerWidth - rect.left + 6 })
+  }
   if (!query.data) return <Feedback parsing error={query.error} retry={() => query.refetch()} />
   const turns = query.data.pages.flatMap((page) => page.turns ?? [])
   return (
-    <div className="flex min-w-0 items-start gap-2">
-      <div className="mx-auto min-w-0 max-w-[748px] flex-1">
+    <div className="relative min-w-0 pr-6 min-[1100px]:pr-0">
+      <div className="mx-auto min-w-0 max-w-[748px]">
         <Summary {...query.data.pages[0]} />
         {!turns.length && <p className="text-center">{t('empty')}</p>}
         {turns.map((turn) => (
@@ -152,28 +183,41 @@ export function Conversation({ path }: { path: string }) {
           </Button>
         )}
       </div>
-      <nav aria-label={t('navigate')} className="sticky top-24 max-h-[70vh] overflow-auto">
-        {turns.map((turn, i) => {
-          const answer = turn.assistantMessages?.at(-1)?.content?.find((part) => part.kind === 'text')
-          const preview = [
-            turn.userMessage?.text || turn.trigger?.label,
-            answer?.kind === 'text' ? answer.text : undefined,
-          ]
-            .map((s) => s?.slice(0, 120))
-            .join('\n')
-          return (
-            <button
-              key={turn.turn}
-              aria-label={t('turn', { n: i + 1 })}
-              title={preview}
-              className="group block w-7 py-1"
-              onClick={() => document.getElementById('turn-' + turn.turn)?.scrollIntoView()}
-            >
-              <span className="ml-auto block h-px w-3 bg-muted-foreground/50 group-hover:w-6 group-hover:bg-foreground" />
-            </button>
-          )
-        })}
-      </nav>
+      <div className="absolute inset-y-0 right-0 w-6">
+        <nav aria-label={t('navigate')} className="sticky top-24 max-h-[70vh] overflow-auto py-2">
+          {turns.map((turn, i) => {
+            const answer = turn.assistantMessages?.at(-1)?.content?.find((part) => part.kind === 'text')
+            const preview = [
+              turn.userMessage?.text || turn.trigger?.label,
+              answer?.kind === 'text' ? answer.text : undefined,
+            ]
+              .map((s) => s?.replace(/\s+/g, ' ').slice(0, 120))
+              .join('\n')
+            return (
+              <button
+                key={turn.turn}
+                aria-label={t('turn', { n: turn.turn ?? i + 1 })}
+                onMouseEnter={(e) => showPreview(e.currentTarget, preview)}
+                onMouseLeave={() => setTip(null)}
+                onFocus={(e) => showPreview(e.currentTarget, preview)}
+                onBlur={() => setTip(null)}
+                onKeyDown={(e) => { if (e.key === 'Escape') setTip(null) }}
+                className="group block w-full py-1.5"
+                onClick={() => { setTip(null); document.getElementById('turn-' + turn.turn)?.scrollIntoView() }}
+              >
+                <span className="ml-auto block h-px w-3 bg-muted-foreground/50 group-hover:w-6 group-hover:bg-foreground" />
+              </button>
+            )
+          })}
+        </nav>
+        {tip && (
+          <div role="tooltip" className="pointer-events-none fixed z-50 max-h-40 w-72 max-w-[65vw] overflow-hidden rounded-lg border bg-popover p-3 text-xs text-popover-foreground shadow-md [overflow-wrap:anywhere]"
+            style={{ top: tip.top, right: tip.right }}>
+            <p className="line-clamp-2 font-medium">{tip.text.split('\n')[0]}</p>
+            <p className="mt-2 line-clamp-4 text-muted-foreground">{tip.text.split('\n').slice(1).join(' ')}</p>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

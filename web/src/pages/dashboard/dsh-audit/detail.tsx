@@ -34,10 +34,11 @@ function Header({ item, path }: { item: Detail; path: string }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h1 className="break-all text-[27px] font-semibold" title={!item.title ? t('fallback') : undefined}>
+          <h1 className="break-all text-xl font-semibold sm:text-2xl" title={!item.title ? t('fallback') : undefined}>
             {item.displayTitle || item.sessionId}
           </h1>
           <State status={item.parseStatus} />
+          {!item.title && <span className="text-xs text-muted-foreground">{t('fallback')}</span>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -59,11 +60,11 @@ function Header({ item, path }: { item: Detail; path: string }) {
         </div>
       </div>
       {copyError && <div role="alert">{t('copyError')}</div>}
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border text-sm min-[901px]:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border/60 text-[13px] min-[901px]:grid-cols-4">
         {Object.entries(values).map(([key, value]) => (
-          <div key={key} className="bg-card p-4 last:col-span-2">
-            <dt className="mb-1 text-xs text-muted-foreground">{t(key)}</dt>
-            <dd className={key === 'id' ? 'break-all font-mono text-xs' : 'break-words [overflow-wrap:anywhere]'}>
+          <div key={key} className="min-h-[62px] min-w-0 bg-card px-4 py-3 last:col-span-2">
+            <dt className="mb-0.5 text-xs text-muted-foreground">{t(key)}</dt>
+            <dd className={key === 'id' ? 'break-all font-mono text-xs' : 'break-words font-medium [overflow-wrap:anywhere]'}>
               {value || '—'}
             </dd>
           </div>
@@ -170,7 +171,7 @@ function Session({ path }: { path: string }) {
     <>
       <Header item={item} path={path} />
       <Tabs defaultValue="conversation">
-        <TabsList className="w-full justify-start [&>button[aria-selected=true]]:border-info [&>button[aria-selected=true]]:text-info">
+        <TabsList className="w-full justify-start gap-7 overflow-x-auto [&>button[aria-selected=true]]:border-info [&>button[aria-selected=true]]:text-info">
           {['conversation', 'trajectory', 'attachments'].map((tab) => (
             <TabsTrigger key={tab} value={tab}>
               {t(tab)}

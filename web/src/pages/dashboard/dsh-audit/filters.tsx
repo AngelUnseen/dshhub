@@ -30,7 +30,7 @@ function Picker({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
-        <Button type="button" variant="outline" className="max-w-full justify-between">
+        <Button type="button" variant="outline" className="min-w-32 max-w-full justify-between">
           <span className="truncate">{label}</span>
           <ChevronDown size={14} />
         </Button>
@@ -57,7 +57,7 @@ function Dates({ current, set }: { current: Range; set: (range: Range) => void }
   const invalid = !!(start && end && start > end)
   return (
     <>
-      {['hour', 'today', 'day', 'week', 'anyTime'].map((preset) => (
+      {['anyTime', 'hour', 'today', 'day', 'week'].map((preset) => (
         <Popover.Close asChild key={preset}>
           <Button
             variant={current.preset === preset ? 'secondary' : 'ghost'}
@@ -68,6 +68,7 @@ function Dates({ current, set }: { current: Range; set: (range: Range) => void }
           </Button>
         </Popover.Close>
       ))}
+      <div className="border-t pt-2 text-xs text-muted-foreground">{t('customRange')}</div>
       <label>
         {t('start')}
         <Input
@@ -86,11 +87,16 @@ function Dates({ current, set }: { current: Range; set: (range: Range) => void }
           {t('invalid')}
         </span>
       )}
-      <Popover.Close asChild>
-        <Button disabled={invalid} onClick={() => set(start || end ? { preset: 'custom', start, end } : all)}>
-          {t('apply')}
-        </Button>
-      </Popover.Close>
+      <div className="flex justify-between border-t pt-2">
+        <Popover.Close asChild>
+          <Button size="sm" variant="ghost" onClick={() => set(all)}>{t('clearDates')}</Button>
+        </Popover.Close>
+        <Popover.Close asChild>
+          <Button size="sm" disabled={invalid} onClick={() => set(start || end ? { preset: 'custom', start, end } : all)}>
+            {t('apply')}
+          </Button>
+        </Popover.Close>
+      </div>
     </>
   )
 }
@@ -151,7 +157,7 @@ function Users({ ids, set }: { ids: string[]; set: (ids: string[]) => void }) {
   )
 }
 
-export function Filters({ apply }: { apply: (filter: Filter) => void }) {
+export function Filters({ apply, id }: { id: string; apply: (filter: Filter) => void }) {
   const t = useLabels()
   const [q, setQ] = useState('')
   const [ids, setIds] = useState<string[]>([])
@@ -159,6 +165,7 @@ export function Filters({ apply }: { apply: (filter: Filter) => void }) {
   const [range, setRange] = useState<Range>(all)
   return (
     <form
+      id={id}
       className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault()
@@ -189,7 +196,7 @@ export function Filters({ apply }: { apply: (filter: Filter) => void }) {
         value={status || 'anyStatus'}
         onValueChange={(value) => setStatus(value === 'anyStatus' ? '' : value)}
       >
-        <SelectTrigger className="w-auto min-w-24" aria-label={t('status')}>
+        <SelectTrigger className="w-auto min-w-[108px]" aria-label={t('status')}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

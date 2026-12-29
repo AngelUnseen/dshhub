@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fetchJson } from '@/api/client'
 import { base, listUrl } from './api'
 import { bounds } from './filters'
+import { DshAuditList } from './list'
 import { DshAuditDetail } from './detail'
 import { excerpt } from './trajectory'
 
@@ -69,6 +70,23 @@ describe('audit filters', () => {
 })
 
 describe('session audit', () => {
+  it('keeps only the view link on each row and clears an empty search', async () => {
+    request.mockImplementation(async (url) => String(url).includes('q=none')
+      ? { items: [], total: 0 }
+      : { items: [{ id: 42, displayTitle: 'Demo', sessionId: 'external' }], total: 1 })
+    const client = new QueryClient()
+    client.setQueryData(['auth', 'me'], { userId: 'u', platformRoles: ['AUDITOR'] })
+    render(<QueryClientProvider client={client}><DshAuditList /></QueryClientProvider>)
+    const title = await screen.findByText('Demo')
+    expect(title.closest('a')).toBeNull()
+    expect(title.closest('tr')?.querySelectorAll('a,button')).toHaveLength(1)
+    expect(screen.getByText('view').closest('a')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('search'), { target: { value: 'none' } })
+    fireEvent.click(screen.getByText('query'))
+    fireEvent.click(await screen.findByText('clearFilters'))
+    expect(await screen.findByText('Demo')).toBeTruthy()
+    expect((screen.getByLabelText('search') as HTMLInputElement).value).toBe('')
+  })
   it('uses inclusive turn cursors and loads only the selected tool record', async () => {
     request.mockImplementation(async (url) => {
       if (url === path) return { ...failed, parseStatus: 'PARSED' }
@@ -96,6 +114,35 @@ describe('session audit', () => {
     fireEvent.click(await screen.findByText('read_file'))
     fireEvent.click(await screen.findByText('raw'))
     expect(screen.getByText(/redacted/)).toBeTruthy()
+  })
+  it('filters loaded records by source and navigates between a tool, its assistant and request', async () => {
+    const records = [
+      { id: 'u', type: 'user', turn: 1, preview: 'question', messageSource: { kind: 'editor' } },
+      { id: 'a', type: 'assistant', turn: 1, step: 1, preview: 'answer', requestNumber: 3 },
+      { id: 'b', type: 'tool', turn: 1, step: 1, tool: { name: 'read_file', callId: 'c' } },
+    ]
+    request.mockImplementation(async (url) => {
+      if (url === path) return { ...failed, parseStatus: 'PARSED' }
+      if (String(url).includes('/trajectory?')) return { turns: [{ turn: 1, records }] }
+      if (String(url).endsWith('/records/b')) return { record: records[2], toolCall: { result: 'found' } }
+      if (String(url).endsWith('/records/a')) return { record: records[1], assistant: { text: 'reply' } }
+      return {}
+    })
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    const search = await screen.findByRole('searchbox')
+    fireEvent.change(search, { target: { value: 'editor' } })
+    expect(screen.getByText('question')).toBeTruthy()
+    expect(screen.queryByText('read_file')).toBeNull()
+    fireEvent.change(search, { target: { value: '' } })
+    fireEvent.click(screen.getByText('hideTools'))
+    expect(screen.queryByText('read_file')).toBeNull()
+    fireEvent.click(screen.getByText('showTools'))
+    fireEvent.click(screen.getByText('read_file'))
+    fireEvent.click(await screen.findByText('assistantMessage'))
+    await screen.findByText('reply')
+    fireEvent.click(screen.getByText('requestNo'))
+    expect(await screen.findByRole('tab', { name: 'options' })).toBeTruthy()
   })
   it('retains archive access without exposing keys, reparse or untrusted usage to auditors', async () => {
     request.mockResolvedValue(failed)
@@ -146,6 +193,10 @@ describe('session audit', () => {
     mount()
     fireEvent.click(await screen.findByText('retry'))
     await screen.findByText('reply')
+    fireEvent.click(screen.getByRole('button', { name: 'stats' }))
+    expect(screen.getByText('llm')).toBeTruthy()
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'turn' }))
+    expect(screen.getByRole('tooltip').textContent).toContain('reply')
     expect(request.mock.calls.filter(([url]) => url === path)).toHaveLength(1)
     fireEvent.click(screen.getByText('attachments'))
     expect(await screen.findByText('missingFiles')).toBeTruthy()
