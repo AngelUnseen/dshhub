@@ -101,6 +101,7 @@ function ProcessActivity({ part }: { part: Schema['DshConversationContent'] }) {
         <ChevronRight size={14} className="shrink-0 group-open/part:rotate-90" />
         <span className="shrink-0">{tool ? tool.name || t('tool') : t('reasoning')}</span>
         <span className="min-w-0 flex-1 truncate text-xs">{preview}</span>
+        {tool?.status === 'interrupted' && <span>{t('interrupted')}</span>}
         {failed && <span className="text-destructive">{t('failed')}</span>}
         {tool?.durationMs != null && <span className="whitespace-nowrap text-xs">{duration(tool.durationMs)}</span>}
       </summary>
@@ -187,7 +188,7 @@ function TurnProcessNodeView({ turn, open, canFold, toggle }: {
   const t = useLabels()
   if (!turn.endReason) return null
   const stopped = turn.endReason === 'aborted' || turn.endReason === 'interrupted'
-  const summary = stopped ? t('stopped') : turn.endReason === 'error' ? t('processFailed')
+  const summary = turn.endReason === 'max-tokens' ? t('tokenLimit') : stopped ? t('stopped') : turn.endReason === 'error' ? t('processFailed')
     : `${t('completed')} ${duration(turn.durationMs)}`
   return (
     <button type="button" disabled={!canFold} aria-expanded={canFold ? open : undefined} onClick={toggle}
@@ -224,6 +225,7 @@ export const ChatFlow = memo(function ChatFlow({ turn, rows }: { turn: ChatTurn;
           : open && <ChatGroupSeat key={i} row={row} />)}
         {!rows.length && <p className="text-muted-foreground">{t('unrecorded')}</p>}
       </div>
+      {turn.failure && <p className="mt-2 whitespace-pre-wrap text-destructive">{turn.failure}</p>}
       {turn.usage && <div className="mt-1 flex min-h-7 items-center gap-2">
         <TurnUsagePanel turn={turn} />
       </div>}

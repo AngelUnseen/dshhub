@@ -180,6 +180,20 @@ describe('session audit', () => {
     expect(screen.getByText('user question')).toBeTruthy()
     expect(screen.getByText('processFailed')).toBeTruthy()
   })
+  it('warns on token truncation and exposes failed requests even without a reply', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), frame('step/start', { step: 1 }), assistant('partial'),
+      frame('step/end'), frame('turn/end', { reason: { kind: 'max-tokens' } }),
+      frame('turn/start', { turn: 2 }), frame('step/start', { step: 1 }), frame('step/end'),
+      frame('turn/end', { reason: { kind: 'error', error: { code: 'E1', message: 'failed request' } } }),
+    ])
+    mount()
+    expect(await screen.findByText('tokenLimit')).toBeTruthy()
+    expect(screen.getByText('E1 · failed request')).toBeTruthy()
+    fireEvent.click(screen.getByText('trajectory'))
+    fireEvent.click(screen.getAllByRole('button', { name: 'requestNo' }).at(-1)!)
+    expect(await screen.findByRole('tab', { name: 'options' })).toBeTruthy()
+  })
   it('renders stopped turns with neutral process row and collapsed process group like harness', async () => {
     mockStream([
       frame('turn/start', { turn: 1 }), user('测试'),
@@ -200,14 +214,16 @@ describe('session audit', () => {
   })
   it('keeps replies between process groups and opens usage without fetching the session again', async () => {
     mockStream([
-      frame('turn/start', { turn: 1 }), user('investigate'),
-      frame('assistant/message', { usage: { outputTokens: 42 }, message: { content: [
+      frame('turn/start', { turn: 1 }), user('investigate'), frame('step/start', { step: 1 }),
+      frame('assistant/message', { usage: { inputTokens: 0, outputTokens: 42, totalTokens: 42 }, message: { content: [
         { type: 'reasoning', text: 'check logs' }, { type: 'text', text: 'opening logs' },
         { type: 'tool-call', name: 'read_file', id: 'a' },
       ] } }),
       frame('tool/call', { callId: 'a', name: 'read_file' }),
       frame('tool/result', { message: { toolCallId: 'a', isError: true, content: 'missing log' } }),
-      assistant('no logs'), frame('turn/end'),
+      frame('step/end'), frame('step/start', { step: 2 }),
+      frame('assistant/message', { text: 'no logs', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } }),
+      frame('step/end'), frame('turn/end'),
     ])
     mount()
     await screen.findByText('opening logs')

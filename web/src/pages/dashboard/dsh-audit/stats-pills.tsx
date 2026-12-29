@@ -33,7 +33,7 @@ function StatPill({ icon: Icon, title, label, children }: {
 
 export function StatsPills({ stats: s, usage: u }: SessionSnapshot) {
   const t = useLabels()
-  const input = (u?.uncachedInputTokens ?? 0) + (u?.cacheReadTokens ?? 0) + (u?.cacheWriteTokens ?? 0)
+  const input = (u.totalTokens ?? 0) - (u.outputTokens ?? 0)
   const rate = input && u?.cacheReadTokens != null ? ((100 * u.cacheReadTokens) / input).toFixed(1) + '%' : null
   const speed = s?.decodeMs && s.decodeTokens ? ((1000 * s.decodeTokens) / s.decodeMs).toFixed(1) + ' tok/s' : null
   const latency = s?.ttftSteps && s.ttftMs ? duration(Math.round(s.ttftMs / s.ttftSteps)) : '—'

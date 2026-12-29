@@ -49,7 +49,8 @@ export function conversationFlow(turn: ChatTurn) {
       }
     } else if (entry.type === 'tool') {
       parts.push({ kind: 'tool-call', ...entry.tool, arguments: display(entry.args),
-        resultPreview: entry.result, durationMs: entry.durationMs, status: entry.status === 'failed' ? 'FAILED' : entry.status })
+        resultPreview: entry.result, error: entry.failure !== entry.result ? entry.failure : undefined,
+        durationMs: entry.durationMs, status: entry.status === 'failed' ? 'FAILED' : entry.status })
     } else if (entry.type !== 'system' && entry.type !== 'subtool' && !entry.compactedBy) {
       flush()
       rows.push({ kind: 'node', entry })

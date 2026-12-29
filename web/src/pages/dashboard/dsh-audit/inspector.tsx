@@ -121,15 +121,17 @@ export function Inspector({
     ...(!request && { raw: <Payload value={r.frames.length === 1 ? r.frames[0] : r.frames} /> }),
   }
   const status = r?.status
+  const stateLabel = status === 'max-tokens' ? t('tokenLimit') : status === 'interrupted' ? t('interrupted')
+    : status === 'failed' ? t('failed') : status === 'completed' ? t('done') : t('waiting')
   const fields = request ? {
+    status: stateLabel,
     model: r?.model?.model,
     assistant: link(t('message'), () => setRequest(false)),
   } : {
     ...(source != null && { source: link(typeof source.kind === 'string' ? source.kind : t('source'), () => setTab('source')) }),
     ...(isAssistant && { source: link(requestLabel, () => setRequest(true)) }),
     ...(isTool && { hierarchy: parent && link(t(kind === 'subtool' ? 'tool' : 'assistantMessage'), parent) }),
-    status: status === 'failed' ? <span className="text-destructive">{t('failed')}</span>
-      : status === 'completed' ? t('done') : status === 'waiting' || status === 'pending' ? t('waiting') : undefined,
+    status: stateLabel,
     ...(isAssistant ? {
       tokens: usage?.outputTokens == null ? '—' : num(usage.outputTokens) + ' tok',
       reasoning: num(usage?.reasoningTokens),
@@ -155,6 +157,7 @@ export function Inspector({
         </TabsList>
         <TabsContent className="space-y-2 overflow-auto py-2" value="overview">
           <Fields values={fields} />
+          {r.failure && <p className="whitespace-pre-wrap break-words px-3.5 text-destructive">{r.failure}</p>}
           {Object.entries(sections).map(([name, node]) => (
             <section key={name}>
               <button className="flex h-6 items-center gap-1 px-3.5 font-medium text-muted-foreground hover:text-foreground" onClick={() => setTab(name)}>

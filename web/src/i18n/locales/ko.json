@@ -127,6 +127,7 @@
     "completed": "완료 시간",
     "interrupted": "실패 또는 중단",
     "stopped": "중지됨",
+    "tokenLimit": "출력 토큰 한도에 도달해 응답이 불완전할 수 있습니다.",
     "processFailed": "처리 실패",
     "notify": "이 알림이 이번 회차를 트리거했습니다.",
     "notifyEmpty": "(알림에 본문이 없습니다)",

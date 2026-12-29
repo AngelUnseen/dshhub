@@ -127,6 +127,7 @@
     "completed": "已完成，用时",
     "interrupted": "失败或中断",
     "stopped": "已停止",
+    "tokenLimit": "已达到输出 Token 上限，回复可能不完整",
     "processFailed": "处理失败",
     "notify": "这条通知触发了本轮回复。",
     "notifyEmpty": "（通知没有正文）",

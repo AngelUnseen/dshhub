@@ -127,6 +127,7 @@
     "completed": "Completed in",
     "interrupted": "Failed or interrupted",
     "stopped": "Stopped",
+    "tokenLimit": "Output token limit reached. The reply may be incomplete.",
     "processFailed": "Processing failed",
     "notify": "This notification triggered this turn.",
     "notifyEmpty": "(Notification has no content)",

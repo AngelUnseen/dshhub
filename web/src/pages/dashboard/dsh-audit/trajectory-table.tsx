@@ -47,8 +47,9 @@ function TrajectoryCell({ record }: { record: Entry }) {
         </>
       ) : (
         <span className="min-w-0 flex-1 truncate">
+          {record.requestOnly && <span>{t('requestNo', { n: record.requestNumber })} · </span>}
           {record.type === 'command' && <b className="mr-2 font-mono">{record.label}</b>}
-          {excerpt(record.preview || record.reasoning || record.result) || record.label || record.calls?.map(c => c.name).join(', ')}
+          {excerpt(record.preview || record.reasoning || record.result || record.failure) || record.label || record.calls?.map(c => c.name).join(', ')}
         </span>
       )}
     </>
@@ -96,6 +97,9 @@ function TrajectoryTurn({ row, actions }: { row: Row; actions: Actions }) {
         className={cn('flex h-full min-w-0 flex-1 items-center gap-2 px-1 text-left focus-visible:outline-offset-[-2px]',
           record.type === 'subtool' && 'pl-10', record.type === 'tool' && 'pl-5')}>
         <TrajectoryCell record={record} />
+        {['failed', 'max-tokens', 'interrupted'].includes(record.status ?? '') && (
+          <span className="max-w-[35%] shrink-0 truncate text-xs text-destructive">{t(record.status === 'max-tokens' ? 'tokenLimit' : record.status ?? 'failed')}</span>
+        )}
         {record.usage && <span className="hidden shrink-0 gap-3 text-xs tabular-nums text-muted-foreground xl:inline-flex">
           <span title={t('input')}>{(record.usage.totalTokens ?? 0) - (record.usage.outputTokens ?? 0)}</span>
           <span title={t('output')}>{record.usage.outputTokens}</span>

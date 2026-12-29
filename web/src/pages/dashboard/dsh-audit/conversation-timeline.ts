@@ -1,4 +1,4 @@
-import type { Schema, Usage } from './api'
+import type { Schema } from './api'
 
 // OpenAPI represents Jackson JsonNode as Record<string, never>. The payload
 // varies by event kind, so narrow it before inspecting individual fields.
@@ -22,22 +22,6 @@ export function elapsed(start?: string, end?: string) {
   return Number.isFinite(diff) ? Math.max(0, diff) : undefined
 }
 
-export function usageOf(raw: unknown): Required<Usage> {
-  const u = object(raw)
-  const count = (v: unknown) => Math.max(0, number(v) ?? 0)
-  const uncachedInputTokens = count(u.uncachedInputTokens ?? u.inputTokens)
-  const outputTokens = count(u.outputTokens)
-  const cacheReadTokens = count(u.cacheReadTokens)
-  const cacheWriteTokens = count(u.cacheWriteTokens)
-  return { uncachedInputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
-    reasoningTokens: count(u.reasoningTokens),
-    totalTokens: uncachedInputTokens + outputTokens + cacheReadTokens + cacheWriteTokens }
-}
-
-export function addUsage(total: Required<Usage>, delta: Required<Usage>) {
-  for (const key of Object.keys(total) as (keyof Usage)[]) total[key] += delta[key]
-}
-
 export function firstToken(data: Data, time?: string) {
   if (!Array.isArray(data.stream)) {
     const stream = object(data.stream)
@@ -47,6 +31,9 @@ export function firstToken(data: Data, time?: string) {
   }
   for (const raw of data.stream) {
     const chunk = object(raw)
+    const delta = object(chunk.chunk)
+    if (chunk.type === 'chunk' && ['text-delta', 'reasoning-delta', 'tool-call-delta'].includes(String(delta.type))
+      && (delta.text || delta.delta || delta.args) && number(chunk.time) != null) return number(chunk.time)
     let at = number(chunk.time0)
     if (at == null) continue
     const dt = list(chunk.dt)
