@@ -1,9 +1,10 @@
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { structuredPatch } from 'diff'
 import { Attachment } from './attachments'
 import { object, str, number, type Data } from './conversation-timeline'
-import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronRight, X } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, Copy, FileCode2, Wrench, X } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import type { Entry, Usage } from './api'
@@ -11,6 +12,7 @@ import { CopyButton } from '@/shared/components/copy-button'
 import { tint } from './timeline'
 import { cn } from '@/shared/lib/utils'
 import { num, useLabels } from './common'
+import { SYSTEM_CHANGE_KEY } from './trajectory-rows'
 
 export function recordedPatch(value: unknown) {
   const patch = str(object(value).patch) ?? str(object(value).diff) ?? str(value)
@@ -32,15 +34,111 @@ function readWrapping() {
 
 function useWrapping() {
   const [wrapped, setWrapped] = useState(readWrapping)
-  function toggleWrapping() {
-    setWrapped(!wrapped)
-    try {
-      localStorage.setItem(wrappingKey, String(!wrapped))
-    } catch {
-      // Keep the current panel usable when browser storage is blocked.
-    }
-  }
+  const toggleWrapping = useCallback(() => {
+    setWrapped(current => {
+      const next = !current
+      try {
+        localStorage.setItem(wrappingKey, String(next))
+      } catch {
+        // Keep the current panel usable when browser storage is blocked.
+      }
+      return next
+    })
+  }, [])
   return [wrapped, toggleWrapping] as const
+}
+
+function copyText(value: string) {
+  try {
+    void navigator.clipboard?.writeText(value)
+  } catch {
+    // Ignore clipboard failures in restricted environments.
+  }
+}
+
+/** Collapsible JSON tree with per-node value, JSON and path copy actions. */
+function JsonTree({
+  value, path = '$', label, depth = 0, collapsedStringLines = 12, wrapped = false,
+  defaultExpanded = depth === 0,
+}: {
+  value: unknown
+  path?: string
+  label?: string
+  depth?: number
+  collapsedStringLines?: number
+  wrapped?: boolean
+  defaultExpanded?: boolean
+}) {
+  const t = useLabels()
+  const [expanded, setExpanded] = useState(defaultExpanded)
+  const [stringExpanded, setStringExpanded] = useState(false)
+  const isObject = value != null && typeof value === 'object'
+  const entries: [string, unknown][] = isObject
+    ? Array.isArray(value) ? value.map((item, i) => [String(i), item]) : Object.entries(value as Record<string, unknown>)
+    : []
+  const json = useCallback(() => {
+    try {
+      return JSON.stringify(value, null, 2) ?? ''
+    } catch {
+      return String(value)
+    }
+  }, [value])
+  const header = (title: ReactNode, count?: string) => (
+    <div className="group flex min-w-0 items-center gap-1 leading-5" title={path}>
+      {isObject ? (
+        <button type="button" aria-expanded={expanded}
+          className="flex min-w-0 items-center gap-1 text-left hover:text-info"
+          onClick={() => setExpanded(!expanded)}>
+          {expanded ? <ChevronDown size={12} className="shrink-0" /> : <ChevronRight size={12} className="shrink-0" />}
+          <span className="truncate">{title}</span>
+          {count && <span className="text-muted-foreground">{count}</span>}
+        </button>
+      ) : <span className="min-w-0 truncate">{title}</span>}
+      <Button variant="ghost" size="xs" className="ml-auto shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        aria-label={t('copyPath')} title={path} onClick={() => copyText(path)}>
+        <Copy size={11} />
+      </Button>
+      <CopyButton className="h-6 shrink-0 px-1.5 text-[11px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        text={json()} />
+    </div>
+  )
+  if (isObject) {
+    return (
+      <div className={cn('min-w-0 text-xs', depth > 0 && 'border-l pl-2')}>
+        {label && <div className="text-muted-foreground">{label}</div>}
+        {header(
+          Array.isArray(value) ? '[' : '{',
+          ` ${entries.length} ${Array.isArray(value) ? 'items' : 'keys'} ${Array.isArray(value) ? ']' : '}'}`,
+        )}
+        {expanded && entries.map(([key, child]) => (
+          <div key={key} className="min-w-0 pl-2">
+            <span className="mr-1 text-info">{Array.isArray(value) ? `${key}:` : `"${key}":`}</span>
+            <JsonTree value={child} path={Array.isArray(value) ? `${path}[${key}]` : `${path}.${key}`}
+              depth={depth + 1} collapsedStringLines={collapsedStringLines} wrapped={wrapped} />
+          </div>
+        ))}
+      </div>
+    )
+  }
+  const text = value === undefined ? t('unrecorded') : value === null ? 'null'
+    : typeof value === 'string' ? value : JSON.stringify(value)
+  const lines = text.split('\n')
+  const long = typeof value === 'string' && lines.length > collapsedStringLines
+  const shown = long && !stringExpanded ? lines.slice(0, collapsedStringLines).join('\n') + '…' : text
+  return (
+    <div className="min-w-0 text-xs">
+      {label && <div className="text-muted-foreground">{label}</div>}
+      {header(typeof value === 'string' ? `"${lines[0]}"` : text)}
+      {typeof value === 'string' && (
+        <pre className={cn('overflow-auto text-xs leading-5', wrapped && 'whitespace-pre-wrap break-all')}>{shown}</pre>
+      )}
+      {long && (
+        <Button variant="ghost" size="xs" onClick={() => setStringExpanded(!stringExpanded)}>
+          {t(stringExpanded ? 'collapse' : 'expand')} · {lines.length}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 function Payload({ value, program = false, patchable = false }: { value: unknown; program?: boolean; patchable?: boolean }) {
@@ -51,30 +149,48 @@ function Payload({ value, program = false, patchable = false }: { value: unknown
   const source = patch ?? (program ? str(object(value).code) : undefined)
   const text = !raw && source != null ? source : typeof value === 'string' && !raw ? value : JSON.stringify(value, null, 2)
   return (
-    <div className="group relative">
-      <Button variant="ghost" size="xs" aria-pressed={wrapped} onClick={toggleWrapping}>
-        {t('wrapLines')}
-      </Button>
-      {source != null && <Button variant="ghost" size="xs" aria-pressed={raw} onClick={() => setRaw(!raw)}>
-        {raw ? t(patch ? 'patchView' : 'sourceCode') : 'JSON'}
-      </Button>}
-      {value != null && <CopyButton className="absolute right-1 top-1 h-6 px-2 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-        text={text} />}
-      <pre className={cn('max-h-72 overflow-auto text-xs leading-5', wrapped && 'whitespace-pre-wrap break-all')}>
-        {patch && !raw ? patch.split('\n').map((line, i) => (
-          <span key={i} className={cn('block min-h-5', /^(--- |\+\+\+ |@@|\*\*\*)/.test(line) ? 'font-semibold text-info'
-            : line.startsWith('+') ? 'bg-success/10 text-success' : line.startsWith('-') && 'bg-destructive/10 text-destructive')}>{line}</span>
-        )) : value === undefined ? t('unrecorded') : text === '' || value === null ? t('cleared') : text}
-      </pre>
+    <div className="min-w-0 space-y-1">
+      <div className="flex items-center gap-1">
+        <Button variant="ghost" size="xs" aria-pressed={wrapped} onClick={toggleWrapping}>
+          {t('wrapLines')}
+        </Button>
+        {source != null && <Button variant="ghost" size="xs" aria-pressed={raw} onClick={() => setRaw(!raw)}>
+          {raw ? t(patch ? 'patchView' : 'sourceCode') : 'JSON'}
+        </Button>}
+        {value != null && <CopyButton className="ml-auto h-6 px-2 text-xs" text={text} />}
+      </div>
+      {source != null && !raw ? (
+        <pre className={cn('max-h-72 overflow-auto text-xs leading-5', wrapped && 'whitespace-pre-wrap break-all')}>
+          {patch ? patch.split('\n').map((line, i) => (
+            <span key={i} className={cn('block min-h-5', /^(--- |\+\+\+ |@@|\*\*\*)/.test(line) ? 'font-semibold text-info'
+              : line.startsWith('+') ? 'bg-success/10 text-success' : line.startsWith('-') && 'bg-destructive/10 text-destructive')}>{line}</span>
+          )) : source}
+        </pre>
+      ) : value === undefined ? <p className="text-muted-foreground">{t('unrecorded')}</p>
+        : value === null || value === '' ? <p className="text-muted-foreground">{t('cleared')}</p>
+          : <JsonTree value={typeof value === 'string' && !raw ? value : parseSafe.parse(value)} wrapped={wrapped} />}
     </div>
   )
+}
+
+const parseSafe = {
+  parse(value: unknown) {
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value)
+      } catch {
+        return value
+      }
+    }
+    return value
+  },
 }
 
 function Fields({ values }: { values: Record<string, ReactNode> }) {
   const t = useLabels()
   return (
     <dl className="text-[13px] leading-[22px]">
-      {Object.entries(values).map(([key, value]) => value === undefined ? null : (
+      {Object.entries(values).map(([key, value]) => value === undefined || value === null ? null : (
         <div key={key} className="grid grid-cols-[94px_minmax(0,1fr)]">
           <dt className="truncate text-muted-foreground" title={t(key)}>{t(key)}</dt>
           <dd className={cn('truncate tabular-nums', key === 'lastError' || key === 'lastAttemptError' ? 'text-destructive' : undefined)}
@@ -131,6 +247,7 @@ function StartedAtValue({ time }: { time?: string }) {
   )
 }
 
+/** DSH contextProducer role + label mapping for message sources. */
 function messageSourceLabel(source: Data | undefined, t: ReturnType<typeof useLabels>) {
   if (!source || typeof source !== 'object' || Array.isArray(source)) return t('sourceUnknown')
   const kind = source.kind
@@ -139,8 +256,24 @@ function messageSourceLabel(source: Data | undefined, t: ReturnType<typeof useLa
     const round = number(source.round)
     return typeof round === 'number' && round > 0 ? t('sourceGoalRound', { round }) : t('sourceGoal')
   }
+  if (kind === 'session-reference') {
+    const names = Array.isArray(source.references)
+      ? source.references.map(item => str(object(item).label)).filter(Boolean)
+      : []
+    return names.length ? `${t('sourceRecall')} · ${names.join(', ')}` : t('sourceRecall')
+  }
+  if (kind === 'agent-instructions') {
+    const paths = Array.isArray(source.changes)
+      ? source.changes.map(item => str(object(item).path)).filter(Boolean)
+      : []
+    return paths.length ? `${t('sourceInject')} · ${paths.join(', ')}` : t('sourceInject')
+  }
+  if (kind === 'skill-invocation') {
+    const name = str(source.name)
+    return name ? `${t('sourceInject')} · ${name}` : t('sourceInject')
+  }
   if (typeof kind !== 'string' || kind === '') return t('sourceUnknown')
-  return kind[0].toUpperCase() + kind.slice(1)
+  return `${t('sourceInject')} · ${kind[0].toUpperCase() + kind.slice(1)}`
 }
 
 function usageValues(usage?: Usage) {
@@ -170,7 +303,7 @@ function UsageRows({ usage }: { usage?: Usage }) {
       cacheWrite: values.cacheWrite != null ? num(values.cacheWrite) + ' tok' : undefined,
       inputOther: values.input != null ? num(values.input) + ' tok' : undefined,
       output: values.output != null ? num(values.output) + ' tok' : undefined,
-      reasoningTokens: values.reasoning != null ? num(values.reasoning) + ' tok' : undefined,
+      usageReasoning: values.reasoning != null ? num(values.reasoning) + ' tok' : undefined,
       content: otherOutput != null ? num(otherOutput) + ' tok' : undefined,
     }} />
   )
@@ -186,7 +319,7 @@ function RequestUsagePanel({ usage, cumulative }: { usage?: Usage; cumulative?: 
       </section>
       <section>
         <h3 className="font-medium">{t('sessionCumulative')}</h3>
-        <UsageRows usage={cumulative ?? usage} />
+        <UsageRows usage={cumulative} />
       </section>
     </div>
   )
@@ -204,10 +337,11 @@ function AssistantTimingPanel({ r }: { r: Entry }) {
     <Fields values={{
       startedAt: <StartedAtValue time={r.startedAt} />,
       totalDuration: total == null ? (r.startedAt ? t('statusPending') : t('timingNotRecorded')) : formatDurationMs(total, t),
-      ttft: ttft == null ? t('firstTokenUnavailable') : formatDurationMs(ttft, t),
-      generation: generation == null ? t('firstTokenUnavailable') : formatDurationMs(generation, t),
-      throughput: throughput ?? t(ttft == null ? 'firstTokenUnavailable'
-        : r.usage?.outputTokens == null ? 'usageUnavailable' : 'durationTooShort'),
+      ttft: ttft == null ? (r.startedAt ? t('firstTokenUnavailable') : t('stepStartUnavailable')) : formatDurationMs(ttft, t),
+      generation: generation == null ? (ttft == null ? t('firstTokenUnavailable') : t('statusPending')) : formatDurationMs(generation, t),
+      throughput: throughput ?? (r.usage == null ? t('usageUnavailable')
+        : r.usage.outputTokens == null ? t('outputTokensUnavailable')
+          : ttft == null ? t('firstTokenUnavailable') : t('durationTooShort')),
     }} />
   )
 }
@@ -238,12 +372,14 @@ function ToolCatalog({ tools }: { tools?: Data[] }) {
         const description = str(spec.description) ?? ''
         return (
           <details key={i} className="rounded border px-2.5 py-1.5">
-            <summary className="cursor-pointer text-[13px]">
+            <summary className="flex cursor-pointer items-center gap-1 text-[13px]">
+              <Wrench size={12} className="shrink-0" />
               <span className="font-medium">{name}</span>
-              {description && <span className="ml-2 text-muted-foreground">{description}</span>}
+              {description && <span className="ml-2 truncate text-muted-foreground">{description}</span>}
+              <ChevronRight size={12} className="ml-auto shrink-0" />
             </summary>
             {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
-            <Payload value={spec.parameters} />
+            <JsonTree value={spec.parameters} />
           </details>
         )
       })}
@@ -253,60 +389,22 @@ function ToolCatalog({ tools }: { tools?: Data[] }) {
 
 interface DiffLine { kind: 'meta' | 'context' | 'added' | 'removed'; text: string }
 
-function unifiedDiff(before: string, after: string): DiffLine[] {
-  const a = before.split('\n')
-  const b = after.split('\n')
-  const n = a.length
-  const m = b.length
-  // LCS table for a bounded unified diff with 3 lines of context.
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0))
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1])
-    }
-  }
-  const ops: DiffLine[] = []
-  let i = 0
-  let j = 0
-  while (i < n && j < m) {
-    if (a[i] === b[j]) { ops.push({ kind: 'context', text: a[i] }); i++; j++ }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ kind: 'removed', text: a[i] }); i++ }
-    else { ops.push({ kind: 'added', text: b[j] }); j++ }
-  }
-  while (i < n) { ops.push({ kind: 'removed', text: a[i] }); i++ }
-  while (j < m) { ops.push({ kind: 'added', text: b[j] }); j++ }
-  const changes = ops.flatMap((op, index) => op.kind === 'context'
-    ? [] : [{ ...op, index }])
-  if (!changes.length) return []
-  const keep = new Set<number>()
-  for (const change of changes) {
-    for (let k = Math.max(0, change.index - 3); k <= Math.min(ops.length - 1, change.index + 3); k++) keep.add(k)
-  }
-  const hunks: number[][] = []
-  for (const index of [...keep].sort((x, y) => x - y)) {
-    const last = hunks.at(-1)
-    if (!last || index > last.at(-1)! + 1) hunks.push([index])
-    else last.push(index)
-  }
-  const lines: DiffLine[] = []
-  for (const [hunkIndex, hunk] of hunks.entries()) {
-    if (hunkIndex) lines.push({ kind: 'meta', text: '' })
-    const oldStart = 1 + ops.slice(0, hunk[0]).filter(o => o.kind !== 'added').length
-    const newStart = 1 + ops.slice(0, hunk[0]).filter(o => o.kind !== 'removed').length
-    const oldLines = hunk.filter(i => ops[i].kind !== 'added').length
-    const newLines = hunk.filter(i => ops[i].kind !== 'removed').length
-    lines.push({ kind: 'meta', text: `@@ -${oldStart},${oldLines} +${newStart},${newLines} @@` })
-    for (const i of hunk) {
-      const op = ops[i]
-      lines.push(op.kind === 'removed' ? { ...op, text: '-' + op.text }
-        : op.kind === 'added' ? { ...op, text: '+' + op.text } : op)
-    }
-  }
-  return lines
+function promptDiffLines(before: string, after: string): DiffLine[] {
+  const patch = structuredPatch('', '', before, after, undefined, undefined, { context: 3 })
+  return patch.hunks.flatMap((hunk, hunkIndex) => [
+    ...(hunkIndex === 0 ? [] : [{ kind: 'meta' as const, text: '' }]),
+    { kind: 'meta' as const, text: `@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@` },
+    ...hunk.lines.flatMap((line): DiffLine[] => {
+      if (line.startsWith('\\')) return []
+      if (line.startsWith('+')) return [{ kind: 'added', text: line }]
+      if (line.startsWith('-')) return [{ kind: 'removed', text: line }]
+      return [{ kind: 'context', text: line }]
+    }),
+  ])
 }
 
 function DiffSection({ title, before, after }: { title: string; before: string; after: string }) {
-  const lines = unifiedDiff(before, after)
+  const lines = promptDiffLines(before, after)
   if (!lines.length) return null
   return (
     <section>
@@ -339,14 +437,31 @@ function SystemPromptDiff({ prompt, previousPrompt, tools, previousTools }: {
   )
 }
 
+/** Derive language from the recorded tool schema description, matching DSH codeProgram. */
+function recordedLanguage(schemaRaw: unknown): 'typescript' | 'python' | undefined {
+  const schema = typeof schemaRaw === 'string' ? parseSafe.parse(schemaRaw) : schemaRaw
+  if (!schema || typeof schema !== 'object') return undefined
+  const spec = object(schema)
+  const declared = typeof spec.description === 'string'
+    ? /^Execute a program in `([^`]+)`/.exec(spec.description)?.[1]?.toLowerCase()
+    : undefined
+  if (declared !== undefined && declared !== 'typescript' && declared !== 'python') return undefined
+  const properties = object(object(spec.parameters).properties)
+  const description = str(object(properties.code).description)
+  const typescript = declared === 'typescript' || (!!description && /\bTypeScript\b/i.test(description))
+  const python = declared === 'python' || (!!description && /\bPython\b/i.test(description))
+  if (typescript === python) return undefined
+  return typescript ? 'typescript' : 'python'
+}
+
 function programOf(r: Entry) {
   if (r.tool?.name !== 'run_code') return undefined
   const args = object(r.args)
   const code = str(args.code)
   if (code == null) return undefined
   return {
-    language: str(args.language),
-    description: str(args.description),
+    language: recordedLanguage(r.schema),
+    description: (str(args.description) || code.split(/\r?\n/).find(line => line.trim() !== '')?.trim() || ''),
     source: code,
     rawInput: JSON.stringify(r.args, null, 2),
   }
@@ -357,9 +472,6 @@ function ProgramInput({ program, onOpen }: { program: NonNullable<ReturnType<typ
   const [wrapped, toggleWrapping] = useWrapping()
   const [showJson, setShowJson] = useState(false)
   const text = showJson ? program.rawInput : program.source
-  const body = (
-    <pre className={cn('max-h-72 overflow-auto text-xs leading-5', wrapped && 'whitespace-pre-wrap break-all')}>{text}</pre>
-  )
   return (
     <section>
       <h3 className="flex h-6 items-center gap-1 font-medium text-muted-foreground">
@@ -368,12 +480,20 @@ function ProgramInput({ program, onOpen }: { program: NonNullable<ReturnType<typ
             {t('sourceCode')}<ChevronRight size={12} />
           </button>
           : <span>{t('sourceCode')}</span>}
-        {!showJson && program.language && <span className="ml-2 text-[11px] text-muted-foreground">{program.language}</span>}
+        {!showJson && program.language && (
+          <span className="ml-1 inline-flex items-center gap-1 rounded bg-muted px-1.5 text-[10px]">
+            <FileCode2 size={11} />{program.language}
+          </span>
+        )}
         <Button className="ml-auto" variant="ghost" size="xs" aria-pressed={wrapped} onClick={toggleWrapping}>{t('wrapLines')}</Button>
         {onOpen === undefined && <Button variant="ghost" size="xs" aria-pressed={showJson} onClick={() => setShowJson(!showJson)}>JSON</Button>}
         <CopyButton className="h-6 px-2 text-xs" text={text} />
       </h3>
-      {body}
+      <pre className={cn('max-h-72 overflow-auto text-xs leading-5', wrapped && 'whitespace-pre-wrap break-all')}>
+        {showJson ? text : text.split('\n').map((line, i) => (
+          <span key={i} className="flex"><span className="mr-2 inline-block w-7 shrink-0 select-none text-right text-muted-foreground">{i + 1}</span><span>{line}</span></span>
+        ))}
+      </pre>
     </section>
   )
 }
@@ -409,11 +529,67 @@ function RecordSchema({ schema }: { schema?: unknown }) {
         <h3 className="font-medium">{name}</h3>
         {description && <p className="text-muted-foreground">{description}</p>}
         <h4 className="mt-2 font-medium">{t('parameters')}</h4>
-        <Payload value={parameters} />
+        <JsonTree value={parameters} />
       </div>
     )
   }
-  return <Payload value={schema} />
+  return <JsonTree value={schema} />
+}
+
+function SourceBlocks({ blocks, jump }: { blocks: Data[]; jump: (callId: string) => void }) {
+  const t = useLabels()
+  return (
+    <div className="space-y-2">
+      {blocks.map((block, i) => {
+        const spec = object(block)
+        const callId = str(spec.callId ?? spec.id)
+        const content = str(spec.content ?? spec.text) ?? JSON.stringify(spec)
+        const label = t('blockLabel', { index: i + 1, type: str(spec.type) ?? 'text' })
+        const attachment = spec.attachment ?? spec.file
+        const name = str(object(attachment).name)
+        if (attachment != null) {
+          return (
+            <details key={i} className="rounded border px-2 py-1">
+              <summary className="flex cursor-pointer items-center gap-2 text-xs">
+                <span className="text-muted-foreground">{label}</span>
+                {name && <span className="truncate font-medium" title={name}>{name}</span>}
+              </summary>
+              <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-xs leading-5">{content}</pre>
+            </details>
+          )
+        }
+        return (
+          <section key={i} className="rounded border px-2 py-1">
+            {callId ? (
+              <button type="button" className="flex items-center gap-1 text-xs text-info hover:underline"
+                title={t('openBlock')} onClick={() => jump(callId)}>
+                {label}<ChevronRight size={11} />
+              </button>
+            ) : <div className="text-xs text-muted-foreground">{label}</div>}
+            <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-xs leading-5">{content}</pre>
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+function AssistantToolCalls({ calls, jump }: { calls: NonNullable<Entry['calls']>; jump: (callId: string) => void }) {
+  const t = useLabels()
+  if (!calls.length) return null
+  return (
+    <ul className="space-y-1">
+      {calls.map((call, i) => (
+        <li key={i}>
+          <button type="button" className="flex max-w-full items-center gap-1.5 text-xs text-info hover:underline"
+            title={t('openBlock')} onClick={() => call.callId && jump(call.callId)}>
+            <Wrench size={12} className="shrink-0" />
+            <span className="font-medium">{call.name || t('tool')}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 type DetailTab = 'system-prompt' | 'tools' | 'overview' | 'rendered' | 'raw' | 'source'
@@ -422,8 +598,11 @@ interface DetailTabItem { id: DetailTab; labelKey: string }
 
 function detailTabs(r: Entry, isRunCode: boolean): DetailTabItem[] {
   if (r.type === 'system') {
+    if (r.promptDetail === undefined && r.systemPromptDetail !== undefined) {
+      return [{ id: 'system-prompt', labelKey: 'systemPrompt' }]
+    }
     const base: DetailTabItem[] = [{ id: 'system-prompt', labelKey: 'systemPrompt' }, { id: 'tools', labelKey: 'tools' }]
-    return r.previousPrompt == null ? base : [{ id: 'diff', labelKey: 'diff' }, ...base]
+    return r.previousPromptDetail == null ? base : [{ id: 'diff', labelKey: 'diff' }, ...base]
   }
   if (r.type === 'compacted') {
     return [{ id: 'overview', labelKey: 'overview' }, { id: 'raw', labelKey: 'rawOutput' }]
@@ -445,20 +624,59 @@ function detailTabs(r: Entry, isRunCode: boolean): DetailTabItem[] {
   ]
 }
 
+function OverviewSection({ label, onOpen, children }: { label: string; onOpen: () => void; children: ReactNode }) {
+  const t = useLabels()
+  const ref = useRef<HTMLDivElement>(null)
+  const [hasMore, setHasMore] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => setHasMore(el.scrollHeight - el.clientHeight - el.scrollTop > 1)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    for (const child of el.children) observer.observe(child)
+    return () => observer.disconnect()
+  }, [children])
+  return (
+    <section>
+      <h3 className="flex h-6 items-center gap-1">
+        <button type="button" className="flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
+          onClick={onOpen}>
+          {label}<ChevronRight size={12} />
+        </button>
+        {hasMore && (
+          <button type="button" className="ml-auto text-[11px] text-info hover:underline"
+            aria-label={t('scrollMore')} title={t('scrollMore')} onClick={onOpen}>↗</button>
+        )}
+      </h3>
+      <div ref={ref} data-scroll-more={hasMore || undefined}
+        className="max-h-52 overflow-auto" onScroll={e => setHasMore(e.currentTarget.scrollHeight - e.currentTarget.clientHeight - e.currentTarget.scrollTop > 1)}>
+        {children}
+      </div>
+    </section>
+  )
+}
+
 export function Inspector({
-  record: r, close, jump, ancestors = [], request, setRequest,
+  record: r, close, jump, hierarchy = [], request, setRequest,
   cumulativeUsage, onSelectRequest, tabHistory = [], onTabUsed,
+  requestTarget, requestNumber, purpose,
 }: {
   record: Entry
   close: () => void
   jump: (callId: string) => void
-  ancestors?: { label: string; go: () => void }[]
+  hierarchy?: { label: string; go: () => void }[]
   request: boolean
   setRequest: (show: boolean) => void
   cumulativeUsage?: Usage
   onSelectRequest?: (row: Entry, timing?: boolean) => void
   tabHistory?: readonly string[]
   onTabUsed?: (tab: DetailTab) => void
+  requestTarget?: Entry
+  requestNumber?: number
+  purpose?: string
 }) {
   const t = useLabels()
   const kind = r.type
@@ -468,7 +686,8 @@ export function Inspector({
   const program = programOf(r)
   const isRunCode = program !== undefined
   const source = r.messageSource
-  const requestLabel = r.requestNumber != null ? t('requestNo', { n: r.requestNumber }) : t('request')
+  const requestLabel = requestNumber != null || r.requestNumber != null
+    ? t('requestNo', { n: requestNumber ?? r.requestNumber! }) : t('request')
   const position = [
     r.turn != null && t('turn', { n: r.turn }),
     !request && (isAssistant ? t('message') : r.step != null && t('stepNo', { n: r.step })),
@@ -480,11 +699,13 @@ export function Inspector({
   const frames = r.requestFrames ?? r.frames
   const config = r.config?.current
   const retries = frames.filter(frame => frame.type === 'llm/retry')
-  const delays = retries.map(frame => number(object(frame.data).delayMs))
   const lastRetry = retries.at(-1) ? object(retries.at(-1)!.data) : undefined
+  const retryDelayMs = lastRetry != null ? number(lastRetry.delayMs) : undefined
+  const maxRetries = frames.map(frame => number(object(frame.data).maxRetries)).find(v => v != null)
   const retryFailure = lastRetry
     ? str(object(lastRetry.failure).message) ?? str(lastRetry.failure) ?? str(lastRetry.message)
     : undefined
+  const failureCode = str(object(lastRetry?.failure).code) ?? str(object(r.failure).code)
   const options = r.options === undefined ? config?.config : r.options
   const usage = r.usage
   const status = r.status
@@ -501,67 +722,73 @@ export function Inspector({
   const recent = [...tabHistory].reverse().find((tab): tab is DetailTab => tabs.some(item => item.id === tab))
   const [tab, setTab] = useState<DetailTab>(recent ?? tabs[0]?.id ?? 'overview')
   useEffect(() => { onTabUsed?.(tab) }, [tab, onTabUsed])
+  const [splitShare, setSplitShare] = useState(36)
+  const splitRef = useRef<HTMLDivElement>(null)
 
   const section = (labelKey: string, id: DetailTab, node: ReactNode) => (
-    <section key={id}>
-      <button type="button" className="flex h-6 items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
-        onClick={() => setTab(id)}>
-        {t(labelKey)}<ChevronRight size={12} />
-      </button>
-      <div className="max-h-52 overflow-auto">{node}</div>
-    </section>
+    <OverviewSection key={id} label={t(labelKey)} onOpen={() => setTab(id)}>{node}</OverviewSection>
   )
 
-  const markdownContent = (rendered: boolean) => (
-    <div className="space-y-2">
-      {r.reasoning && rendered && (
-        <details className="border-l-2 pl-2 text-muted-foreground">
-          <summary className="cursor-pointer">{t('reasoning')}</summary>
-          <Payload value={r.reasoning} />
-        </details>
-      )}
-      {r.reasoning && !rendered && <pre className="whitespace-pre-wrap text-xs leading-5">{r.reasoning}</pre>}
-      {r.preview || r.result ? rendered
-        ? <MarkdownText text={r.preview || r.result || ''} />
-        : <pre className="whitespace-pre-wrap text-xs leading-5">{r.preview || r.result}</pre>
-        : <Payload value={undefined} />}
-      {r.attachments?.length ? r.attachments.map((file, i) => <Attachment key={i} file={file} metadata />) : null}
-      {r.calls?.map((call, i) => (
-        <div key={i}>{call.recordId ? link(call.name || call.callId || t('tool'), () => call.recordId && jump(call.recordId)) : call.name}</div>
-      ))}
-      {r.tools?.length && rendered ? <Payload value={r.tools} /> : null}
-    </div>
-  )
+  const markdownContent = (rendered: boolean) => {
+    const blocks = r.blocks ?? r.outputBlocks
+    const attachments = r.attachments ?? []
+    return (
+      <div className="space-y-2">
+        {r.reasoning && rendered && (
+          <div className="border-l-2 pl-2 text-muted-foreground">
+            <button type="button" className="flex items-center gap-1 cursor-pointer" aria-expanded={false}
+              onClick={e => { const body = e.currentTarget.nextElementSibling as HTMLElement | null; if (body) body.hidden = !body.hidden; e.currentTarget.setAttribute('aria-expanded', String(body?.hidden === false)) }}>
+              <ChevronRight size={12} />{t('reasoning')}
+            </button>
+            <div hidden><Payload value={r.reasoning} /></div>
+          </div>
+        )}
+        {r.reasoning && !rendered && <pre className="whitespace-pre-wrap text-xs leading-5">{r.reasoning}</pre>}
+        {!rendered && blocks?.length ? <SourceBlocks blocks={blocks} jump={jump} /> : (
+          r.preview || r.result ? rendered
+            ? <MarkdownText text={r.preview || r.result || ''} />
+            : <pre className="whitespace-pre-wrap text-xs leading-5">{r.preview || r.result}</pre>
+            : <Payload value={undefined} />
+        )}
+        {attachments.length ? attachments.map((file, i) => <Attachment key={i} file={file} metadata />) : null}
+        {rendered && <AssistantToolCalls calls={r.calls ?? []} jump={jump} />}
+        {r.tools?.length && rendered ? <Payload value={r.tools} /> : null}
+      </div>
+    )
+  }
   const rendered = markdownContent(true)
   const raw = markdownContent(false)
   const args = <><Payload value={r.args} program={isRunCode} patchable />{r.attachments?.length ? r.attachments.map((file, i) => <Attachment key={i} file={file} metadata />) : null}</>
   const result = <><Payload value={r.result} patchable />{r.attachments?.length ? r.attachments.map((file, i) => <Attachment key={i} file={file} metadata />) : null}</>
 
   const errorText = r.failure || (request && retryFailure) ? r.failure || retryFailure : undefined
+  const localizedError = failureCode === 'AUTH' ? t('authError')
+    : errorText === 'trajectory.compaction-interrupted' ? t('compactionInterrupted')
+      : errorText
   const requestFields = {
     status: stateLabel,
+    ...(purpose === 'compaction' && { purpose: t('compactionPurpose') }),
     provider: str(config?.provider ?? r.model?.provider ?? object(config?.config).provider),
     model: str(config?.model ?? object(config?.config).model ?? object(config?.options).model) ?? r.model?.model,
     toolCalls: r.requestToolCalls ?? 0,
     subtoolCalls: r.requestSubtoolCalls || undefined,
-    ...(errorText ? { [status !== 'failed' && retries.length > 0 ? 'lastAttemptError' : 'lastError']: errorText } : {}),
-    retry: retries.length ? retries.length : undefined,
-    retryDelay: delays.length && delays.every(d => d != null)
-      ? formatDurationMs(delays.reduce<number>((a, b) => a + (b ?? 0), 0), t) : undefined,
-    result: r.requestResultId ? link(isAssistant ? t('assistantMessage') : t('compacted'), () => jump(r.requestResultId!))
-      : request && !r.requestOnly ? link(t('assistantMessage'), () => setRequest(false)) : undefined,
+    ...(localizedError ? { [status !== 'failed' && retries.length > 0 ? 'lastAttemptError' : 'lastError']: localizedError } : {}),
+    retry: retries.length ? (maxRetries != null ? `${retries.length}/${maxRetries}` : retries.length) : undefined,
+    retryDelay: retryDelayMs != null ? formatDurationMs(retryDelayMs, t) : undefined,
+    result: r.requestResultId ? link(purpose === 'compaction' ? t('compacted') : isAssistant ? t('assistantMessage') : t('compacted'), () => jump(r.requestResultId!))
+      : request && !r.requestOnly && requestTarget ? link(t('assistantMessage'), () => setRequest(false)) : undefined,
   }
   const recordFields = {
-    ...(isAssistant && r.requestId && onSelectRequest
-      ? { source: link(requestLabel, () => onSelectRequest(r)) }
+    ...(isAssistant && r.requestId && requestTarget && onSelectRequest
+      ? { source: link(requestLabel, () => onSelectRequest(requestTarget)) }
       : source != null && { source: link(messageSourceLabel(source, t), () => setTab('source')) }),
-    ...(isTool && ancestors.length && {
-      hierarchy: ancestors.map((item, i) => <span key={i} className="mr-2 inline-block">{link(item.label, item.go)}</span>),
+    ...(hierarchy.length && {
+      hierarchy: hierarchy.map((item, i) => <span key={i} className="mr-2 inline-block">{link(item.label, item.go)}</span>),
     }),
     status: stateLabel,
     ...(isAssistant ? {
-      tokens: usage?.outputTokens == null ? '—' : num(usage.outputTokens) + ' tok',
-      reasoningTokens: usage?.reasoningTokens != null ? num(usage.reasoningTokens) + ' tok' : undefined,
+      usageTokens: usage?.outputTokens == null ? '—' : num(usage.outputTokens) + ' tok',
+      usageReasoning: usage?.reasoningTokens != null ? num(usage.reasoningTokens) + ' tok' : undefined,
       content: usage?.outputTokens != null && usage.reasoningTokens != null
         ? num(usage.outputTokens - usage.reasoningTokens) + ' tok' : undefined,
     } : {}),
@@ -581,13 +808,11 @@ export function Inspector({
     if (isTool) overviewSections.push(section('timing', 'timing', <RecordTiming r={r} />))
   } else if (isMarkdown) {
     overviewSections.push(section('preview', 'rendered', rendered))
-    if (isAssistant && r.requestId && onSelectRequest) {
+    if (isAssistant && r.requestId && requestTarget && onSelectRequest) {
       overviewSections.push(
-        <section key="request-timing">
-          <button type="button" className="flex h-6 items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
-            onClick={() => onSelectRequest(r, true)}>{t('requestTiming')}<ChevronRight size={12} /></button>
-          <div className="max-h-52 overflow-auto"><RecordTiming r={r} /></div>
-        </section>,
+        <OverviewSection key="request-timing" label={t('requestTiming')} onOpen={() => onSelectRequest(requestTarget, true)}>
+          <RecordTiming r={r} />
+        </OverviewSection>,
       )
     }
   }
@@ -607,17 +832,33 @@ export function Inspector({
     ),
     rendered,
     raw,
-    source: source != null ? <Payload value={source} /> : <p className="text-muted-foreground">{t('sourceNotRecorded')}</p>,
+    source: source != null ? <JsonTree value={source} /> : <p className="text-muted-foreground">{t('sourceNotRecorded')}</p>,
     input: program ? <ProgramInput program={program} /> : args,
     output: isTool ? (
-      <div className="space-y-3">
-        <section>
+      <div ref={splitRef} className="flex min-w-0 flex-col gap-2 sm:flex-row"
+        style={{ '--tool-share': splitShare + '%' } as React.CSSProperties}>
+        <section className="min-w-0 sm:shrink-0" style={{ width: 'var(--tool-share)' } as React.CSSProperties}>
           <h3 className="font-medium">{t('rawResult')}</h3>
-          <Payload value={r.result} />
+          <JsonTree value={parseSafe.parse(r.result)} />
         </section>
-        <section>
+        <div
+          role="separator"
+          aria-label={t('resizeSplit')}
+          aria-orientation="vertical"
+          className="hidden w-1 shrink-0 cursor-col-resize touch-none hover:bg-info/30 sm:block"
+          onDoubleClick={() => setSplitShare(36)}
+          onPointerDown={e => e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerMove={e => {
+            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+            const width = splitRef.current?.getBoundingClientRect().width
+            if (!width) return
+            const next = splitShare + (e.movementX / width) * 100
+            setSplitShare(Math.min(480 / width * 100, Math.max(180 / width * 100, Math.round(next / 2) * 2)))
+          }}
+        />
+        <section className="min-w-0 flex-1">
           <h3 className="font-medium">{t('renderedResult')}</h3>
-          {result}
+          {program ? <ProgramOutput r={r} /> : result}
         </section>
       </div>
     ) : <Payload value={r.result} patchable />,
@@ -625,17 +866,22 @@ export function Inspector({
     options: <Payload value={options} />,
     usage: <RequestUsagePanel usage={usage} cumulative={cumulativeUsage} />,
     timing: request ? <RequestTiming r={r} /> : isAssistant ? <AssistantTimingPanel r={r} /> : <RecordTiming r={r} />,
-    'system-prompt': r.preview ? <MarkdownText text={r.preview} /> : <p className="text-muted-foreground">{t('systemPromptMissing')}</p>,
-    tools: <ToolCatalog tools={r.tools} />,
-    diff: <SystemPromptDiff prompt={r.preview ?? ''} previousPrompt={r.previousPrompt ?? ''} tools={r.tools} previousTools={r.previousTools} />,
+    'system-prompt': (() => {
+      const prompt = r.promptDetail ? r.promptDetail.system : r.systemPromptDetail
+      return prompt ? <MarkdownText text={prompt} /> : <p className="text-muted-foreground">{t('systemPromptMissing')}</p>
+    })(),
+    tools: <ToolCatalog tools={r.promptDetail?.tools} />,
+    diff: <SystemPromptDiff prompt={r.promptDetail?.system ?? ''} previousPrompt={r.previousPromptDetail?.system ?? ''}
+      tools={r.promptDetail?.tools} previousTools={r.previousPromptDetail?.tools} />,
   }
   return (
     <aside className="flex h-[48vh] min-w-0 flex-col border-t text-[13px] min-[1281px]:h-[68vh] min-[1281px]:border-l min-[1281px]:border-t-0">
       <div className="flex items-center gap-2 px-3 py-1">
         {request ? <span className="font-mono text-xs">● {requestLabel}</span> :
-          <span className={cn('rounded px-1.5 text-[10px] font-semibold leading-[19px]', tint(kind))}>{t(kind)}</span>}
+          <span className={cn('rounded px-1.5 text-[10px] font-semibold leading-[19px]', tint(kind))}>{t(kind === 'assistant' ? 'assistant' : kind)}</span>}
         <span className="truncate font-mono text-[11px] text-muted-foreground">
-          {request ? r.turn != null && t('turn', { n: r.turn }) : kind === 'system' ? r.preview : position}
+          {request ? `${purpose === 'compaction' ? t('compacted') + ' · ' : ''}${r.turn != null ? t('turn', { n: r.turn }) : t('context')}`
+            : kind === 'system' ? (r.changeKind ? t(SYSTEM_CHANGE_KEY[r.changeKind]) : r.preview) : position}
         </span>
         <Button className="ml-auto" variant="ghost" size="icon" aria-label={t('close')} onClick={close}><X size={15} /></Button>
       </div>
@@ -649,7 +895,7 @@ export function Inspector({
           ))}
         </TabsList>
         {tabs.map((item) => (
-          <TabsContent className='overflow-auto px-3.5 py-3' key={item.id} value={item.id}>
+          <TabsContent className="overflow-auto px-3.5 py-3" key={item.id} value={item.id}>
             {panels[item.id]}
           </TabsContent>
         ))}

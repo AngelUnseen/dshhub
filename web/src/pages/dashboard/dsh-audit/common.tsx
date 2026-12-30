@@ -13,6 +13,18 @@ export function useLabels() {
 export function date(value?: string) {
   return value ? toLocalDateTimeInputValue(value).replace('T', ' ') : '—'
 }
+/** 日期与时刻各自不折行，窄屏下只允许在两者之间的空格处换行。 */
+export function DateTime({ value }: { value?: string }) {
+  const text = date(value)
+  const [day, time] = text.split(' ')
+  if (!time) return <>{text}</>
+  return (
+    <>
+      <span className="inline-block whitespace-nowrap">{day}</span>{' '}
+      <span className="inline-block whitespace-nowrap">{time}</span>
+    </>
+  )
+}
 
 export function timestamp(value?: string, start?: string) {
   if (!value) return '—'
@@ -21,9 +33,9 @@ export function timestamp(value?: string, start?: string) {
   return (sameDay ? local.slice(11) : local) + ':' + String(new Date(value).getSeconds()).padStart(2, '0')
 }
 export function duration(ms?: number) {
-  if (!ms || ms < 0) return '—'
-  if (ms < 1000) return ms + ' ms'
-  return (ms >= 60000 ? Math.floor(ms / 60000) + ' min ' : '') + +((ms % 60000) / 1000).toFixed(2) + ' s'
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return '—'
+  if (ms < 1000) return Math.round(ms).toLocaleString() + ' ms'
+  return +(ms / 1000).toFixed(ms < 10_000 ? 2 : 1) + ' s'
 }
 export function num(value?: number) {
   return value?.toLocaleString() ?? '—'
@@ -80,7 +92,7 @@ export function Columns({ names }: { names: string[] }) {
     <TableHeader className="bg-muted">
       <TableRow>
         {names.map((name) => (
-          <TableHead key={name} className="h-10 whitespace-nowrap px-3 py-0 text-xs last:text-right">
+          <TableHead key={name} className="h-10 whitespace-nowrap px-2 py-0 text-xs last:text-right xl:px-3">
             {t(name)}
           </TableHead>
         ))}

@@ -4,7 +4,7 @@ import { Button } from '@/shared/ui/button'
 import { Link } from '@tanstack/react-router'
 import { Table, TableBody, TableCell, TableRow } from '@/shared/ui/table'
 import { type Filter, type Schema, listUrl, useAuditRead } from './api'
-import { Columns, date, Feedback, num, Pages, State, useLabels } from './common'
+import { Columns, DateTime, Feedback, num, Pages, State, useLabels } from './common'
 import { Filters } from './filters'
 
 export function DshAuditList() {
@@ -56,12 +56,12 @@ export function DshAuditList() {
             </div>
           ) : (
             <div className="overflow-hidden rounded-xl border">
-              <Table className="min-w-[820px] whitespace-nowrap text-[13px] tabular-nums [&_td]:px-3 [&_td]:py-2.5">
-                <Columns names={['session', 'user', 'version', 'created', 'received', 'status', 'actions']} />
+              <Table className="text-[13px] tabular-nums [&_td]:px-2 [&_td]:py-2.5 xl:min-w-[820px] xl:whitespace-nowrap xl:[&_td]:px-3">
+                <Columns names={['session', 'user', 'appVersion', 'created', 'received', 'status', 'actions']} />
                 <TableBody>
                   {data.items?.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="w-[30%] max-w-64">
+                    <TableRow key={item.id} className="group">
+                      <TableCell className="w-[30%] max-w-44 xl:max-w-64">
                         <div className="truncate font-medium" title={item.displayTitle}>
                           {item.displayTitle || item.sessionId}
                         </div>
@@ -69,19 +69,28 @@ export function DshAuditList() {
                           {item.sessionId}
                         </div>
                       </TableCell>
-                      <TableCell className="max-w-32 truncate font-medium" title={item.userId}>
+                      <TableCell className="max-w-20 truncate whitespace-nowrap font-medium xl:max-w-32" title={item.userId}>
                         {item.userName || item.userId}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{item.dshApplicationVersion || '—'}</TableCell>
-                      <TableCell>{date(item.firstTurnStartAt)}</TableCell>
-                      <TableCell>{date(item.sessionReceivedAt)}</TableCell>
+                      <TableCell
+                        className="max-w-24 truncate whitespace-nowrap font-mono text-xs xl:max-w-28"
+                        title={item.dshApplicationVersion}
+                      >
+                        {item.dshApplicationVersion || '—'}
+                      </TableCell>
+                      <TableCell>
+                        <DateTime value={item.firstTurnStartAt} />
+                      </TableCell>
+                      <TableCell>
+                        <DateTime value={item.sessionReceivedAt} />
+                      </TableCell>
                       <TableCell>
                         <State status={item.parseStatus} />
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="whitespace-nowrap text-right">
                         {item.id != null && (
                           <Link
-                            className="text-muted-foreground hover:text-foreground hover:underline"
+                            className="text-muted-foreground group-hover:text-foreground hover:text-foreground hover:underline"
                             to="/dashboard/dsh-audit/$id"
                             params={{ id: String(item.id) }}
                           >

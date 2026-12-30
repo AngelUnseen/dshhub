@@ -152,9 +152,9 @@ describe('session audit', () => {
     expect(screen.queryByText('read_file')).toBeNull()
     fireEvent.change(search, { target: { value: '' } })
     expect(document.querySelector('[data-search-match]')).toBeNull()
-    fireEvent.click(screen.getByText('hideTools'))
+    fireEvent.click(screen.getByRole('button', { name: 'collapseCalls' }))
     expect(screen.queryByText('read_file')).toBeNull()
-    fireEvent.click(screen.getByText('showTools'))
+    fireEvent.click(screen.getByRole('button', { name: 'expandCalls' }))
     fireEvent.click(screen.getByText('read_file'))
     fireEvent.click(await screen.findByText('assistantMessage'))
     await screen.findAllByText('reply')
@@ -186,23 +186,25 @@ describe('session audit', () => {
       expect(request.mock.calls.some(([url]) => String(url).includes('/event-stream'))).toBe(true),
     )
   })
-  it('renders non-user triggers as notification cards instead of user bubbles', async () => {
+  it('renders inbox-woken notifications as turn trigger cards instead of user bubbles', async () => {
     mockStream([
       frame('turn/start', { turn: 1 }),
-      frame('user/message', { source: { kind: 'job', label: 'job label' }, text: 'job body' }),
+      frame('agent/inbox/spliced', { target: 'next-turn', start: 0, inserted: [{ id: 'n1', source: { kind: 'schedule' } }] }),
+      frame('agent/inbox/spliced', { target: 'next-turn', start: 0, removedCount: 1, inserted: [] }),
+      frame('user/message', { id: 'n1', source: { kind: 'schedule' }, text: 'job body' }),
       assistant('job reply'), frame('turn/end'), frame('turn/start', { turn: 2 }),
       user('user question'), assistant('partial reply'), frame('turn/end', { reason: { kind: 'error' } }),
     ])
     mount()
-    const trigger = await screen.findByRole('button', { name: /job label/ })
-    expect(screen.queryByText('job user message')).toBeNull()
+    const trigger = await screen.findByRole('button', { name: /triggerSchedule/ })
+    expect(screen.queryByText('job body')).toBeNull()
     fireEvent.click(trigger)
     expect(screen.getByText('notify')).toBeTruthy()
     expect(screen.getByText('job body')).toBeTruthy()
     expect(screen.getByText('user question')).toBeTruthy()
     expect(screen.getByText('processFailed')).toBeTruthy()
   })
-  it('renders runtime, skill and time context as generic context rows like DSH chat', async () => {
+  it('folds runtime, skill and time context into the process group like DSH chat', async () => {
     mockStream([
       frame('turn/start', { turn: 1 }),
       frame('user/message', { source: { kind: 'runtime-context', form: 'snapshot' }, text: 'runtime body' }),
@@ -212,11 +214,17 @@ describe('session audit', () => {
     ])
     mount()
     await screen.findByText('reply')
-    expect(screen.queryByText('runtime-context')).toBeNull()
-    expect(screen.queryByText('skill-catalog')).toBeNull()
-    expect(screen.queryByText('time-context')).toBeNull()
-    const rows = screen.getAllByRole('button', { name: /^context/ })
+    expect(screen.queryByText('contextInjection')).toBeNull()
+    expect(screen.queryByText('runtime body')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /completed/ }))
+    const group = await screen.findByText('activities.context')
+    expect(group.closest('details')?.open).toBe(false)
+    fireEvent.click(group)
+    const rows = screen.getAllByText('contextInjection')
     expect(rows).toHaveLength(3)
+    expect(screen.getByText('runtime-context')).toBeTruthy()
+    expect(screen.getByText('skill-catalog')).toBeTruthy()
+    expect(screen.getByText('time-context')).toBeTruthy()
     fireEvent.click(rows[0])
     expect(screen.getByText('runtime body')).toBeTruthy()
     fireEvent.click(rows[1])
@@ -227,7 +235,41 @@ describe('session audit', () => {
     fireEvent.click(await screen.findByText('runtime body'))
     expect(await screen.findByRole('tab', { name: 'source' })).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'source' }))
-    expect(screen.getByText(/"kind": "runtime-context"/)).toBeTruthy()
+    expect(screen.getByRole('tabpanel', { name: 'source' }).textContent).toContain('runtime-context')
+  })
+  it('renders DSH context forms, notice summaries and hides raw text of structured forms', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }),
+      frame('user/message', { source: { kind: 'subagent-settled', form: 'notice', summary: 'short notice' },
+        content: [{ type: 'text', text: 'notice detail' }] }),
+      frame('user/message', { source: { kind: 'runtime-context', form: 'snapshot',
+        sections: [{ name: 'Session', text: 'section body' }] }, content: [{ type: 'text', text: 'raw snapshot text' }] }),
+      frame('user/message', { source: { kind: 'skill-catalog', form: 'catalog',
+        entries: [{ name: 'demo', description: 'demo desc' }] }, content: [{ type: 'text', text: 'raw catalog text' }] }),
+      frame('user/message', { source: { kind: 'agent-instructions', form: 'instructions', baseline: true,
+        changes: [{ action: 'set', path: 'AGENTS.md' }] }, content: [{ type: 'text', text: 'instruction text' }] }),
+      frame('user/message', { source: { kind: 'session-reference', form: 'recall',
+        references: [{ label: 'Prior session', retainedMessages: 3, omittedMessages: 2, truncated: true }] },
+        content: [{ type: 'text', text: 'recall text' }] }),
+      assistant('reply'), frame('turn/end'),
+    ])
+    mount()
+    await screen.findByText('reply')
+    fireEvent.click(screen.getByRole('button', { name: /completed/ }))
+    fireEvent.click(await screen.findByText('activities.context'))
+    expect(screen.getByText('short notice')).toBeTruthy()
+    expect(screen.getByText('notice detail')).toBeTruthy()
+    expect(screen.getByText('section body')).toBeTruthy()
+    expect(screen.getByText('contextSnapshotSupersedes')).toBeTruthy()
+    expect(screen.getByText('demo')).toBeTruthy()
+    expect(screen.getByText('demo desc')).toBeTruthy()
+    expect(screen.getAllByText('AGENTS.md')).toHaveLength(2)
+    expect(screen.getByText('contextInstructionsLoaded')).toBeTruthy()
+    expect(screen.getAllByText('Prior session')).toHaveLength(2)
+    expect(screen.getByText('contextRecallCounts')).toBeTruthy()
+    expect(screen.getByText('contextRecallTruncated')).toBeTruthy()
+    expect(screen.queryByText('raw snapshot text')).toBeNull()
+    expect(screen.queryByText('raw catalog text')).toBeNull()
   })
   it('warns on token truncation and exposes failed requests even without a reply', async () => {
     mockStream([
@@ -253,7 +295,7 @@ describe('session audit', () => {
     const stopped = await screen.findByText('stopped')
     expect(stopped.className).not.toContain('text-destructive')
     expect(stopped.closest('button')?.disabled).toBe(true)
-    const group = screen.getByText('activities.commands · activities.read')
+    const group = screen.getByText('processJoinTwo')
     expect(group.closest('details')?.open).toBe(false)
     expect(screen.getByText('bash').closest('details')?.open).toBe(false)
     fireEvent.click(group)
@@ -301,7 +343,7 @@ describe('session audit', () => {
     const pdf = 'files/bb/' + other + '/report.pdf'
     request.mockImplementation(async url => url === path ? { ...failed, parseStatus: 'PARSED' } : {
       attachments: [{ entryPath: photo, mediaType: 'image/png' }, { entryPath: pdf }],
-      events: [frame('turn/start'), frame('user/message', { content: [
+      events: [frame('turn/start'), frame('user/message', { source: { kind: 'user' }, content: [
         { type: 'image', attachment: { attachmentId: 'sha256:' + hash, name: 'image.png' } },
         { type: 'attachment', attachment: { attachmentId: 'sha256:' + other, name: 'report.pdf' } },
       ] }), assistant('answer'), frame('turn/end')],
@@ -320,7 +362,7 @@ describe('session audit', () => {
     request.mockImplementation(async url => url === path ? { ...failed, parseStatus: 'PARSED' } : {
       attachments, events: [
         frame('turn/start', { turn: 0 }),
-        frame('user/message', { content: [
+        frame('user/message', { source: { kind: 'user' }, content: [
           { type: 'image', attachment: { entryPath: 'media/one.png' } },
           { type: 'attachment', name: 'two.png' },
           { type: 'image', path: 'media/missing.png' },
@@ -444,7 +486,7 @@ describe('session audit', () => {
     fireEvent.click(await screen.findByText('reply'))
     fireEvent.click(await screen.findByText('requestNo'))
     expect(screen.getByText('toolCalls')).toBeTruthy()
-    expect(screen.getByText('demo-model')).toBeTruthy()
+    expect(screen.getAllByText('demo-model').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('tab', { name: 'usage' }))
     expect(screen.getByText('thisRequest')).toBeTruthy()
     expect(screen.getByText('sessionCumulative')).toBeTruthy()
@@ -452,7 +494,7 @@ describe('session audit', () => {
     expect(screen.getAllByText('cacheRead')).toHaveLength(2)
     expect(screen.getAllByText('cacheWrite')).toHaveLength(2)
     expect(screen.getAllByText('inputOther')).toHaveLength(2)
-    expect(screen.getAllByText('reasoningTokens')).toHaveLength(2)
+    expect(screen.getAllByText('usageReasoning')).toHaveLength(2)
     expect(screen.getAllByText('content')).toHaveLength(2)
     fireEvent.click(screen.getByRole('tab', { name: 'timing' }))
     expect(screen.getByText('startedAt')).toBeTruthy()
@@ -497,7 +539,8 @@ describe('session audit', () => {
     ])
     mount()
     fireEvent.click(await screen.findByText('trajectory'))
-    fireEvent.click(await screen.findByText('new rules'))
+    expect(await screen.findByText('initialSystemPrompt')).toBeTruthy()
+    fireEvent.click(await screen.findByText('systemPromptAndToolsUpdated'))
     fireEvent.click(await screen.findByRole('tab', { name: 'tools' }))
     expect(screen.getByText('new_tool')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'diff' }))
@@ -518,6 +561,74 @@ describe('session audit', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'preview' }))
     fireEvent.click(screen.getByText('reply'))
     expect(screen.getByRole('tab', { name: 'preview', selected: true })).toBeTruthy()
+  })
+
+  it('shows 20px collapsed summaries and preserves fold state across searches', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }), assistant('reply'),
+      frame('tool/call', { callId: 'c', name: 'read_file', arguments: { path: 'alpha.ts' } }),
+      frame('tool/result', { callId: 'c', result: 'ok' }),
+      frame('step/end'), frame('turn/end'),
+    ])
+    mount()
+    await screen.findByText('question')
+    fireEvent.click(screen.getByText('trajectory'))
+    fireEvent.click(await screen.findByRole('button', { name: 'collapseTurns' }))
+    expect(screen.queryByText('read_file')).toBeNull()
+    const summary = screen.getByText(/summaryStepsOne · summaryToolCalls/)
+    expect(summary.closest('tr')?.getAttribute('data-collapsed-summary')).toBe('turn')
+    const search = screen.getByRole('searchbox')
+    fireEvent.change(search, { target: { value: 'alpha.ts' } })
+    expect(screen.getByText('read_file')).toBeTruthy()
+    fireEvent.change(search, { target: { value: '' } })
+    expect(screen.queryByText('read_file')).toBeNull()
+    fireEvent.click(screen.getByText(/summaryStepsOne · summaryToolCalls/))
+    expect(screen.getByText('read_file')).toBeTruthy()
+  })
+
+  it('navigates from hierarchy links and expands folded calls', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }),
+      frame('assistant/message', { message: { content: [
+        { type: 'text', text: 'reply' }, { type: 'tool-call', id: 'c', name: 'read_file' },
+      ] } }),
+      frame('tool/call', { callId: 'c', name: 'read_file', arguments: { path: 'a.ts' } }),
+      frame('tool/result', { callId: 'c', result: 'ok' }),
+      frame('step/end'), frame('turn/end'),
+    ])
+    mount()
+    await screen.findByText('question')
+    fireEvent.click(screen.getByText('trajectory'))
+    fireEvent.click(await screen.findByRole('button', { name: 'collapseCalls' }))
+    expect(screen.queryByText('read_file')).toBeNull()
+    const summary = screen.getByText(/summaryToolCalls · read_file/)
+    fireEvent.click(summary)
+    fireEvent.click(screen.getByText('read_file'))
+    expect(screen.getByRole('tab', { name: 'overview', selected: true })).toBeTruthy()
+    fireEvent.click(screen.getAllByText('assistantMessage')[0])
+    expect((await screen.findAllByText('reply')).length).toBeGreaterThan(0)
+  })
+
+  it('derives run_code language from the recorded schema and exposes path copy', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }),
+      frame('step/start', { step: 1 }),
+      frame('request/header', { tools: [{ name: 'run_code',
+        description: 'Execute a program in `python` with tools',
+        parameters: { type: 'object', properties: { code: { type: 'string', description: 'Python source' } } },
+      }] }),
+      frame('tool/call', { callId: 'x', name: 'run_code', arguments: { code: 'print(42)', description: 'demo' } }),
+      frame('step/end'), frame('turn/end'),
+    ])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('run_code'))
+    expect(await screen.findByText('python')).toBeTruthy()
+    expect(screen.getByText('demo')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'schema' }))
+    expect(screen.getAllByRole('button', { name: 'copyPath' }).length).toBeGreaterThan(0)
   })
 })
 
@@ -541,7 +652,7 @@ it('remembers wrapping when the inspector is reopened', async () => {
     mount()
     fireEvent.click(await screen.findByText('trajectory'))
     fireEvent.click(await screen.findByText('run_code'))
-    await screen.findByText('print(42)')
+    await screen.findAllByText('print(42)')
     return screen.getAllByRole('button', { name: 'wrapLines' })[0]
   }
   const toggle = await openCode()

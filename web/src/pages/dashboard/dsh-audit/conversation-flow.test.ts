@@ -1,7 +1,7 @@
 import { searchIndex, searchRows } from './trajectory-search'
 import { describe, expect, it } from 'vitest'
 import { conversationFlow } from './conversation-flow'
-import { timelineSpans } from './timeline'
+import { deriveTrajectoryTimeline } from './timeline'
 import { buildSnapshot } from './trajectory-snapshot-builder'
 
 const event = (type: string, data: unknown, ms = 0) => ({ type, data, time: new Date(ms).toISOString() })
@@ -55,17 +55,89 @@ describe('session event projections', () => {
       event('user/message', { source: { kind: 'compaction', compactionId: 'b', sourceCommandId: 'a' } }),
       event('command/done', { commandId: 'a', kind: 'success' }),
     ])
-    expect(turns[0].records).toHaveLength(2)
+    expect(turns[0].records).toHaveLength(3)
+    const request = turns[0].records.find(row => row.requestOnly)
+    expect(request).toMatchObject({
+      type: 'assistant', requestNumber: 1, status: 'completed',
+      requestResultId: turns[0].records.find(row => row.type === 'compacted')?.id, requestToolCalls: 0,
+    })
+    expect(turns[0].records.find(row => row.type === 'compacted')).toMatchObject({
+      preview: 'checkpoint', status: 'completed',
+    })
     expect(conversationFlow(turns[0])).toMatchObject([{ kind: 'node', entry: { label: '/compact', summary: 'checkpoint' } }])
+  })
+
+  it('emits DSH prompt change rows for system prompt and tool updates', () => {
+    const { turns } = buildSnapshot([
+      event('system/message', { text: 'v1' }),
+      event('turn/start', { turn: 1 }),
+      event('step/start', { step: 1 }),
+      event('request/header', { header: { systemPrompt: 'v1', tools: [{ name: 'a' }] } }),
+      event('assistant/message', { text: 'first' }), event('step/end', {}),
+      event('step/start', { step: 2 }),
+      event('request/header', { header: { tools: [{ name: 'b' }] } }),
+      event('assistant/message', { text: 'second' }), event('step/end', {}),
+      event('turn/end', {}),
+    ])
+    const systems = turns.flatMap(turn => turn.records).filter(row => row.type === 'system')
+    expect(systems).toHaveLength(2)
+    expect(systems[0]).toMatchObject({
+      changeKind: 'initial', systemPromptDetail: 'v1', tools: [{ name: 'a' }],
+      promptDetail: { system: 'v1', tools: [{ name: 'a' }] },
+    })
+    expect(systems[1]).toMatchObject({ changeKind: 'tools', preview: 'v1', tools: [{ name: 'b' }] })
+    expect(systems[1].previousPromptDetail?.tools).toEqual([{ name: 'a' }])
+  })
+
+  it('treats a user/message without source.kind as injected context like DSH', () => {
+    const { turns } = buildSnapshot([
+      event('turn/start', { turn: 1 }),
+      event('user/message', { text: 'no kind' }),
+      event('user/message', { text: 'human', source: { kind: 'user' } }),
+    ])
+    expect(turns[0].records.map(row => row.type)).toEqual(['context', 'user'])
+  })
+
+  it('models compaction as a numbered request with config, usage and interrupted failure', () => {
+    const completed = buildSnapshot([
+      event('turn/start', { turn: 1 }),
+      event('step/start', { step: 1 }), event('assistant/message', { text: 'ok' }), event('step/end', {}),
+      event('compaction/start', { compactionId: 'k', turn: 1 }),
+      event('compaction/summary', { compactionId: 'k', summary: [{ type: 'text', text: 'summary text' }],
+        provider: 'demo', model: 'compact-model', maxTokens: 512,
+        usage: { inputTokens: 10, outputTokens: 4, cacheReadTokens: 2, cacheWriteTokens: 0, reasoningTokens: 0 } }),
+      event('compaction/end', { compactionId: 'k' }),
+      event('turn/end', {}),
+    ]).turns[0].records
+    const request = completed.find(row => row.requestOnly && row.groupId === 'compaction:k')
+    const compacted = completed.find(row => row.type === 'compacted')
+    expect(request).toMatchObject({
+      requestNumber: 2, status: 'completed',
+      model: { provider: 'demo', model: 'compact-model' },
+      options: { provider: 'demo', model: 'compact-model', purpose: 'compaction', maxTokens: 512 },
+      usage: { uncachedInputTokens: 10, outputTokens: 4, cacheReadTokens: 2, cacheWriteTokens: 0,
+        reasoningTokens: 0, totalTokens: 16 },
+      requestResultId: compacted?.id, requestToolCalls: 0,
+    })
+    expect(compacted).toMatchObject({ preview: 'summary text', status: 'completed' })
+
+    const interrupted = buildSnapshot([
+      event('compaction/start', { compactionId: 'k', turn: 2 }),
+      event('session/end-seed', {}),
+    ]).turns.flatMap(turn => turn.records)
+    expect(interrupted.map(row => [row.type, row.requestOnly === true, row.status, row.failure])).toEqual([
+      ['assistant', true, 'failed', 'trajectory.compaction-interrupted'],
+      ['compacted', false, 'failed', 'trajectory.compaction-interrupted'],
+    ])
   })
 
   it('keeps parallel calls overlapping when idle time is removed', () => {
     const rows = [0, 5, 100].map((start, i) => ({
       id: String(i), type: 'tool' as const, startedAt: new Date(start).toISOString(), durationMs: 10, frames: [],
     }))
-    expect(timelineSpans(rows, true, false).spans.map(s => s.left)).toEqual([0, 5, 15])
-    expect(timelineSpans(rows, true, true).total).toBe(110)
-    expect(timelineSpans(rows, false, false).total).toBe(3)
+    expect(deriveTrajectoryTimeline(rows, 'duration')?.spans.map(s => s.start)).toEqual([0, 5, 15])
+    expect(deriveTrajectoryTimeline(rows, 'actual')?.end).toBe(110)
+    expect(deriveTrajectoryTimeline(rows, 'sequence')?.end).toBe(3)
   })
 })
 
@@ -154,9 +226,11 @@ it('freezes each request and searches inherited and replaced prompt fields', () 
   expect(replies[2].config?.current).toEqual({ systemPrompt: 'Replacement', config: { model: 'Alpha', temperature: 0 }, tools: [] })
   expect(replies[2].config?.previous).toMatchObject({ systemPrompt: 'Original', tools: [{ name: 'lookup' }] })
   const index = searchIndex(rows)
-  expect([...searchRows(index, 'ALPHA original replacement')]).toEqual([replies[2].id])
-  expect([...searchRows(index, 'lookup   needle ANSWER')]).toEqual([rows.at(-1)?.id])
-  expect(searchRows(index, '').size).toBe(rows.length)
+  const systemRow = rows.find(row => row.changeKind === 'system')
+  expect([...(searchRows(index, 'ALPHA original replacement') ?? [])].sort())
+    .toEqual([replies[2].id, systemRow?.id].sort())
+  expect([...(searchRows(index, 'lookup   needle ANSWER') ?? [])]).toEqual([rows.at(-1)?.id])
+  expect(searchRows(index, '')).toBeNull()
 })
 
 it('keeps canceled steering out of the next claim and captures failure without a reply', () => {
@@ -190,6 +264,70 @@ it('keeps images on their tool result and in assistant block order', () => {
     { kind: 'group', parts: [{ attachments: [{ entryPath: 'media/capture.png' }] }] },
     { kind: 'reply', attachments: [{ entryPath: 'media/answer.png' }] }, { text: 'after' },
   ])
+})
+
+it('groups ordinary context into the process and keeps inbox-woken notices as turn inputs', () => {
+  const { turns } = buildSnapshot([
+    event('turn/start', { turn: 1 }),
+    event('agent/inbox/spliced', { target: 'next-turn', start: 0, inserted: [{ id: 'n1', source: { kind: 'tool-jobs' } }] }),
+    event('agent/inbox/spliced', { target: 'next-turn', start: 0, removedCount: 1, inserted: [] }),
+    event('user/message', { id: 'n1', source: { kind: 'tool-jobs' }, text: 'notice' }),
+    event('user/message', { source: { kind: 'runtime-context' }, text: 'runtime' }),
+    event('user/message', { source: { kind: 'time-context' }, text: 'time' }),
+    event('assistant/message', { text: 'answer' }),
+    event('turn/end', {}),
+  ])
+  expect(turns[0].records.map(row => [row.type, row.waking])).toEqual([
+    ['context', true], ['context', false], ['context', false], ['assistant', undefined],
+  ])
+  expect(conversationFlow(turns[0])).toMatchObject([
+    { kind: 'node', entry: { type: 'context', waking: true, preview: 'notice' } },
+    { kind: 'group', parts: [{ kind: 'context', text: 'runtime' }, { kind: 'context', text: 'time' }],
+      items: [{ kind: 'context', count: 2 }] },
+    { kind: 'reply', text: 'answer' },
+  ])
+})
+
+it('does not count context beside tools as a process activity', () => {
+  const { turns } = buildSnapshot([
+    event('turn/start', { turn: 1 }),
+    event('user/message', { source: { kind: 'runtime-context' }, text: 'runtime' }),
+    event('tool/call', { callId: 'a', name: 'read_file' }),
+  ])
+  expect(conversationFlow(turns[0])).toMatchObject([
+    { kind: 'group', parts: [{ kind: 'context' }, { kind: 'tool-call', name: 'read_file' }],
+      items: [{ kind: 'read', count: 1 }] },
+  ])
+})
+
+it('does not count reasoning as activity and maps goal tools like DSH', () => {
+  const { turns } = buildSnapshot([
+    event('turn/start', { turn: 1 }),
+    event('assistant/message', { content: [{ type: 'reasoning', text: 'why' }] }),
+    event('tool/call', { callId: 'goal', name: 'create_goal' }),
+    event('tool/call', { callId: 'input', name: 'request_user_input' }),
+    event('turn/end', {}),
+  ])
+  expect(conversationFlow(turns[0])).toMatchObject([{
+    kind: 'group',
+    parts: [{ kind: 'reasoning', text: 'why' }, { kind: 'tool-call', name: 'create_goal' },
+      { kind: 'tool-call', name: 'request_user_input' }],
+    items: [{ kind: 'plan', count: 1 }, { kind: 'questions', count: 1 }],
+  }])
+})
+
+it('leaves an activity-less process group for the thinking fallback title', () => {
+  const { turns } = buildSnapshot([
+    event('turn/start', { turn: 1 }),
+    event('user/message', { source: { kind: 'runtime-context' }, text: 'runtime' }),
+    event('assistant/message', { content: [{ type: 'reasoning', text: 'only thinking' }] }),
+    event('turn/end', {}),
+  ])
+  expect(conversationFlow(turns[0])).toMatchObject([{
+    kind: 'group',
+    parts: [{ kind: 'context' }, { kind: 'reasoning' }],
+    items: [],
+  }])
 })
 
 it('preserves explicit references stored alongside the message', () => {

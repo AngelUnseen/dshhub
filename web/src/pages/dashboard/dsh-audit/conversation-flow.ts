@@ -1,7 +1,19 @@
 import { display, str, contentOf } from './conversation-timeline'
 import type { Entry, ChatTurn, Schema } from './api'
 
-export type Part = Schema['DshConversationContent'] & { attachments?: Entry['attachments'] }
+export type ContextPart = {
+  kind: 'context'
+  text?: string
+  source?: Entry['messageSource']
+  blocks?: Entry['blocks']
+  attachments?: Entry['attachments']
+}
+type ContentPart = Schema['DshConversationContent'] & {
+  attachments?: Entry['attachments']
+  /** Nested sub-tool names, counted by DSH process activity but not shown as rows. */
+  subtools?: string[]
+}
+export type Part = ContentPart | ContextPart
 type Item = Schema['DshConversationProcessItem']
 
 export type FlowRow =
@@ -9,18 +21,18 @@ export type FlowRow =
   | { kind: 'reply'; text: string; attachments?: Entry['attachments'] }
   | { kind: 'group'; parts: Part[]; items: Item[] }
 
+// Mirrors DSH process-activity.ts activity(name), plus legacy aliases kept for older archives.
 const activities: Record<string, string> = {
   read: 'read', read_file: 'read', read_image: 'readImage',
   grep: 'search', glob: 'search', search: 'search',
   write: 'write', write_file: 'write', edit: 'edit', edit_file: 'edit', apply_patch: 'edit',
-  bash: 'commands', pwsh: 'commands', exec_command: 'commands', run_code: 'code',
+  bash: 'commands', pwsh: 'commands', exec_command: 'commands', write_stdin: 'commands', run_code: 'code',
   web_search: 'webSearch', web_fetch: 'webFetch', subagent: 'subagents',
-  todo_write: 'plan', ask_user_question: 'questions',
+  todo_write: 'plan', create_goal: 'plan', update_goal: 'plan', get_goal: 'plan',
+  ask_user_question: 'questions', request_user_input: 'questions',
 }
 
-function activity(part: Part) {
-  if (part.kind !== 'tool-call') return 'thinking'
-  const name = part.name ?? ''
+function activity(name: string) {
   if (name.endsWith('_inspect')) return 'search'
   if (name.startsWith('terminal_')) return 'commands'
   if (name.startsWith('subagent_')) return 'subagents'
@@ -30,13 +42,28 @@ function activity(part: Part) {
 export function conversationFlow(turn: ChatTurn) {
   const rows: FlowRow[] = []
   let parts: Part[] = []
+  const subtools = new Map<string, Entry[]>()
+  for (const row of turn.records) {
+    if (row.type !== 'subtool' || !row.parentId) continue
+    const children = subtools.get(row.parentId) ?? []
+    children.push(row)
+    subtools.set(row.parentId, children)
+  }
+  const subNames = (id: string): string[] => (subtools.get(id) ?? [])
+    .flatMap(row => [row.tool?.name ?? '', ...subNames(row.id)])
   function flush() {
     if (!parts.length) return
     const counts = new Map<string, number>()
+    const contextsOnly = parts.every(part => part.kind === 'context')
     for (const part of parts) {
-      const kind = activity(part)
-      counts.set(kind, (counts.get(kind) ?? 0) + 1)
+      // DSH: only tool calls contribute counts; Context beside other members adds no activity.
+      if (part.kind !== 'tool-call') continue
+      for (const name of [part.name ?? '', ...(part.subtools ?? [])]) {
+        const kind = activity(name)
+        counts.set(kind, (counts.get(kind) ?? 0) + 1)
+      }
     }
+    if (contextsOnly) counts.set('context', parts.length)
     rows.push({ kind: 'group', parts, items: [...counts].map(([kind, count]) => ({ kind, count })) })
     parts = []
   }
@@ -45,9 +72,11 @@ export function conversationFlow(turn: ChatTurn) {
     tools.delete(entry.id)
     parts.push({ kind: 'tool-call', ...entry.tool, arguments: display(entry.args),
       attachments: entry.attachments, resultPreview: entry.result, error: entry.failure !== entry.result ? entry.failure : undefined,
-      durationMs: entry.durationMs, status: entry.status === 'failed' ? 'FAILED' : entry.status })
+      durationMs: entry.durationMs, status: entry.status === 'failed' ? 'FAILED' : entry.status,
+      subtools: subNames(entry.id) })
   }
   for (const entry of turn.records) {
+    if (entry.requestOnly) continue
     if (entry.type === 'assistant') {
       let call = 0
       for (const block of entry.blocks ?? []) {
@@ -64,6 +93,12 @@ export function conversationFlow(turn: ChatTurn) {
       }
     } else if (entry.type === 'tool') {
       if (tools.has(entry.id)) addTool(entry)
+    } else if (entry.type === 'context' && !entry.waking) {
+      // Ordinary injected context belongs to the process group like a tool call.
+      parts.push({
+        kind: 'context', text: entry.preview, source: entry.messageSource,
+        blocks: entry.blocks, attachments: entry.attachments,
+      })
     } else if (entry.type !== 'unknown' && entry.type !== 'system' && entry.type !== 'subtool' && !entry.compactedBy) {
       flush()
       rows.push({ kind: 'node', entry })

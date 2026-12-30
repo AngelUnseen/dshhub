@@ -79,6 +79,7 @@ export function contentOf(data: Data) {
 export interface LocatedEvent {
   steering?: boolean
   late?: boolean
+  waking?: boolean
   raw: Frame
   data: Data
   step?: number
@@ -92,6 +93,40 @@ export interface TimelineTurn {
   endReason?: string
 }
 
+interface InboxItem {
+  id: string
+  kind?: string
+}
+
+interface InboxState {
+  pending: InboxItem[]
+  claimed: Set<string>
+  claimSeq: number
+  firstClaimedHuman?: string
+}
+
+function emptyInbox(): InboxState {
+  return { pending: [], claimed: new Set(), claimSeq: -1 }
+}
+
+function applyInboxSplice(state: InboxState, data: Data, seq: number) {
+  const inserted = list(data.inserted).map((item): InboxItem => {
+    const record = object(item)
+    return { id: str(record.id) ?? '', kind: str(object(record.source).kind) }
+  })
+  const start = number(data.start) ?? 0
+  const removedCount = number(data.removedCount) ?? 0
+  if (removedCount > 0 && data.outcome !== 'canceled') {
+    const removed = state.pending.splice(start, removedCount, ...inserted)
+    state.claimed = new Set(removed.map(item => item.id))
+    state.claimSeq = seq
+    state.firstClaimedHuman = removed.find(item => item.kind === 'user')?.id
+    return
+  }
+  state.pending.splice(start, removedCount, ...inserted)
+  for (const item of inserted) state.claimed.delete(item.id)
+}
+
 // Events without a turn (notably slash commands) retain their position
 // between turns. Explicit turn numbers outside a live turn remain intact.
 export function buildTimeline(events: Frame[]) {
@@ -100,22 +135,25 @@ export function buildTimeline(events: Frame[]) {
   let step: number | undefined
   let standalone = -1
   let nextTurn = 1
+  let turnStartSeq: number | undefined
   const known = new Map<number, TimelineTurn>()
-  const queue: string[] = []
-  const claimed = new Set<string>()
+  const inbox = { 'next-step': emptyInbox(), 'next-turn': emptyInbox() }
   const usedIds = new Set<string>()
   for (const [index, raw] of events.entries()) {
     const data = object(raw.data)
     const n = number(data.turn)
+    const seq = number(raw.seq) ?? index
     if (raw.type === 'agent/inbox/spliced') {
-      const ids = list(data.inserted).map(item => str(object(item).id) ?? '')
-      ids.forEach(id => claimed.delete(id))
-      if (data.target === 'next-step') {
-        const removed = queue.splice(number(data.start) ?? 0, number(data.removedCount) ?? 0, ...ids)
-        if (data.outcome !== 'canceled') removed.forEach(id => claimed.add(id))
-      }
+      const target = str(data.target)
+      if (target === 'next-step' || target === 'next-turn') applyInboxSplice(inbox[target], data, seq)
     }
-    const steering = raw.type === 'user/message' && claimed.delete(str(data.id) ?? '')
+    const messageSource = object(data.source ?? object(data.message).source)
+    const messageId = str(data.id) ?? str(object(data.message).id) ?? ''
+    const messageKind = str(messageSource.kind)
+    // DSH classifies steering only for human messages (source.kind === 'user');
+    // messages without a recorded kind are injected context.
+    const steering = raw.type === 'user/message' && messageKind === 'user'
+      && inbox['next-step'].claimed.has(messageId)
     const existing = n == null ? undefined : known.get(n)
     const late = !!existing && existing !== active
     if (!late && (raw.type === 'turn/start' || !active || (n != null && active.turn !== n))) {
@@ -125,14 +163,23 @@ export function buildTimeline(events: Frame[]) {
       if (turn >= 0) known.set(turn, active)
       turns.push(active)
       step = undefined
+      turnStartSeq = raw.type === 'turn/start' ? seq : undefined
     }
     const target = late ? existing : active
     if (!target) continue
+    let waking = false
+    if (raw.type === 'user/message' && messageKind && messageKind !== 'user') {
+      const nextStep = inbox['next-step']
+      const idleSteer = !late && step === 1 && turnStartSeq !== undefined
+        && nextStep.claimSeq > turnStartSeq && inbox['next-turn'].claimSeq < turnStartSeq
+        && nextStep.firstClaimedHuman === undefined && nextStep.claimed.has(messageId)
+      waking = inbox['next-turn'].claimed.has(messageId) || idleSteer
+    }
     if (!late && raw.type === 'step/start') step = number(data.step)
     const base = 'e-' + (raw.seq ?? index)
     const id = usedIds.has(base) ? base + '-' + index : base
     usedIds.add(id)
-    target.events.push({ raw, data, id, steering, late, step: number(data.step) ?? (late ? undefined : step) })
+    target.events.push({ raw, data, id, steering, late, waking, step: number(data.step) ?? (late ? undefined : step) })
     if (late || !active) continue
     active.endedAt = raw.time ?? active.endedAt
     if (raw.type === 'step/end') step = undefined
@@ -140,6 +187,7 @@ export function buildTimeline(events: Frame[]) {
       active.endReason = str(object(data.reason).kind ?? data.reason) ?? 'completed'
       active = undefined
       step = undefined
+      turnStartSeq = undefined
     }
   }
   return turns

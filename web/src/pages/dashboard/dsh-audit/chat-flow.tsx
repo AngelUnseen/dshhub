@@ -1,5 +1,5 @@
 import { Attachment } from './attachments'
-import { contentOf, display } from './conversation-timeline'
+import { contentOf, display, list, object, str } from './conversation-timeline'
 import { memo, useState } from 'react'
 import remarkGfm from 'remark-gfm'
 import Markdown from 'react-markdown'
@@ -14,34 +14,73 @@ import { useCopyToClipboard } from '@/shared/lib/clipboard'
 import { Button } from '@/shared/ui/button'
 import type { ChatTurn, Entry } from './api'
 import { date, duration, useLabels } from './common'
-import type { FlowRow, Part } from './conversation-flow'
+import type { ContextPart, FlowRow, Part } from './conversation-flow'
 import { TurnUsagePanel } from './stats-pills'
 
-const TRIGGER_ICONS: Record<string, LucideIcon> = {
+type TriggerIcon = 'continue' | 'request' | 'goal' | 'agent' | 'team' | 'subagent' | 'github' | 'webhook' | 'schedule' | 'job' | 'plugin'
+
+const TRIGGER_ICONS: Record<TriggerIcon, LucideIcon> = {
   continue: Play,
-  retry: Play,
   request: Layers,
-  context: Layers,
   goal: Target,
   agent: Send,
-  team: Send,
+  team: Users,
   subagent: Users,
-  'subagent-settled': Users,
   github: GitBranch,
   webhook: Globe,
   schedule: Clock,
   job: Clock,
-  'tool-jobs': Clock,
   plugin: Package,
-  'cordis-host-runner': Package,
+}
+
+function subagentTitle(stopReason: unknown): string {
+  if (typeof stopReason !== 'string' || stopReason === '') return 'triggerSubagent'
+  switch (stopReason) {
+    case 'completed': return 'triggerSubagentCompleted'
+    case 'aborted': return 'triggerSubagentAborted'
+    case 'error': return 'triggerSubagentError'
+    case 'max-tokens': return 'triggerSubagentMaxTokens'
+    case 'refusal': return 'triggerSubagentRefusal'
+    default: return 'triggerSubagentUnknown'
+  }
+}
+
+function triggerDetails(entry: Entry): { title: string; icon: TriggerIcon; compact?: boolean } {
+  const source = object(entry.messageSource)
+  const kind = str(source.kind) ?? ''
+  if (kind === 'retry' && !entry.preview && !entry.blocks?.length) {
+    return { title: 'triggerContinue', icon: 'continue', compact: true }
+  }
+  switch (kind) {
+    case 'goal': return { title: 'triggerGoal', icon: 'goal' }
+    case 'agent-message': return { title: 'triggerAgent', icon: 'agent' }
+    case 'team-message': return { title: 'triggerTeam', icon: 'team' }
+    case 'subagent-settled': return { title: subagentTitle(source.stopReason), icon: 'subagent' }
+    case 'webhook':
+      return str(source.provider) === 'github'
+        ? { title: 'triggerGithub', icon: 'github' }
+        : { title: 'triggerWebhook', icon: 'webhook' }
+    case 'schedule': return { title: 'triggerSchedule', icon: 'schedule' }
+    case 'tool-jobs': return { title: 'triggerJob', icon: 'job' }
+    case 'cordis-host-runner': return { title: 'triggerPlugin', icon: 'plugin' }
+    default: return { title: 'triggerRequest', icon: 'request' }
+  }
 }
 
 function TurnTriggerNodeView({ entry }: { entry: Entry }) {
   const t = useLabels()
   const [open, setOpen] = useState(false)
+  const details = triggerDetails(entry)
+  const Icon = TRIGGER_ICONS[details.icon]
   const text = entry.preview || ''
-  const kind = String(entry.messageSource?.kind ?? 'context')
-  const Icon = Object.prototype.hasOwnProperty.call(TRIGGER_ICONS, kind) ? TRIGGER_ICONS[kind] : TRIGGER_ICONS.context
+  if (details.compact) {
+    return (
+      <div className="flex items-center gap-1.5 py-1 text-[13px] text-muted-foreground">
+        <Icon size={14} className="shrink-0" />
+        <span>{t(details.title)}</span>
+      </div>
+    )
+  }
   return (
     <section className="rounded-xl border bg-card transition-colors hover:bg-muted/40">
       <button
@@ -51,7 +90,7 @@ function TurnTriggerNodeView({ entry }: { entry: Entry }) {
         className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-[13px] text-muted-foreground hover:text-foreground"
       >
         <Icon size={14} className="shrink-0" />
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{entry.label || t('context')}</span>
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{t(details.title)}</span>
         <time className="flex-none text-[11.5px] tabular-nums">{date(entry.startedAt)}</time>
         <ChevronDown size={13} className={cn('shrink-0 transition-transform', open && 'rotate-180')} />
       </button>
@@ -67,18 +106,25 @@ function TurnTriggerNodeView({ entry }: { entry: Entry }) {
   )
 }
 
-function processTitle(list: string[]) {
-  const labels = [...new Set(list)].slice(0, 3)
-  if (!labels.some(label => /[\u4e00-\u9fff]/.test(label))) return labels.join(' · ')
-  if (labels.length === 1) return labels[0]
-  const lowerFirst = (value: string) => value.charAt(0).toLowerCase() + value.slice(1)
+function processTitle(items: { kind?: string; count?: number }[], t: ReturnType<typeof useLabels>) {
+  // DSH step-process.ts: top three ranked categories, joined with localized grammar.
+  const ranked = [...items].sort((a, b) => (b.count ?? 1) - (a.count ?? 1))
+  const labels = ranked.slice(0, 3).map(item => t('activities.' + (item.kind ?? 'tools')))
+  const first = labels[0]
+  if (first === undefined) return t('activities.thinking')
+  const continuation = (label: string) => label.charAt(0).toLowerCase() + label.slice(1)
+  const second = labels[1]
+  if (second === undefined) return first
   if (labels.length === 2) {
-    const [a, b] = labels
-    const shared = a.startsWith('已') && b.startsWith('已')
-    return a + '并' + lowerFirst(shared ? b.slice(1) : b)
+    const prefix = t('processSharedPrefix')
+    const shared = prefix !== '' && first.startsWith(prefix) && second.startsWith(prefix)
+    return t('processJoinTwo', {
+      first,
+      second: continuation(shared ? second.slice(prefix.length) : second),
+    })
   }
-  return [labels[0], lowerFirst(labels[1]), lowerFirst(labels[2])].join('，') +
-    (list.length > 3 ? '等' : '')
+  const title = [first, ...labels.slice(1).map(continuation)].join(t('processComma'))
+  return ranked.length > 3 ? t('processMore', { title }) : title
 }
 
 function AssistantMarkdown({ text }: { text: string }) {
@@ -93,12 +139,273 @@ function AssistantMarkdown({ text }: { text: string }) {
 
 const activityIcons: Record<string, LucideIcon> = {
   thinking: Brain, read: FileText, readImage: FileText, search: Search, edit: Pencil, write: Pencil,
-  commands: Terminal, code: Terminal, webSearch: Globe, webFetch: Globe, subagents: Users,
+  commands: Terminal, code: Terminal, webSearch: Globe, webFetch: Globe, context: Layers, subagents: Users,
+}
+
+function recordOf(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? value as Record<string, unknown> : null
+}
+
+function contextInfo(part: ContextPart) {
+  const source = object(part.source)
+  const kind = str(source.kind) ?? ''
+  const joined = (values: unknown, field: string) => {
+    const names = list(values).map(item => str(object(item)[field]))
+      .filter((value): value is string => !!value)
+    return [...new Set(names)].join(', ') || kind
+  }
+  let label: string | undefined
+  if (kind === 'session-reference') label = joined(source.references, 'label')
+  else if (kind === 'agent-instructions') label = joined(source.changes, 'path')
+  else if (kind === 'skill-invocation') label = str(source.name) ?? kind
+  else label = kind || undefined
+  // DSH contextBody: only the notice form carries a collapsed one-line summary.
+  const summary = str(source.form) === 'notice' ? str(source.summary) || undefined : undefined
+  return {
+    title: kind === 'session-reference' ? 'contextRecall' : 'contextInjection',
+    label,
+    summary,
+  }
+}
+
+function ModelText({ text }: { text?: string }) {
+  if (!text) return null
+  return (
+    <pre className="mt-1 whitespace-pre-wrap rounded-lg bg-muted p-3 text-xs leading-5 text-foreground [overflow-wrap:anywhere]">
+      {text}
+    </pre>
+  )
+}
+
+function SourceFields({ source, formRendered }: { source: Record<string, unknown>; formRendered: boolean }) {
+  const hidden = formRendered ? ['kind', 'form'] : ['kind']
+  const rows = Object.entries(source).filter(([key]) => !hidden.includes(key))
+  if (!rows.length) return null
+  return (
+    <dl className="mt-2 space-y-0.5 text-xs">
+      {rows.map(([key, value]) => (
+        <div key={key} className="flex gap-2">
+          <dt className="shrink-0 text-muted-foreground">{key}</dt>
+          <dd className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+            {typeof value === 'string' ? value
+              : typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value)}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+type InstructionAction = 'set' | 'replace' | 'remove'
+
+function instructionChanges(source: Record<string, unknown>): { action: InstructionAction; path: string }[] | null {
+  if (!Array.isArray(source.changes)) return null
+  const changes: { action: InstructionAction; path: string }[] = []
+  const seen = new Set<string>()
+  for (const item of source.changes) {
+    const change = recordOf(item)
+    if (!change) return null
+    const path = change.path
+    const action = change.action
+    if (typeof path !== 'string' || path === '') return null
+    if (action !== 'set' && action !== 'replace' && action !== 'remove') return null
+    if (seen.has(path)) continue
+    seen.add(path)
+    changes.push({ action, path })
+  }
+  return changes.length ? changes : null
+}
+
+function catalogEntries(source: Record<string, unknown>): { name: string; description: string }[] | null {
+  if (!Array.isArray(source.entries)) return null
+  const entries: { name: string; description: string }[] = []
+  for (const item of source.entries) {
+    const entry = recordOf(item)
+    if (!entry) return null
+    const { name, description } = entry
+    if (typeof name !== 'string' || name === '' || typeof description !== 'string') return null
+    entries.push({ name, description })
+  }
+  return entries
+}
+
+function snapshotSections(source: Record<string, unknown>): { name: string; text: string }[] | null {
+  if (!Array.isArray(source.sections)) return null
+  const sections: { name: string; text: string }[] = []
+  for (const item of source.sections) {
+    const section = recordOf(item)
+    if (!section) return null
+    if (typeof section.name !== 'string' || section.name === '' || typeof section.text !== 'string') return null
+    sections.push({ name: section.name, text: section.text })
+  }
+  return sections.length ? sections : null
+}
+
+function recalledSessions(source: Record<string, unknown>) {
+  if (!Array.isArray(source.references)) return null
+  const sessions: { label: string; retained: number; omitted: number; truncated: boolean }[] = []
+  for (const item of source.references) {
+    const reference = recordOf(item)
+    if (!reference) return null
+    const { label, retainedMessages, omittedMessages, truncated } = reference
+    if (typeof label !== 'string' || label === ''
+      || typeof retainedMessages !== 'number' || typeof omittedMessages !== 'number'
+      || typeof truncated !== 'boolean') return null
+    sessions.push({ label, retained: retainedMessages, omitted: omittedMessages, truncated })
+  }
+  return sessions.length ? sessions : null
+}
+
+const MAX_CATALOG_ENTRIES = 200
+
+/** Expanded context body following DSH ContextBody's producer-declared forms. */
+function ContextFormBody({ part }: { part: ContextPart }) {
+  const t = useLabels()
+  const source = object(part.source)
+  const form = str(source.form)
+  if (form === 'instructions') {
+    const changes = instructionChanges(source)
+    if (changes) {
+      const baseline = source.baseline === true
+      return (
+        <>
+          <ul className="mt-1 space-y-0.5 text-xs">
+            {changes.map(change => (
+              <li key={change.path} className="flex items-baseline gap-2">
+                <span className="min-w-0 break-all font-mono">{change.path}</span>
+                <span className="shrink-0 text-muted-foreground">
+                  {t(change.action === 'remove' ? 'contextInstructionsRemoved'
+                    : baseline ? 'contextInstructionsLoaded'
+                      : change.action === 'set' ? 'contextInstructionsAdded' : 'contextInstructionsUpdated')}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <ModelText text={part.text} />
+        </>
+      )
+    }
+  }
+  if (form === 'catalog') {
+    const entries = catalogEntries(source)
+    if (entries) {
+      const shown = entries.slice(0, MAX_CATALOG_ENTRIES)
+      return (
+        <div className="mt-1">
+          {source.update === true && <p className="text-xs text-muted-foreground">{t('contextCatalogReplaced')}</p>}
+          <ul className="space-y-0.5 text-xs">
+            {shown.map((entry, index) => (
+              <li key={index} className="flex items-baseline gap-2">
+                <code className="shrink-0 rounded bg-muted px-1">{entry.name}</code>
+                <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{entry.description}</span>
+              </li>
+            ))}
+          </ul>
+          {shown.length < entries.length && (
+            <p className="text-xs text-muted-foreground">
+              {t('contextCatalogMore', { count: entries.length - shown.length })}
+            </p>
+          )}
+        </div>
+      )
+    }
+  }
+  if (form === 'snapshot') {
+    const sections = snapshotSections(source)
+    if (sections) {
+      return (
+        <div className="mt-1">
+          <p className="text-xs text-muted-foreground">{t('contextSnapshotSupersedes')}</p>
+          <dl className="mt-1 space-y-1 text-xs">
+            {sections.map((section, index) => (
+              <div key={index}>
+                <dt className="font-medium text-foreground">{section.name}</dt>
+                <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{section.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )
+    }
+  }
+  if (form === 'relay') {
+    const sender = str(source.senderSessionId)
+    if (sender) {
+      return (
+        <>
+          <p className="mt-1 text-xs text-muted-foreground">{t('contextRelayFrom', { session: sender })}</p>
+          <ModelText text={part.text} />
+        </>
+      )
+    }
+  }
+  if (form === 'recall') {
+    const sessions = recalledSessions(source)
+    if (sessions) {
+      return (
+        <>
+          <ul className="mt-1 space-y-0.5 text-xs">
+            {sessions.map((session, index) => (
+              <li key={index} className="flex flex-wrap items-baseline gap-2">
+                <span className="min-w-0 break-all">{session.label}</span>
+                <span className="text-muted-foreground">
+                  {t('contextRecallCounts', { retained: session.retained, omitted: session.omitted })}
+                </span>
+                {session.truncated && <span className="text-muted-foreground">{t('contextRecallTruncated')}</span>}
+              </li>
+            ))}
+          </ul>
+          <ModelText text={part.text} />
+        </>
+      )
+    }
+  }
+  // notice and unrecognized/malformed forms: model-facing text; a notice
+  // only skips source fields when it actually carried a summary, since a
+  // malformed notice falls back to the opaque body in DSH.
+  const notice = form === 'notice' && !!str(source.summary)
+  return (
+    <>
+      <ModelText text={part.text} />
+      {!notice && <SourceFields source={source} formRendered={false} />}
+    </>
+  )
+}
+
+function ContextRow({ part }: { part: ContextPart }) {
+  const t = useLabels()
+  const { title, label, summary } = contextInfo(part)
+  return (
+    <details className="group/part">
+      <summary className="flex cursor-pointer items-center gap-1.5 py-0.5 hover:text-foreground">
+        <ChevronRight size={14} className="shrink-0 group-open/part:rotate-90" />
+        <Layers size={14} className="shrink-0" />
+        <span className="shrink-0">{t(title)}</span>
+        {label && (
+          <>
+            <span className="shrink-0 text-xs text-muted-foreground/60" aria-hidden>·</span>
+            <span className="shrink-0 text-xs">{label}</span>
+          </>
+        )}
+        {summary && (
+          <>
+            <span className="shrink-0 text-xs text-muted-foreground/60" aria-hidden>·</span>
+            <span className="min-w-0 flex-1 truncate text-xs">{summary}</span>
+          </>
+        )}
+      </summary>
+      <div className="ml-5">
+        <ContextFormBody part={part} />
+      </div>
+    </details>
+  )
 }
 
 function ProcessActivity({ part }: { part: Part }) {
   const [expanded, setExpanded] = useState(false)
   const t = useLabels()
+  if (part.kind === 'context') return <ContextRow part={part} />
   const tool = part.kind === 'tool-call' ? part : undefined
   const failed = tool?.status === 'FAILED' || !!tool?.error
   const preview = part.kind === 'reasoning' ? part.text?.trim().split('\n', 1)[0] : tool?.arguments
@@ -127,13 +434,12 @@ function ProcessActivity({ part }: { part: Part }) {
 function ChatGroupSeat({ row }: { row: Extract<FlowRow, { kind: 'group' }> }) {
   const t = useLabels()
   const ranked = [...row.items].sort((a, b) => (b.count ?? 1) - (a.count ?? 1))
-  const Icon = activityIcons[ranked[0]?.kind ?? ''] ?? Wrench
-  const labels = ranked.map(item => t('activities.' + item.kind))
+  const Icon = activityIcons[ranked[0]?.kind ?? 'thinking'] ?? Wrench
   return (
     <details className="group/run min-w-0 text-muted-foreground">
       <summary className="flex cursor-pointer items-center gap-1.5 leading-6 hover:text-foreground">
         <Icon className="shrink-0" size={16} />
-        <span className="truncate">{processTitle(labels)}</span>
+        <span className="truncate">{processTitle(row.items, t)}</span>
         <ChevronDown size={14} className="shrink-0 group-open/run:rotate-180" />
       </summary>
       <div className="mt-1 max-h-[min(400px,50vh)] space-y-1 overflow-auto pb-2 pl-5 text-[13px] leading-5">
@@ -262,7 +568,8 @@ export const ChatFlow = memo(function ChatFlow({ turn, rows }: { turn: ChatTurn;
   const [expanded, setExpanded] = useState(false)
   const split = rows.findIndex(row => row.kind !== 'node')
   const start = split < 0 ? rows.length : split
-  const interleaved = rows.slice(start).some(row => row.kind === 'node' && row.entry.type === 'user')
+  const interleaved = rows.slice(start).some(row => row.kind === 'node'
+    && (row.entry.type === 'user' || row.entry.type === 'context'))
   const canFold = !!turn.endReason && !stopped && !failed && !interleaved && rows.some(row => row.kind === 'group')
   const open = !canFold || expanded
 
