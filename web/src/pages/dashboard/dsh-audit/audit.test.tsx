@@ -56,6 +56,7 @@ function mount(role = 'AUDITOR') {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   request.mockReset()
 })
 
@@ -117,6 +118,18 @@ describe('session audit', () => {
     expect(request.mock.calls.filter(([url]) => String(url).endsWith('/event-stream'))).toHaveLength(1)
     expect(request.mock.calls.some(([url]) => /trajectory|conversation|turnLimit/.test(String(url)))).toBe(false)
   })
+  it('copies only the selected message text, preserving Markdown', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
+    mockStream([frame('turn/start', { turn: 1 }), user('redacted question'), assistant('**reply**'), frame('turn/end')])
+    mount()
+    await screen.findByText('reply')
+    const buttons = screen.getAllByRole('button', { name: 'copyButton.copy' })
+    expect(buttons).toHaveLength(2)
+    fireEvent.click(buttons[0])
+    fireEvent.click(buttons[1])
+    await waitFor(() => expect(writeText.mock.calls).toEqual([['redacted question'], ['**reply**']]))
+  })
   it('filters records by source and navigates between a tool, its assistant and request', async () => {
     mockStream([
       frame('turn/start', { turn: 1 }), frame('user/message', { text: 'question', source: { kind: 'editor' } }),
@@ -128,9 +141,12 @@ describe('session audit', () => {
     fireEvent.click(await screen.findByText('trajectory'))
     const search = await screen.findByRole('searchbox')
     fireEvent.change(search, { target: { value: 'editor' } })
+    expect(document.querySelectorAll('[data-search-match="true"]')).toHaveLength(1)
+    expect(document.querySelector('[data-search-match="false"]')).toBeTruthy()
     expect(screen.getByText('question')).toBeTruthy()
     expect(screen.queryByText('read_file')).toBeNull()
     fireEvent.change(search, { target: { value: '' } })
+    expect(document.querySelector('[data-search-match]')).toBeNull()
     fireEvent.click(screen.getByText('hideTools'))
     expect(screen.queryByText('read_file')).toBeNull()
     fireEvent.click(screen.getByText('showTools'))
@@ -285,6 +301,29 @@ it('only renders recorded patches and keeps context', () => {
   expect(recordedPatch({ patch })).toBe(patch)
   expect(recordedPatch('git diff a.ts')).toBeUndefined()
   expect(recordedPatch({ patch: patch + '[truncated]' })).toBeUndefined()
+})
+
+it('remembers wrapping when the inspector is reopened', async () => {
+  const storage = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  })
+  mockStream([frame('turn/start', { turn: 1 }), frame('tool/call', {
+    callId: 'x', name: 'run_code', arguments: { code: 'print(42)' },
+  })])
+  async function openCode() {
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('run_code'))
+    await screen.findByText('print(42)')
+    return screen.getAllByRole('button', { name: 'wrapLines' })[0]
+  }
+  const toggle = await openCode()
+  expect(toggle.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(toggle)
+  cleanup()
+  expect((await openCode()).getAttribute('aria-pressed')).toBe('true')
 })
 
 it('switches between recorded code and arguments without fetching another stream', async () => {

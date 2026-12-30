@@ -49,6 +49,7 @@ export function timelineSpans(rows: Entry[], timed: boolean, actualTime: boolean
 
 export function TrajectoryTimeline({
   rows,
+  matches,
   timed,
   actualTime,
   select,
@@ -56,6 +57,7 @@ export function TrajectoryTimeline({
   setRange,
 }: {
   rows: Entry[]
+  matches: ReadonlySet<string> | null
   timed: boolean
   actualTime: boolean
   select: (row: Entry) => void
@@ -121,10 +123,12 @@ export function TrajectoryTimeline({
         <div className="relative h-12" style={{ width: zoom * 100 + '%' }}>
           {rows.map((r, i) => {
             const { left, right, lane } = spans[i]
+            const matched = matches?.has(r.id)
             const label = [r.label, r.startedAt, r.preview?.slice(0, 120) || r.argumentsPreview?.slice(0, 120)].join(' · ')
             return (
               <button
                 key={r.id}
+                data-search-match={matched}
                 aria-label={label}
                 title={label}
                 onClick={() => select(r)}
@@ -139,7 +143,8 @@ export function TrajectoryTimeline({
                         : r.type === 'user'
                           ? 'bg-info'
                           : 'bg-muted-foreground',
-                  range && (i < range[0] || i > range[1]) && 'opacity-25',
+                  matched && 'z-10 ring-1 ring-inset ring-foreground',
+                  (matched === false || (range && (i < range[0] || i > range[1]))) && 'opacity-25',
                 )}
                 style={{ top: 3 + 16 * lane, left: left / total * 100 + '%', width: (right - left) / total * 100 + '%', minWidth: 2 }}
               />

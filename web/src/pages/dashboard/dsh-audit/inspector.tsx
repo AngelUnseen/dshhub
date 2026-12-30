@@ -17,16 +17,34 @@ export function recordedPatch(value: unknown) {
   if ((unified || apply) && /^[+-](?![-+]{2})/m.test(patch)) return patch
 }
 
+const wrappingKey = 'dsh.trajectory.jsonStringWrapping'
+
+function readWrapping() {
+  try {
+    return localStorage.getItem(wrappingKey) === 'true'
+  } catch {
+    return false
+  }
+}
+
 function Payload({ value, program = false, patchable = false }: { value: unknown; program?: boolean; patchable?: boolean }) {
   const t = useLabels()
-  const [wrapped, setWrapped] = useState(true)
+  const [wrapped, setWrapped] = useState(readWrapping)
+  function toggleWrapping() {
+    setWrapped(!wrapped)
+    try {
+      localStorage.setItem(wrappingKey, String(!wrapped))
+    } catch {
+      // Keep the current panel usable when browser storage is blocked.
+    }
+  }
   const [raw, setRaw] = useState(false)
   const patch = patchable ? recordedPatch(value) : undefined
   const source = patch ?? (program ? str(object(value).code) : undefined)
   const text = !raw && source != null ? source : typeof value === 'string' && !raw ? value : JSON.stringify(value, null, 2)
   return (
     <div className="group relative">
-      <Button variant="ghost" size="xs" aria-pressed={wrapped} onClick={() => setWrapped(!wrapped)}>
+      <Button variant="ghost" size="xs" aria-pressed={wrapped} onClick={toggleWrapping}>
         {t('wrapLines')}
       </Button>
       {source != null && <Button variant="ghost" size="xs" aria-pressed={raw} onClick={() => setRaw(!raw)}>

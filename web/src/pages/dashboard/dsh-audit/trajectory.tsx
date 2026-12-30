@@ -67,7 +67,8 @@ export function TrajectoryView({ turns }: { turns: ChatTurn[] }) {
       <TrajectoryToolbar {...{ timed, setTimed, canTime, actualTime, setActualTime, collapsed, setCollapsed,
         folded, setFolded, turns, owners, parents, search, setSelected, range, setRange }}
         setSearch={value => { setSearch(value); if (scrollRef.current) scrollRef.current.scrollTop = 0 }} />
-      <TrajectoryTimeline rows={rows} timed={timed} actualTime={actualTime} select={locate} range={range} setRange={setRange} />
+      <TrajectoryTimeline rows={rows} matches={search.trim() ? visible : null}
+        timed={timed} actualTime={actualTime} select={locate} range={range} setRange={setRange} />
       <div
         className={cn('grid min-w-0', selected && 'min-[1281px]:grid-cols-[minmax(0,1fr)_6px_var(--inspector)]')}
         style={{ '--inspector': width + '%' } as React.CSSProperties}

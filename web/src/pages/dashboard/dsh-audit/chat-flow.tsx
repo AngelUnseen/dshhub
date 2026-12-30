@@ -7,6 +7,7 @@ import {
   Pencil, Play, Search, Send, Target, Terminal, Users, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
+import { CopyButton } from '@/shared/components/copy-button'
 import type { ChatTurn, Entry, Schema } from './api'
 import { date, duration, useLabels } from './common'
 import type { FlowRow } from './conversation-flow'
@@ -167,6 +168,7 @@ function ChatNodeSeat({ entry }: { entry: Entry }) {
   const t = useLabels()
   if (entry.type === 'context') return <TurnTriggerNodeView entry={entry} />
   if (entry.type !== 'user') return <CommandNodeView entry={entry} />
+  const message = contentOf({ content: entry.blocks }).text
   return (
     <div className="ml-auto flex max-w-[min(525px,82%)] flex-col items-end gap-1.5">
       {entry.steering && <span className="text-xs text-muted-foreground">{t('steering')}</span>}
@@ -183,7 +185,10 @@ function ChatNodeSeat({ entry }: { entry: Entry }) {
           </div>
         )
       })}
-      <time className="text-xs text-muted-foreground">{date(entry.startedAt)}</time>
+      <div className="flex items-center gap-2">
+        <time className="text-xs text-muted-foreground">{date(entry.startedAt)}</time>
+        {message && <CopyButton text={message} className="h-6 px-2 text-xs" />}
+      </div>
     </div>
   )
 }
@@ -210,6 +215,7 @@ function AssistantNodeView({ row }: { row: Extract<FlowRow, { kind: 'reply' }> }
     <div>
       {row.attachments?.map((file, j) => <div key={j} className="text-xs">{file.name || file.mediaType}</div>)}
       <AssistantMarkdown text={row.text} />
+      {row.text && <CopyButton text={row.text} className="mt-1 h-6 px-2 text-xs" />}
     </div>
   )
 }
