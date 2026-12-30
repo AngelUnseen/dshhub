@@ -4,10 +4,9 @@ import {
   ChevronRight, Cpu, HelpCircle, Info, Minimize2, Settings, Sparkles, User, Wrench,
 } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
-import { Tooltip } from '@/shared/ui/tooltip'
 import { useLabels } from './common'
 import type { Entry } from './api'
-import { tint } from './timeline'
+import { tint } from './timeline.ts'
 import { groupKey, sectionLabel, SYSTEM_CHANGE_KEY, type SummaryKind, type TableRecord, type VirtualRow } from './trajectory-rows'
 
 export function excerpt(text = '') {
@@ -61,8 +60,14 @@ function kindLabel(type: string, t: ReturnType<typeof useLabels>) {
 
 function displayText(record: Entry, t: ReturnType<typeof useLabels>) {
   if (record.changeKind) return t(SYSTEM_CHANGE_KEY[record.changeKind])
-  return excerpt(record.preview || record.reasoning || record.result || record.failure)
-    || record.label || record.calls?.map(call => call.name).join(', ') || t('noContent')
+  const summary = excerpt(record.preview || record.reasoning || record.result || record.failure)
+    || record.label || record.calls?.map(call => call.name).join(', ')
+  if (summary) return summary
+  if (!record.attachments?.length) return t('noContent')
+  return record.attachments.map((file, index) => {
+    const image = file.mediaType?.startsWith('image/') || /\.(png|jpe?g|gif|webp)$/i.test(file.entryPath ?? '')
+    return file.name || (image ? t('trajectoryImage', { index: index + 1 }) : t('attachments'))
+  }).join(', ')
 }
 
 export function TrajectoryTable({
@@ -96,6 +101,14 @@ export function TrajectoryTable({
     }
     return map
   }, [records, requestInfos])
+
+  const boundaryOffsets = useMemo(() => {
+    const offsets = new Map<string, number>()
+    for (const row of virtualRows) {
+      row.entries.forEach(({ record }, index) => offsets.set(record.key, index * 8))
+    }
+    return offsets
+  }, [virtualRows])
 
   const virtualizer = useVirtualizer({
     count: virtualizationEnabled ? virtualRows.length : 0,
@@ -139,7 +152,7 @@ export function TrajectoryTable({
       onScroll={e => {
         followTail.current = e.currentTarget.scrollHeight - e.currentTarget.scrollTop - e.currentTarget.clientHeight < 24
       }}
-      className={cn('min-w-0 overflow-auto text-[13px]',
+      className={cn('min-w-0 overflow-auto text-[13px] [container-type:inline-size]',
         actions.selected ? 'h-[42vh] min-[1281px]:h-[68vh]' : 'h-[68vh]')}
     >
       {!records.length && <p className="p-6 text-center">{t('empty')}</p>}
@@ -166,9 +179,9 @@ export function TrajectoryTable({
             const isSummary = summaryKind !== undefined
             const key = groupKey(entry.turn, entry.step, entry.groupId)
             const info = !isSummary && requestBoundaries.get(key) === entry.id ? requestInfos.get(key) : undefined
-            const requestSelected = info?.rowId === actions.selectedRequest
-            const statusColor = info?.status === 'failed' || info?.status === 'interrupted'
-              ? 'bg-destructive' : info?.status === 'pending' ? 'bg-warning' : 'bg-info'
+            const requestSelected = info != null && info.rowId === actions.selectedRequest
+            const requestError = info?.status === 'failed' || info?.status === 'interrupted'
+            const divideTurn = record.turnStart && position > 0
             const section = sectionLabel(entry.turn, t)
             const focused = !isSummary && !record.requestOnly && focusIndexes.has(entry.id)
             return (
@@ -176,11 +189,13 @@ export function TrajectoryTable({
                 key={record.key}
                 data-record-index={!isSummary && !record.requestOnly ? entry.id : undefined}
                 data-kind={entry.type}
+                data-turn-start={record.turnStart || undefined}
                 data-collapsed-summary={summaryKind}
                 data-timeline-focus={isSummary || matches === null ? undefined : focused ? 'inside' : 'outside'}
                 aria-selected={!isSummary && !record.requestOnly && entry.id === actions.selected}
                 className={cn(
                   'group',
+                  divideTurn && '[&>td]:relative [&>td]:before:pointer-events-none [&>td]:before:absolute [&>td]:before:inset-x-0 [&>td]:before:top-0 [&>td]:before:z-[1] [&>td]:before:h-0.5 [&>td]:before:-translate-y-1/2 [&>td]:before:bg-border [&>td]:before:content-[""]',
                   summaryKind ? 'h-[20px]' : record.requestOnly ? (terminal ? 'h-[9px]' : 'h-0') : 'h-[30px]',
                   !isSummary && !record.requestOnly && 'hover:bg-muted/60',
                   entry.id === actions.selected && 'bg-info/10',
@@ -211,20 +226,22 @@ export function TrajectoryTable({
                   {info && (
                     <button type="button"
                       aria-label={t('requestNo', { n: info.number })}
-                      title={t('requestNo', { n: info.number })}
                       aria-pressed={requestSelected}
-                      className={cn('absolute left-0 top-1/2 z-10 flex h-5 w-5 -translate-y-1/2 items-center justify-center',
-                        requestSelected && 'ring-1 ring-info rounded-full')}
+                      style={{ marginLeft: boundaryOffsets.get(record.key) ?? 0 }}
+                      className="group/request absolute -top-2 left-3 z-10 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full [@container(max-width:620px)]:left-1.5"
                       onClick={(e) => { e.stopPropagation(); actions.selectRequest(entry) }}>
-                      <span className={cn('h-[7px] w-[7px] rounded-full', statusColor)} />
+                      <span className={cn('h-[5px] w-[5px] rounded-full transition-colors',
+                        requestSelected ? 'bg-info/20 ring-[1.5px] ring-info' : 'bg-muted-foreground/60 ring-2 ring-background',
+                        requestError ? 'bg-destructive' : !requestSelected && 'group-hover/request:bg-info group-focus-visible/request:bg-info')} />
+                      <span aria-hidden="true" data-label={t('requestNo', { n: info.number })}
+                        className="pointer-events-none absolute left-[17px] whitespace-nowrap rounded-sm border bg-background px-1 font-mono text-[9px] leading-3 text-muted-foreground opacity-0 shadow-sm after:content-[attr(data-label)] group-hover/request:opacity-100 group-focus-visible/request:opacity-100" />
                     </button>
                   )}
                   {!isSummary && !record.requestOnly && entry.turn != null && record.turnStart && (
-                    <span className={cn('absolute left-5 top-1/2 -translate-y-1/2 text-[10px]',
-                      entry.id === actions.selected ? 'text-info' : 'text-muted-foreground')}
-                      title={section}>
-                      <span className="hidden sm:inline">{section}</span>
-                      <span className="sm:hidden">#{entry.turn}</span>
+                    <span className={cn('absolute left-0 top-0 z-[3] select-none whitespace-nowrap rounded-br-sm px-[5px] py-px font-mono text-[8px] leading-[10px] tabular-nums',
+                      entry.id === actions.selected ? 'bg-info/10 text-info' : 'bg-muted text-muted-foreground')}>
+                      <span className="[@container(max-width:620px)]:hidden">{section}</span>
+                      <span className="hidden [@container(max-width:620px)]:inline">#{entry.turn}</span>
                     </span>
                   )}
                   {!isSummary && !record.requestOnly && (
@@ -233,12 +250,10 @@ export function TrajectoryTable({
                   )}
                   {!isSummary && !record.requestOnly && (
                     <span className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-1">
-                      <Tooltip content={kindLabel(entry.type, t)}>
-                        <span className={cn('inline-flex items-center gap-0.5 rounded px-1 text-[10px] font-semibold leading-[18px]', tint(entry.type))}>
-                          <KindIcon type={entry.type} />
-                          <span className="hidden lg:inline">{kindLabel(entry.type, t)}</span>
-                        </span>
-                      </Tooltip>
+                      <span className={cn('inline-flex items-center rounded px-1 text-[10px] font-semibold leading-[18px]', tint(entry.type))}>
+                        <span aria-hidden="true" className="hidden [@container(max-width:620px)]:inline-flex"><KindIcon type={entry.type} /></span>
+                        <span className="[@container(max-width:620px)]:sr-only">{kindLabel(entry.type, t)}</span>
+                      </span>
                     </span>
                   )}
                 </td>
@@ -250,15 +265,15 @@ export function TrajectoryTable({
                   ) : (
                     <span className="flex min-w-0 items-center gap-2">
                       <span className={cn('min-w-0 flex-1 truncate',
-                        entry.type === 'tool' || entry.type === 'subtool' ? 'font-mono' : undefined,
+                        entry.type === 'tool' || entry.type === 'subtool' ? 'font-mono text-xs font-normal leading-[18px] text-muted-foreground' : undefined,
                         entry.status === 'failed' && 'text-destructive')}
                         title={displayText(entry, t)}>
                         {entry.late && <span className="text-muted-foreground">{t('lateEvent')} · </span>}
                         {(entry.type === 'tool' || entry.type === 'subtool') && entry.tool?.name && (
-                          <b className="mr-1.5">{entry.tool.name}</b>
+                          <span className="mr-[7px] font-normal text-foreground">{entry.tool.name}</span>
                         )}
                         {(entry.type === 'tool' || entry.type === 'subtool')
-                          ? (entry.argumentsPreview || displayText(entry, t))
+                          ? (entry.argumentsPreview || (!entry.tool?.name && displayText(entry, t)))
                           : displayText(entry, t)}
                       </span>
                       {(entry.type === 'tool' || entry.type === 'subtool') && entry.resultPreview && (

@@ -28,6 +28,8 @@ const request = vi.mocked(fetchJson)
 const path = base + '/42'
 const failed = {
   sessionId: 'external',
+  userName: 'Alice',
+  userId: 'uid-99',
   parseStatus: 'FAILED',
   parseError: 'bad archive',
   archiveAvailable: true,
@@ -82,6 +84,35 @@ describe('audit filters', () => {
 })
 
 describe('session audit', () => {
+  it('searches and pages through user options independently of session rows', async () => {
+    request.mockImplementation(async (url) => {
+      if (!String(url).startsWith('/api/v1/admin/users/options?')) {
+        return { items: [{ id: 42, displayTitle: 'Demo', userName: 'Bob', userId: 'uid-88' }], total: 1 }
+      }
+      const params = new URL(String(url), 'https://example.org').searchParams
+      if (params.get('q') !== 'Ali') return { items: [] }
+      return params.get('page') === '0'
+        ? { items: [{ userName: 'Alia', userId: 'uid-77' }], hasNext: true }
+        : { items: [{ userName: 'Alice', userId: 'uid-99', avatarUrl: '/alice.png' }], hasNext: false }
+    })
+    const client = new QueryClient()
+    client.setQueryData(['auth', 'me'], { userId: 'u', platformRoles: ['AUDITOR'] })
+    render(<QueryClientProvider client={client}><DshAuditList /></QueryClientProvider>)
+    await screen.findByText('Demo')
+    fireEvent.click(screen.getByText('anyUser'))
+    fireEvent.change(screen.getByLabelText('findUser'), { target: { value: 'Ali' } })
+    fireEvent.click(await screen.findByText('moreUsers'))
+    const option = await screen.findByRole('checkbox', { name: 'Alice' })
+    const avatar = option.closest('label')!.querySelector('img')!
+    expect(avatar.getAttribute('src')).toBe('/alice.png')
+    fireEvent.error(avatar)
+    expect(option.closest('label')?.textContent).toBe('AAlice')
+    expect(document.body.textContent).not.toContain('uid-99')
+    fireEvent.click(option)
+    fireEvent.keyDown(screen.getByLabelText('findUser'), { key: 'Escape' })
+    fireEvent.click(screen.getByText('query'))
+    await waitFor(() => expect(request.mock.calls.some(([url]) => String(url).includes('userId=uid-99'))).toBe(true))
+  })
   it('keeps only the view link on each row and clears an empty search', async () => {
     request.mockImplementation(async (url) => String(url).includes('q=none')
       ? { items: [], total: 0 }
@@ -165,6 +196,8 @@ describe('session audit', () => {
     request.mockResolvedValue(failed)
     mount()
     await screen.findByText('bad archive')
+    expect(screen.getByText('Alice')).toBeTruthy()
+    expect(document.body.textContent).not.toContain('uid-99')
     expect(screen.getByText('archive').getAttribute('href')).toBe(path + '/archive')
     expect(screen.queryByText('reparse')).toBeNull()
     expect(document.body.textContent).not.toContain('private.zip')
@@ -504,6 +537,108 @@ describe('session audit', () => {
     expect(screen.getByText('throughput')).toBeTruthy()
   })
 
+  it('renders instantaneous input and a clean source tree with nested disclosure only', async () => {
+    mockStream([frame('turn/start', { turn: 1 }), frame('user/message', {
+      text: 'inspect source', source: { kind: 'user', nested: { reason: 'example' } },
+    }), assistant('reply'), frame('turn/end')])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('inspect source'))
+    expect(screen.getByText('milliseconds')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'scrollMore' })).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'source' }))
+    const panel = screen.getByText('kind:').closest('[role="tabpanel"]')!
+    expect(panel.textContent).not.toContain('messageSourceJson')
+    const expanders = panel.querySelectorAll<HTMLElement>('[data-json-expander]')
+    expect(expanders).toHaveLength(1)
+    expect(panel.querySelectorAll('button')).toHaveLength(0)
+    fireEvent.click(expanders[0]!)
+    expect(panel.textContent).toContain('"example"')
+  })
+
+  it('uses the measured compaction time and reported output instead of placeholders', async () => {
+    mockStream([frame('turn/start', { turn: 1 }), user('question'), assistant('reply'), frame('turn/end'),
+      frame('compaction/start', { compactionId: 'k' }, new Date(100).toISOString()),
+      frame('compaction/summary', { compactionId: 'k', summary: [{ type: 'text', text: 'compressed' }],
+        usage: { inputTokens: 70, outputTokens: 12 } }, new Date(200).toISOString()),
+      frame('compaction/end', { compactionId: 'k' }, new Date(300).toISOString())])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('compressed'))
+    expect(screen.getByText('milliseconds')).toBeTruthy()
+    expect(screen.getByText('12 tok')).toBeTruthy()
+  })
+
+  it('keeps image-only messages visible without exposing their storage metadata', async () => {
+    const entryPath = 'media/one.png'
+    request.mockImplementation(async url => url === path ? { ...failed, parseStatus: 'PARSED' } : {
+      attachments: [{ entryPath, fileName: 'one.png', mediaType: 'image/png' }],
+      events: [frame('turn/start', { turn: 1 }), frame('user/message', {
+        source: { kind: 'user' }, content: [{ type: 'image', attachment: { entryPath } }],
+      }), assistant('answer'), frame('turn/end')],
+    })
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('trajectoryImage'))
+    for (const tab of ['overview', 'preview']) {
+      fireEvent.click(screen.getByRole('tab', { name: tab }))
+      expect(await screen.findByRole('img', { name: 'one.png' })).toBeTruthy()
+      expect(screen.queryByText(/media\/one.png|unrecorded|wrapLines/)).toBeNull()
+    }
+  })
+
+  it('preserves markup-like prefixes and all text blocks without executing HTML', async () => {
+    mockStream([frame('turn/start', { turn: 1 }), frame('user/message', {
+      source: { kind: 'user' }, content: [
+        { type: 'text', text: '<div>first</div>' }, { type: 'text', text: 'second' },
+      ],
+    }), assistant('answer'), frame('turn/end')])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText(/first.*second/))
+    expect(screen.getByText('<div>first</div>')).toBeTruthy()
+    expect(screen.getByText('second')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'raw' }))
+    expect(screen.getByText('second').className).not.toContain('max-h-')
+  })
+
+  it('uses reported output for throughput even when total and cache writes are absent', async () => {
+    mockStream([frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }, new Date(1000).toISOString()),
+      frame('assistant/message', {
+        usage: { inputTokens: 931, outputTokens: 149, cacheReadTokens: 14080, reasoningTokens: 45 },
+        stream: [{ time0: 1200, texts: ['hello'] }],
+        message: { content: [{ type: 'text', text: 'hello' }] },
+      }, new Date(3200).toISOString()), frame('step/end'), frame('turn/end')])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('hello'))
+    expect(screen.getByText('149 tok')).toBeTruthy()
+    expect(screen.getByText('tokensPerSecond')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'requestTiming' }))
+    expect(screen.getByText('tokensPerSecond')).toBeTruthy()
+  })
+
+  it('shows request metrics for a tool-only assistant without empty payload controls', async () => {
+    mockStream([frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }), frame('request/header', {}),
+      frame('assistant/message', { message: { content: [{ type: 'tool-call', id: 'a', name: 'read_file', arguments: { path: 'foo.ts' } }] } }),
+      frame('step/end'), frame('turn/end')])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByTitle('read_file'))
+    for (const key of ['startedAt', 'totalDuration', 'ttft', 'generation', 'throughput']) {
+      expect(screen.getAllByText(key).length).toBeGreaterThan(0)
+    }
+    expect(screen.queryByText(/unrecorded|wrapLines|timingSource/)).toBeNull()
+    fireEvent.click(screen.getByRole('tab', { name: 'preview' }))
+    expect(screen.queryByText(/unrecorded|wrapLines/)).toBeNull()
+    const call = screen.getByRole('button', { name: /read_file.*foo.ts/ })
+    expect(call.querySelectorAll('svg')).toHaveLength(1)
+    fireEvent.click(call)
+    expect(screen.getByRole('tab', { name: 'args' })).toBeTruthy()
+  })
+
   it('renders structured tool schema and both result sections like DSH', async () => {
     mockStream([
       frame('turn/start', { turn: 1 }), user('question'),
@@ -518,6 +653,8 @@ describe('session audit', () => {
     mount()
     fireEvent.click(await screen.findByText('trajectory'))
     fireEvent.click(await screen.findByText('bash'))
+    expect(screen.getByRole('button', { name: 'result' })).toBeTruthy()
+    expect(screen.queryByText(/timingSource|wrapLines|codeOutput/)).toBeNull()
     fireEvent.click(await screen.findByRole('tab', { name: 'schema' }))
     expect(screen.getByText('run shell')).toBeTruthy()
     expect(screen.getByText('parameters')).toBeTruthy()
@@ -628,7 +765,12 @@ describe('session audit', () => {
     expect(await screen.findByText('python')).toBeTruthy()
     expect(screen.getByText('demo')).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'schema' }))
-    expect(screen.getAllByRole('button', { name: 'copyPath' }).length).toBeGreaterThan(0)
+    const row = screen.getByText('type:').closest('[role="treeitem"]')!
+    fireEvent.mouseOver(row)
+    const copy = row.querySelector<HTMLButtonElement>('[data-json-copy-button]')!
+    expect(copy).toBeTruthy()
+    fireEvent.contextMenu(copy)
+    expect(screen.getByRole('menuitem', { name: 'copyPath' })).toBeTruthy()
   })
 })
 

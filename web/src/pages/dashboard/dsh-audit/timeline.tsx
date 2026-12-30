@@ -5,10 +5,10 @@ import { useLabels } from './common'
 import {
   deriveTrajectoryTimeline, formatTimelineOffset, timelineRecordDetail,
   type Selection, type TimelineMode, type TimelineSpan,
-} from './timeline'
+} from './timeline.ts'
 
-export { tint } from './timeline'
-export type { Selection, TimelineMode } from './timeline'
+export { tint } from './timeline.ts'
+export type { Selection, TimelineMode } from './timeline.ts'
 
 const MIN_DRAG_PX = 3
 const MIN_ZOOM_SPANS = 4
@@ -174,8 +174,8 @@ export function TrajectoryTimeline({
   }, [hover, draft, rows, mode, t, nearestIndex])
 
   const domainStyle = model ? {
-    '--tl-left': `${-(domainStart - model.start) / domainDuration * 100}%`,
-    '--tl-width': `${fullDuration / domainDuration * 100}%`,
+    left: `${-(domainStart - model.start) / domainDuration * 100}%`,
+    width: `${fullDuration / domainDuration * 100}%`,
   } as React.CSSProperties : undefined
 
   function fractionAt(event: ReactPointerEvent<HTMLDivElement>) {

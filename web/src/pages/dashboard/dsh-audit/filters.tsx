@@ -2,13 +2,14 @@ import { useState, type ReactNode } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronDown, RotateCcw, Search } from 'lucide-react'
-import { fetchJson } from '@/api/client'
+import { fetchUserOptions } from '@/api/user-options'
+import { useDebounce } from '@/shared/hooks/use-debounce'
 import { getPortalContainer } from '@/shared/lib/portal-container'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/shared/ui/select'
-import { listUrl, readOptions, useAuditKey, type Schema, type Filter } from './api'
-import { Feedback, useLabels } from './common'
+import { readOptions, useAuditKey, type Filter } from './api'
+import { ownerName, Feedback, useLabels } from './common'
 
 type Range = { preset: string; start?: string; end?: string }
 const all = { preset: 'anyTime' }
@@ -101,23 +102,30 @@ function Dates({ current, set }: { current: Range; set: (range: Range) => void }
   )
 }
 
+function UserAvatar({ url, name }: { url?: string; name: string }) {
+  const [failed, setFailed] = useState(false)
+  return (
+    <span aria-hidden="true" className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-semibold">
+      {url && !failed ? (
+        <img src={url} alt="" className="size-full object-cover" onError={() => setFailed(true)} />
+      ) : Array.from(name)[0]}
+    </span>
+  )
+}
+
 function Users({ ids, set }: { ids: string[]; set: (ids: string[]) => void }) {
   const t = useLabels()
   const [search, setSearch] = useState('')
-  // Auditors cannot use the user administration endpoint. Page through audit-visible owners only.
+  const q = useDebounce(search.trim())
+  const pending = q !== search.trim()
   const query = useInfiniteQuery({
     ...readOptions,
-    queryKey: [...useAuditKey(), 'owners'],
+    queryKey: [...useAuditKey(), 'user-options', q],
     initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) =>
-      fetchJson<Schema['DshSessionListResponse']>(listUrl({ page: pageParam, size: 100 }), { signal }),
-    getNextPageParam: (last, pages) => (pages.length * 100 < (last.total ?? 0) ? pages.length : undefined),
+    queryFn: ({ pageParam, signal }) => fetchUserOptions({ q, page: pageParam }, signal),
+    getNextPageParam: (last, pages) => (last.hasNext ? pages.length : undefined),
   })
-  const owners = new Map(ids.map((id) => [id, id]))
-  for (const page of query.data?.pages ?? []) {
-    for (const row of page.items ?? []) if (row.userId) owners.set(row.userId, row.userName || row.userId)
-  }
-  const matches = [...owners].filter((pair) => pair.join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+  const matches = pending ? [] : query.data?.pages.flatMap((page) => page.items ?? []) ?? []
   return (
     <>
       <Input
@@ -127,22 +135,26 @@ function Users({ ids, set }: { ids: string[]; set: (ids: string[]) => void }) {
         onChange={(e) => setSearch(e.target.value)}
       />
       <div className="max-h-60 overflow-auto">
-        {matches.map(([id, name]) => (
-          <label key={id} className="flex cursor-pointer items-center gap-2 rounded p-2 hover:bg-muted">
-            <input
-              type="checkbox"
-              checked={ids.includes(id)}
-              onChange={(e) => set(e.target.checked ? [...ids, id] : ids.filter((x) => x !== id))}
-            />
-            <span className="break-all">
-              {name} {name !== id && <small>{id}</small>}
-            </span>
-          </label>
-        ))}
-        {query.isSuccess && !matches.length && t('empty')}
+        {matches.map((user) => {
+          const id = user.userId
+          if (!id) return null
+          const name = ownerName(user)
+          return (
+            <label key={id} className="flex cursor-pointer items-center gap-2 rounded p-2 hover:bg-muted">
+              <input
+                type="checkbox"
+                checked={ids.includes(id)}
+                onChange={(e) => set(e.target.checked ? [...ids, id] : ids.filter((x) => x !== id))}
+              />
+              <UserAvatar key={user.avatarUrl} url={user.avatarUrl} name={name} />
+              <span className="min-w-0 break-all">{name}</span>
+            </label>
+          )
+        })}
+        {!pending && query.isSuccess && !matches.length && t('empty')}
       </div>
-      {query.isPending || query.isError ? (
-        <Feedback error={query.error} retry={() => query.refetch()} />
+      {pending || query.isPending || query.isError ? (
+        <Feedback error={pending ? null : query.error} retry={() => query.refetch()} />
       ) : (
         query.hasNextPage && (
           <Button variant="outline" disabled={query.isFetching} onClick={() => query.fetchNextPage()}>

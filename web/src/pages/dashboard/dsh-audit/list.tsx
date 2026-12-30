@@ -4,7 +4,7 @@ import { Button } from '@/shared/ui/button'
 import { Link } from '@tanstack/react-router'
 import { Table, TableBody, TableCell, TableRow } from '@/shared/ui/table'
 import { type Filter, type Schema, listUrl, useAuditRead } from './api'
-import { Columns, DateTime, Feedback, num, Pages, State, useLabels } from './common'
+import { Columns, DateTime, Feedback, num, ownerName, Pages, State, useLabels } from './common'
 import { Filters } from './filters'
 
 export function DshAuditList() {
@@ -62,15 +62,12 @@ export function DshAuditList() {
                   {data.items?.map((item) => (
                     <TableRow key={item.id} className="group">
                       <TableCell className="w-[30%] max-w-44 xl:max-w-64">
-                        <div className="truncate font-medium" title={item.displayTitle}>
-                          {item.displayTitle || item.sessionId}
-                        </div>
-                        <div className="truncate font-mono text-xs text-muted-foreground" title={item.sessionId}>
-                          {item.sessionId}
+                        <div className="truncate font-medium" title={item.displayTitle || item.sessionId}>
+                          {item.displayTitle || item.sessionId || '—'}
                         </div>
                       </TableCell>
-                      <TableCell className="max-w-20 truncate whitespace-nowrap font-medium xl:max-w-32" title={item.userId}>
-                        {item.userName || item.userId}
+                      <TableCell className="max-w-20 truncate whitespace-nowrap font-medium xl:max-w-32" title={ownerName(item)}>
+                        {ownerName(item)}
                       </TableCell>
                       <TableCell
                         className="max-w-24 truncate whitespace-nowrap font-mono text-xs xl:max-w-28"
@@ -84,10 +81,10 @@ export function DshAuditList() {
                       <TableCell>
                         <DateTime value={item.sessionReceivedAt} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="w-24 whitespace-nowrap">
                         <State status={item.parseStatus} />
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-right">
+                      <TableCell className="w-20 whitespace-nowrap text-right">
                         {item.id != null && (
                           <Link
                             className="text-muted-foreground group-hover:text-foreground hover:text-foreground hover:underline"

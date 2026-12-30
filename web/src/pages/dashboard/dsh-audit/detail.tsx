@@ -8,7 +8,7 @@ import { useCopyToClipboard } from '@/shared/lib/clipboard'
 import { Button } from '@/shared/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { base, reparse, useAuditKey, useAuditRead, type Schema } from './api'
-import { date, DownloadLink, duration, Feedback, num, State, timestamp, useLabels } from './common'
+import { ownerName, date, DownloadLink, duration, Feedback, num, State, timestamp, useLabels } from './common'
 import { ChatView } from './conversation'
 import { buildSnapshot } from './trajectory-snapshot-builder'
 import { TrajectoryView } from './trajectory'
@@ -22,15 +22,15 @@ function Header({ item, path }: { item: Detail; path: string }) {
   const parsed = item.parseStatus === 'PARSED'
   const values = {
     id: item.sessionId,
-    owner: item.userName ? item.userName + ' (' + item.userId + ')' : item.userId,
+    owner: ownerName(item),
     version: item.dshApplicationVersion,
+    tokens: parsed && item.totalTokens != null ? num(item.totalTokens) + ' ' + t('unit') : '—',
+    duration: parsed ? duration(item.durationMs, t) : '—',
     interval: item.firstTurnStartAt
       ? date(item.firstTurnStartAt) +
         (parsed && item.lastTurnEndAt ? ' → ' + timestamp(item.lastTurnEndAt, item.firstTurnStartAt) : '')
       : '—',
-    duration: parsed ? duration(item.durationMs) : '—',
     received: timestamp(item.sessionReceivedAt),
-    tokens: parsed && item.totalTokens != null ? num(item.totalTokens) + ' ' + t('unit') : '—',
   }
   return (
     <>
@@ -64,7 +64,7 @@ function Header({ item, path }: { item: Detail; path: string }) {
       {copyError && <div role="alert">{t('copyError')}</div>}
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border/60 text-[13px] min-[901px]:grid-cols-4">
         {Object.entries(values).map(([key, value]) => (
-          <div key={key} className="min-h-[62px] min-w-0 bg-card px-4 py-3 last:col-span-2">
+          <div key={key} className={key === 'interval' ? 'col-span-2 min-h-[62px] min-w-0 bg-card px-4 py-3' : 'min-h-[62px] min-w-0 bg-card px-4 py-3'}>
             <dt className="mb-0.5 text-xs text-muted-foreground">{t(key)}</dt>
             <dd className={key === 'id' ? 'break-all font-mono text-xs' : 'break-words font-medium [overflow-wrap:anywhere]'}>
               {value || '—'}

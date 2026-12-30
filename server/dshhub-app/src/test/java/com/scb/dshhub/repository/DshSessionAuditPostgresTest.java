@@ -8,6 +8,7 @@ import com.scb.dshhub.infra.jpa.DshSessionJpaRepository;
 import com.scb.dshhub.support.PostgresTestImage;
 import java.time.Instant;
 import java.util.List;
+import com.scb.dshhub.dto.UserOption;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,7 +33,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-@Import(JpaDshSessionQueryRepository.class)
+@Import({JpaDshSessionQueryRepository.class, AdminUserSearchRepository.class})
 @Testcontainers
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class DshSessionAuditPostgresTest {
@@ -53,6 +54,7 @@ class DshSessionAuditPostgresTest {
 
     @Autowired private DshSessionJpaRepository sessions;
     @Autowired private JpaDshSessionQueryRepository query;
+    @Autowired private AdminUserSearchRepository accounts;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager transactionManager;
 
@@ -98,6 +100,20 @@ class DshSessionAuditPostgresTest {
                 Instant.parse("2026-12-26T00:00:00Z"), Instant.parse("2026-12-28T23:59:59Z"))).isEqualTo(2);
         List<DshSession> rows = query.search("sess-a", users, null, null, null, 0, 20);
         assertThat(rows).extracting(DshSession::getSessionId).containsExactly("sess-a2", "sess-a1");
+    }
+
+    @Test
+    void searchesAccountsWithoutSessionsAndExcludesSuperAdminsBeforePaging() {
+        String id = "no-session-" + userA;
+        String nickname = "Test%" + userA;
+        jdbc.update("INSERT INTO user_account (id, display_name, avatar_url) VALUES (?, ?, ?)",
+                id, nickname, "/a.png");
+        jdbc.update("UPDATE user_account SET display_name = ? WHERE id IN (?, ?)", nickname, userA, userB);
+        jdbc.update("INSERT INTO user_role_binding (user_id, role_id) SELECT ?, id FROM role WHERE code='SUPER_ADMIN'", userA);
+        assertThat(accounts.searchUsers(nickname.toUpperCase(java.util.Locale.ROOT), 0, 1))
+                .extracting(UserOption::userId).containsExactly(userB);
+        assertThat(accounts.searchUsers(nickname, 1, 10)).containsExactly(new UserOption(id, nickname, "/a.png"));
+        assertThat(accounts.searchUsers("", 0, 100)).extracting(UserOption::userId).contains(id).doesNotContain(userA);
     }
 
     @Test

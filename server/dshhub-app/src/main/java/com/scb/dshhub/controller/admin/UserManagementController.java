@@ -1,5 +1,6 @@
 package com.scb.dshhub.controller.admin;
 
+import com.scb.dshhub.dto.UserOptionsResponse;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.auth.local.PasswordResetService;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
@@ -36,6 +37,15 @@ public class UserManagementController extends BaseApiController {
         super(responseFactory);
         this.adminUserAppService = adminUserAppService;
         this.passwordResetService = passwordResetService;
+    }
+
+    @GetMapping("/options")
+    @PreAuthorize("hasAnyRole('AUDITOR', 'USER_ADMIN', 'SUPER_ADMIN')")
+    public ApiResponse<UserOptionsResponse> userOptions(
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ok("response.success.read", adminUserAppService.userOptions(q, Math.max(0, page), Math.min(100, Math.max(1, size))));
     }
 
     /**

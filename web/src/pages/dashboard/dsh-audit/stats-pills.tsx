@@ -36,15 +36,15 @@ export function StatsPills({ stats: s, usage: u }: SessionSnapshot) {
   const input = (u.totalTokens ?? 0) - (u.outputTokens ?? 0)
   const rate = input && u?.cacheReadTokens != null ? ((100 * u.cacheReadTokens) / input).toFixed(1) + '%' : null
   const speed = s?.decodeMs && s.decodeTokens ? ((1000 * s.decodeTokens) / s.decodeMs).toFixed(1) + ' tok/s' : null
-  const latency = s?.ttftSteps && s.ttftMs ? duration(Math.round(s.ttftMs / s.ttftSteps)) : '—'
+  const latency = s?.ttftSteps && s.ttftMs ? duration(Math.round(s.ttftMs / s.ttftSteps), t) : '—'
   const scale = t('scale', { turns: num(s?.turns), steps: num(s?.steps) })
   return (
     <div className="flex flex-wrap justify-center gap-1 py-4 text-xs tabular-nums text-muted-foreground">
       {!!s?.steps && (s.llmMs || s.toolMs || s.ttftSteps || speed ? (
         <StatPill icon={Gauge} title={t('stats')} label={speed ? scale + ' · ' + speed : scale}>
           <Metrics values={{
-            llm: duration(s.llmMs), tool: duration(s.toolMs), ttft: latency,
-            speed: speed ?? '—', decode: duration(s.decodeMs), decodeTokens: num(s.decodeTokens),
+            llm: duration(s.llmMs, t), tool: duration(s.toolMs, t), ttft: latency,
+            speed: speed ?? '—', decode: duration(s.decodeMs, t), decodeTokens: num(s.decodeTokens),
           }} />
         </StatPill>
       ) : <span className="flex items-center gap-1.5 px-2 leading-6"><Gauge size={14} />{scale}</span>)}

@@ -7419,6 +7419,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["userOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/system-config/roles": {
         parameters: {
             query?: never;
@@ -12697,6 +12713,29 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        ApiResponseUserOptionsResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["UserOptionsResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        UserOption: {
+            userId?: string;
+            userName?: string;
+            avatarUrl?: string;
+        };
+        UserOptionsResponse: {
+            items?: components["schemas"]["UserOption"][];
+            hasNext?: boolean;
         };
         ApiResponseListPlatformRoleResponse: {
             /** Format: int32 */
@@ -26664,6 +26703,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLocalAuthCapabilitiesResponse"];
+                };
+            };
+        };
+    };
+    userOptions: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUserOptionsResponse"];
                 };
             };
         };

@@ -6,7 +6,7 @@ import type { ChatTurn, Entry, Usage } from './api'
 import { useLabels } from './common'
 import { Inspector } from './inspector'
 import { TrajectoryTimeline } from './timeline.tsx'
-import { trajectoryTimelineFocusIndexes, type Selection, type TimelineMode } from './timeline'
+import { trajectoryTimelineFocusIndexes, type Selection, type TimelineMode } from './timeline.ts'
 import { TrajectoryToolbar } from './trajectory-toolbar'
 import { TrajectoryTable, type RequestInfo } from './trajectory-table'
 
@@ -248,6 +248,7 @@ export function TrajectoryView({ turns: sourceTurns }: { turns: ChatTurn[] }) {
             tabHistory={tabHistory}
             onTabUsed={rememberTab}
             requestTarget={requestTarget}
+            requestResult={requestTarget?.requestResultId ? byId.get(requestTarget.requestResultId) : undefined}
             requestNumber={selectedRequestNumber}
             purpose={selectedPurpose}
             onSelectRequest={(row, timing) => selectRequest(row, timing)}

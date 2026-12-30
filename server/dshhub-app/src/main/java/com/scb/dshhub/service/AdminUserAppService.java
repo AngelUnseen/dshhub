@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.dto.UserOptionsResponse;
 import com.scb.dshhub.auth.entity.Role;
 import com.scb.dshhub.auth.entity.UserRoleBinding;
 import com.scb.dshhub.auth.local.LocalAuthService;
@@ -76,6 +77,15 @@ public class AdminUserAppService {
         this.emailCancellation = emailCancellation;
         this.emailLifecycle = emailLifecycle;
         this.localAuthService = localAuthService;
+    }
+
+    @Transactional(readOnly = true)
+    public UserOptionsResponse userOptions(String q, int page, int size) {
+        if (page > Integer.MAX_VALUE / size) {
+            return new UserOptionsResponse(List.of(), false);
+        }
+        var users = adminUserSearchRepository.searchUsers(q.strip(), page * size, size + 1);
+        return new UserOptionsResponse(users.subList(0, Math.min(size, users.size())), users.size() > size);
     }
 
     @Transactional(readOnly = true)

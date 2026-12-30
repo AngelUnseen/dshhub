@@ -71,15 +71,18 @@ export function UnlinkedFiles() {
   </>
 }
 
-export function Attachment({ file, metadata }: { file: Ref; metadata?: boolean }) {
+export function Attachment({ file, metadata, compactImage }: { file: Ref; metadata?: boolean; compactImage?: boolean }) {
   const files = useContext(Files)
   const t = useLabels()
   const key = files?.resolve(file)
   const item = key && files?.index.get(key)
-  const name = file.name || (item && item.fileName) || key || file.mediaType || t('unrecorded')
+  const name = file.name || (item && item.fileName) || (compactImage ? item && item.mediaType : key) || file.mediaType || t('unrecorded')
   if (!files || !key || !item) return <div className="break-all rounded-lg border p-2 text-xs">
     {name} · {t(key || (key !== null && file.attachmentId) ? 'missingFile' : 'unresolvedFile')}
   </div>
+  if (compactImage && image(item)) {
+    return <Preview key={key} src={url(files.path, key)} name={name} open={() => files.show(key)} />
+  }
   return <div className="my-1 w-fit max-w-full rounded-xl border bg-background p-2 text-foreground">
     {image(item) && <Preview key={key} src={url(files.path, key)} name={name} open={() => files.show(key)} />}
     <div className="flex items-center gap-2 text-xs">

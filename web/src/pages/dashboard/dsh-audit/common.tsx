@@ -7,6 +7,11 @@ import { toLocalDateTimeInputValue } from '@/shared/lib/date-time'
 import { cn } from '@/shared/lib/utils'
 import type { Usage } from './api'
 
+export function ownerName({ userName, userId }: { userName?: string; userId?: string }) {
+  const name = userName?.trim()
+  return name && name !== userId ? name : '—'
+}
+
 export function useLabels() {
   return useTranslation(undefined, { keyPrefix: 'dshAudit' }).t
 }
@@ -32,10 +37,34 @@ export function timestamp(value?: string, start?: string) {
   const sameDay = start && date(start).slice(0, 10) === local.slice(0, 10)
   return (sameDay ? local.slice(11) : local) + ':' + String(new Date(value).getSeconds()).padStart(2, '0')
 }
-export function duration(ms?: number) {
+export function duration(ms: number | undefined, t: ReturnType<typeof useLabels>) {
   if (ms == null || !Number.isFinite(ms) || ms < 0) return '—'
-  if (ms < 1000) return Math.round(ms).toLocaleString() + ' ms'
-  return +(ms / 1000).toFixed(ms < 10_000 ? 2 : 1) + ' s'
+  const unit = (key: 'milliseconds' | 'seconds' | 'minutes' | 'hours' | 'days' | 'months', value: string | number) =>
+    t(key, { value })
+  if (ms < 1000) return unit('milliseconds', Math.round(ms).toLocaleString())
+  if (ms < 60_000) return unit('seconds', +(ms / 1000).toFixed(ms < 10_000 ? 2 : 1))
+  const totalSeconds = Math.round(ms / 1000)
+  if (totalSeconds < 3600) {
+    const minutes = Math.floor(totalSeconds / 60)
+    const seconds = totalSeconds % 60
+    return seconds ? `${unit('minutes', minutes)} ${unit('seconds', seconds)}` : unit('minutes', minutes)
+  }
+  const totalMinutes = Math.round(totalSeconds / 60)
+  if (totalMinutes < 1440) {
+    const hours = Math.floor(totalMinutes / 60)
+    const minutes = totalMinutes % 60
+    return minutes ? `${unit('hours', hours)} ${unit('minutes', minutes)}` : unit('hours', hours)
+  }
+  const totalHours = Math.round(totalSeconds / 3600)
+  if (totalHours < 720) {
+    const days = Math.floor(totalHours / 24)
+    const hours = totalHours % 24
+    return hours ? `${unit('days', days)} ${unit('hours', hours)}` : unit('days', days)
+  }
+  const totalDays = Math.round(totalHours / 24)
+  const months = Math.floor(totalDays / 30)
+  const days = totalDays % 30
+  return days ? `${unit('months', months)} ${unit('days', days)}` : unit('months', months)
 }
 export function num(value?: number) {
   return value?.toLocaleString() ?? '—'

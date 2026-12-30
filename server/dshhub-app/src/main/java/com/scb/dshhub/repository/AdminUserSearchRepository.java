@@ -1,5 +1,6 @@
 package com.scb.dshhub.repository;
 
+import com.scb.dshhub.dto.UserOption;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserStatus;
 import jakarta.persistence.EntityManager;
@@ -36,6 +37,23 @@ public class AdminUserSearchRepository {
 
     public AdminUserSearchRepository(EntityManager entityManager) {
         this.entityManager = entityManager;
+    }
+
+    public List<UserOption> searchUsers(String q, int offset, int limit) {
+        return entityManager.createQuery("""
+                select new com.scb.dshhub.dto.UserOption(u.id, u.displayName, u.avatarUrl)
+                from UserAccount u
+                where not exists (
+                    select 1 from UserRoleBinding b
+                    where b.userId = u.id and b.role.code = 'SUPER_ADMIN'
+                )
+                and (:q = '' or locate(lower(:q), lower(u.displayName)) > 0)
+                order by lower(u.displayName), u.id
+                """, UserOption.class)
+                .setParameter("q", q)
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultList();
     }
 
     public Page<UserAccount> search(String search, UserStatus status, Pageable pageable) {

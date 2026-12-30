@@ -417,9 +417,9 @@ function ProcessActivity({ part }: { part: Part }) {
         <span className="min-w-0 flex-1 truncate text-xs">{preview}</span>
         {tool?.status === 'interrupted' && <span>{t('interrupted')}</span>}
         {failed && <span className="text-destructive">{t('failed')}</span>}
-        {tool?.durationMs != null && <span className="whitespace-nowrap text-xs">{duration(tool.durationMs)}</span>}
+        {tool?.durationMs != null && <span className="whitespace-nowrap text-xs">{duration(tool.durationMs, t)}</span>}
       </summary>
-      {expanded && tool?.attachments?.map((file, i) => <Attachment key={i} file={file} />)}
+      {expanded && tool?.attachments?.map((file, i) => <Attachment key={i} file={file} compactImage />)}
       {tool ? (
         <pre className="ml-5 whitespace-pre-wrap rounded-lg bg-muted p-3 text-xs leading-5 text-foreground [overflow-wrap:anywhere]">
           {[tool.arguments, tool.resultPreview, tool.error].filter(Boolean).join('\n') || t('unrecorded')}
@@ -468,7 +468,7 @@ function CommandNodeView({ entry }: { entry: Entry }) {
   if (entry.label !== '/compact' && entry.type !== 'compacted') return <GenericCommandCard entry={entry} />
   return (
     <details className="border-y py-1.5 text-[13px] text-muted-foreground">
-      <summary className="cursor-pointer">{entry.label} {t('compacted')} · {duration(entry.durationMs)}</summary>
+      <summary className="cursor-pointer">{entry.label} {t('compacted')} · {duration(entry.durationMs, t)}</summary>
       <div className="mt-2 text-foreground">
         <AssistantMarkdown text={entry.summary || entry.result || entry.preview || t('unrecorded')} />
       </div>
@@ -505,7 +505,7 @@ function ChatNodeSeat({ entry }: { entry: Entry }) {
         const { attachments, text } = contentOf({ content: [block] })
         const file = attachments[0]
         return file ? (
-          <Attachment key={i} file={file} />
+          <Attachment key={i} file={file} compactImage />
         ) : (
           <div key={i} className="max-w-full whitespace-pre-wrap rounded-2xl bg-info/10 px-4 py-2.5 leading-[22px]">
             {text || display(block)}
@@ -527,7 +527,7 @@ function TurnProcessNodeView({ turn, open, canFold, toggle }: {
   if (!turn.endReason) return null
   const stopped = turn.endReason === 'aborted' || turn.endReason === 'interrupted'
   const summary = turn.endReason === 'max-tokens' ? t('tokenLimit') : stopped ? t('stopped') : turn.endReason === 'error' ? t('processFailed')
-    : `${t('completed')} ${duration(turn.durationMs)}`
+    : `${t('completed')} ${duration(turn.durationMs, t)}`
   return (
     <button type="button" disabled={!canFold} aria-expanded={canFold ? open : undefined} onClick={toggle}
       className="my-4 flex h-[33px] w-full items-center gap-1 border-b-[0.5px] pb-2 text-muted-foreground enabled:hover:text-foreground">
@@ -540,7 +540,7 @@ function TurnProcessNodeView({ turn, open, canFold, toggle }: {
 function AssistantNodeView({ row }: { row: Extract<FlowRow, { kind: 'reply' }> }) {
   return (
     <div>
-      {row.attachments?.map((file, j) => <Attachment key={j} file={file} />)}
+      {row.attachments?.map((file, j) => <Attachment key={j} file={file} compactImage />)}
       <AssistantMarkdown text={row.text} />
     </div>
   )

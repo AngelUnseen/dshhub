@@ -5,7 +5,7 @@ import {
   str, type Data, type Frame, type TimelineTurn,
 } from './conversation-timeline'
 
-import { sampleUsage, sumUsage, turnUsage } from './turn-usage'
+import { assistantTokens, sampleUsage, sumUsage, turnUsage } from './turn-usage'
 import { groupKey } from './trajectory-rows'
 
 function failure(value: unknown) {
@@ -76,7 +76,8 @@ export interface Entry extends Omit<Schema['Record'], 'messageSource'> {
   attachments?: (Schema['DshConversationAttachment'] & { entryPath?: string; attachmentId?: string })[]
   options?: unknown
   tools?: Data[]
-  calls?: { recordId?: string; callId?: string; name?: string }[]
+  assistantTokens?: ReturnType<typeof assistantTokens>
+  calls?: { recordId?: string; callId?: string; name?: string; argsRaw?: string }[]
   args?: unknown
   result?: string
   schema?: unknown
@@ -161,11 +162,11 @@ function assistantFields(raw: Frame, timing: Timing, request: Entry | undefined,
     config, blocks: body.blocks, requestId: request?.id, requestFrames: request?.frames,
     requestNumber, preview: body.text, reasoning: body.reasoning,
     attachments: body.attachments, options: data.options ?? config?.current.options ?? timing.options, model,
-    startedAt: start ?? time, durationMs: elapsed(start, time), usage: delta,
+    startedAt: start ?? time, durationMs: elapsed(start, time), usage: delta, assistantTokens: assistantTokens(data),
     ttftMs: first != null && start ? Math.max(0, first - Date.parse(start)) : undefined,
     decodeMs: first != null && time ? Math.max(0, Date.parse(time) - first) : undefined,
     status: data.interrupted ? 'interrupted' : 'completed',
-    calls: body.calls.map(c => ({ callId: str(c.id ?? c.callId), name: str(c.name) })),
+    calls: body.calls.map(c => ({ callId: str(c.id ?? c.callId), name: str(c.name), argsRaw: display(c.arguments) })),
   }
 }
 
@@ -334,6 +335,7 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
           const maxTokens = number(data.maxTokens)
           requestRow.options = { provider, model, purpose: 'compaction',
             ...(maxTokens === undefined ? {} : { maxTokens }) }
+          row.assistantTokens = assistantTokens(data)
           const usage = rawUsage(data.usage)
           if (usage) requestRow.usage = usage
           if (requestRow.id !== id) requestRow.frames.push(raw)
@@ -366,7 +368,10 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
         schema: tools.find(t => t.name === name || object(t.function).name === name),
       })
       const declaration = nested ? undefined : owner?.calls?.find(call => call.callId === callId)
-      if (declaration) declaration.recordId = row.id
+      if (declaration) {
+        declaration.recordId = row.id
+        declaration.argsRaw ??= display(args)
+      }
       if (nested) children.set(childKey(callId), row)
       else calls.set(callId, row)
       pending.add(row)
@@ -449,7 +454,7 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
         const kind = str(source.kind)
         const emptyRetry = type === 'user/message' && kind === 'retry' && list(data.content).length === 0
         append(human ? 'user' : 'context', {
-          blocks, preview: text, messageSource: source, attachments,
+          blocks, preview: text, messageSource: source, attachments, durationMs: 0,
           waking: !human && (waking === true || emptyRetry),
         })
         break
@@ -609,9 +614,10 @@ function summarize(turns: Turn[]) {
         stats.ttftSteps++
         stats.ttftMs += row.ttftMs
       }
-      if (row.decodeMs && row.usage?.outputTokens) {
+      const outputTokens = row.assistantTokens?.outputTokens ?? row.usage?.outputTokens
+      if (row.decodeMs && outputTokens != null) {
         stats.decodeMs += row.decodeMs
-        stats.decodeTokens += row.usage.outputTokens
+        stats.decodeTokens += outputTokens
       }
     }
   }

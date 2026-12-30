@@ -3,7 +3,7 @@ import { list, object, type Data, type TimelineTurn } from './conversation-timel
 
 const count = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0
 
-export function sampleUsage(data: Data): Usage | undefined {
+function reportedUsage(data: Data) {
   const stream = list(data.stream)
   let raw = data.usage
   for (let i = stream.length - 1; raw == null && i >= 0; i--) {
@@ -11,7 +11,24 @@ export function sampleUsage(data: Data): Usage | undefined {
     const value = chunk.type === 'chunk' ? object(chunk.chunk) : chunk
     if (value.type === 'usage') raw = value.usage
   }
-  const u = object(raw)
+  return raw == null ? undefined : object(raw)
+}
+
+// Timing needs only the reported output count. Aggregate totals still require a complete sample.
+export function assistantTokens(data: Data) {
+  const usage = reportedUsage(data)
+  if (!usage) return
+  const { outputTokens, reasoningTokens } = usage
+  return {
+    outputTokens: count(outputTokens) ? outputTokens : undefined,
+    reasoningTokens: count(reasoningTokens) && count(outputTokens) && reasoningTokens <= outputTokens
+      ? reasoningTokens : undefined,
+  }
+}
+
+export function sampleUsage(data: Data): Usage | undefined {
+  const u = reportedUsage(data)
+  if (!u) return
   const input = u.uncachedInputTokens ?? u.inputTokens
   const { outputTokens, cacheReadTokens, cacheWriteTokens, reasoningTokens, totalTokens } = u
   if (!count(input) || !count(outputTokens)) return
