@@ -49,8 +49,13 @@ export interface Entry extends Omit<Schema['Record'], 'messageSource'> {
   summary?: string
   /** Chat-only process rows (slash commands, model retries) not shown by DSH Trajectory. */
   chatOnly?: boolean
-  /** Previous system prompt for the trajectory system-prompt diff tab. */
+  /** Previous system prompt / tool catalog for the trajectory system-prompt diff tab. */
   previousPrompt?: string
+  previousTools?: Data[]
+  /** Request inspector associations computed after the whole snapshot is projected. */
+  requestResultId?: string
+  requestToolCalls?: number
+  requestSubtoolCalls?: number
 }
 export interface Turn {
   turn: number
@@ -260,7 +265,7 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
         timing.options = header.options
         if (request) {
           request.config = counter.history.get(raw)
-          request.options = request.config?.current.options
+          request.options = request.config?.current.options ?? header.options ?? timing.options
           request.frames.push(raw)
         }
         if (Object.hasOwn(header, 'tools')) {
@@ -270,8 +275,9 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
         if (!system && header.systemPrompt) system = append('system', { preview: display(header.systemPrompt) })
         if (system) {
           system.tools = tools
-          const previous = counter.history.get(raw)?.previous?.systemPrompt
-          if (typeof previous === 'string') system.previousPrompt = previous
+          const previous = counter.history.get(raw)?.previous
+          if (typeof previous?.systemPrompt === 'string') system.previousPrompt = previous.systemPrompt
+          if (Array.isArray(previous?.tools)) system.previousTools = previous.tools.map(object)
           if (system.id !== id) system.frames.push(raw)
           system = undefined
         }
@@ -381,6 +387,32 @@ export function buildSnapshot(events: Frame[]) {
   const timeline = buildTimeline(events)
   const counter: SessionIndex = { history: requestHistory(events), requests: 0, tools: [], commands: new Map(), compact: new Map(), sources: new Map() }
   const turns = timeline.map(turn => projectTurn(turn, counter)).filter(t => t.turn >= 0 || t.records.length)
+  // Associate each step/start request row with its result and tool rows in the same step,
+  // matching DSH TrajectoryView's per-request grouped records for the request inspector.
+  const byStep = new Map<string, Entry[]>()
+  for (const turn of turns) {
+    for (const row of turn.records) {
+      const key = row.turn + '\u0000' + row.step
+      const group = byStep.get(key) ?? []
+      group.push(row)
+      byStep.set(key, group)
+    }
+  }
+  for (const group of byStep.values()) {
+    const request = group.find(row => row.requestOnly)
+    const assistant = group.find(row => row.type === 'assistant' && !row.requestOnly)
+    const target = request ?? assistant
+    if (!target) continue
+    const toolCalls = group.filter(row => row.type === 'tool').length
+    const subtoolCalls = group.filter(row => row.type === 'subtool').length
+    for (const row of request ? [request, ...(assistant ? [assistant] : [])] : [assistant!]) {
+      row.requestToolCalls = toolCalls
+      row.requestSubtoolCalls = subtoolCalls
+    }
+    if (request) {
+      request.requestResultId = assistant?.id ?? group.find(row => row.type === 'compacted')?.id
+    }
+  }
   // Manual /compact is one chat card but keeps both records in trajectory.
   for (const [compactId, commandId] of counter.sources) {
     const command = counter.commands.get(commandId)

@@ -34,7 +34,7 @@ const failed = {
   totalTokens: 12345,
   sessionObjectKey: 'private.zip',
 }
-const frame = (type: string, data: unknown = {}) => ({ type, data })
+const frame = (type: string, data: unknown = {}, time?: string) => ({ type, data, ...(time ? { time } : {}) })
 const user = (text: string) => frame('user/message', { text, source: { kind: 'user' } })
 const assistant = (text: string) => frame('assistant/message', { message: { content: [{ type: 'text', text }] } })
 function mockStream(events: ReturnType<typeof frame>[]) {
@@ -424,6 +424,101 @@ describe('session audit', () => {
     fireEvent.click(screen.getByText(/summary text/))
     expect(tabNames()).toEqual(['overview', 'rawOutput'])
   })
+
+  it('aligns request overview, grouped usage and assistant timing with DSH', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }, '2026-01-01T00:00:00Z'),
+      frame('request/header', { options: { model: 'demo-model' } }),
+      { type: 'assistant/message', time: '2026-01-01T00:00:02Z', data: {
+        message: { content: [{ type: 'text', text: 'reply' }] },
+        usage: { uncachedInputTokens: 100, cacheReadTokens: 200, cacheWriteTokens: 50,
+          outputTokens: 80, reasoningTokens: 20, totalTokens: 430 },
+      } },
+      frame('tool/call', { callId: 'c', name: 'bash', arguments: { cmd: 'ls' } }),
+      frame('tool/result', { callId: 'c', result: 'done' }),
+      frame('step/end'), frame('turn/end'),
+    ])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('reply'))
+    fireEvent.click(await screen.findByText('requestNo'))
+    expect(screen.getByText('toolCalls')).toBeTruthy()
+    expect(screen.getByText('demo-model')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'usage' }))
+    expect(screen.getByText('thisRequest')).toBeTruthy()
+    expect(screen.getByText('sessionCumulative')).toBeTruthy()
+    expect(screen.getAllByText('inputTotal')).toHaveLength(2)
+    expect(screen.getAllByText('cacheRead')).toHaveLength(2)
+    expect(screen.getAllByText('cacheWrite')).toHaveLength(2)
+    expect(screen.getAllByText('inputOther')).toHaveLength(2)
+    expect(screen.getAllByText('reasoningTokens')).toHaveLength(2)
+    expect(screen.getAllByText('content')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('tab', { name: 'timing' }))
+    expect(screen.getByText('startedAt')).toBeTruthy()
+    expect(screen.getByText('totalDuration')).toBeTruthy()
+    expect(screen.getByText('ttft')).toBeTruthy()
+    expect(screen.getByText('generation')).toBeTruthy()
+    expect(screen.getByText('throughput')).toBeTruthy()
+  })
+
+  it('renders structured tool schema and both result sections like DSH', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }),
+      frame('request/header', { tools: [{ name: 'bash', description: 'run shell',
+        parameters: { type: 'object', properties: { cmd: { type: 'string' } } } }] }),
+      assistant('reply'),
+      frame('tool/call', { callId: 'c', name: 'bash', arguments: { cmd: 'ls' } }),
+      frame('tool/result', { callId: 'c', result: 'file.txt' }),
+      frame('step/end'), frame('turn/end'),
+    ])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('bash'))
+    fireEvent.click(await screen.findByRole('tab', { name: 'schema' }))
+    expect(screen.getByText('run shell')).toBeTruthy()
+    expect(screen.getByText('parameters')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'result' }))
+    expect(screen.getByText('rawResult')).toBeTruthy()
+    expect(screen.getByText('renderedResult')).toBeTruthy()
+    expect(screen.getAllByText('file.txt')).toHaveLength(2)
+  })
+
+  it('renders unified system prompt diff and collapsible tool catalog', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }),
+      frame('request/header', { systemPrompt: 'old rules', tools: [{ name: 'old_tool', description: 'old' }] }),
+      assistant('reply'), frame('step/end'),
+      frame('step/start', { step: 2 }),
+      frame('request/header', { systemPrompt: 'new rules', tools: [{ name: 'new_tool', description: 'new' }] }),
+      assistant('reply again'), frame('step/end'), frame('turn/end'),
+    ])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('new rules'))
+    fireEvent.click(await screen.findByRole('tab', { name: 'tools' }))
+    expect(screen.getByText('new_tool')).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'diff' }))
+    const diffPanel = screen.getAllByRole('tabpanel').at(-1)!
+    expect(diffPanel.textContent).toContain('-old rules')
+    expect(diffPanel.textContent).toContain('+new rules')
+    expect(diffPanel.textContent).toContain('"name": "new_tool"')
+  })
+
+  it('remembers the last visited detail tab across records like DSH', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }), assistant('reply'), frame('step/end'), frame('turn/end'),
+    ])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    fireEvent.click(await screen.findByText('question'))
+    fireEvent.click(screen.getByRole('tab', { name: 'preview' }))
+    fireEvent.click(screen.getByText('reply'))
+    expect(screen.getByRole('tab', { name: 'preview', selected: true })).toBeTruthy()
+  })
 })
 
 it('only renders recorded patches and keeps context', () => {
@@ -464,6 +559,7 @@ it('switches between recorded code and arguments without fetching another stream
   fireEvent.click(await screen.findByText('trajectory'))
   fireEvent.click(await screen.findByText('run_code'))
   expect(await screen.findByText('print(42)')).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'sourceCode' }))
   fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
   expect(screen.getByText(/"description": "demo"/)).toBeTruthy()
   expect(request.mock.calls.filter(([url]) => String(url).endsWith('/event-stream'))).toHaveLength(1)

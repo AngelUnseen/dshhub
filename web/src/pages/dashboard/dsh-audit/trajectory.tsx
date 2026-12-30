@@ -1,8 +1,8 @@
 import { trajectoryRows } from './trajectory-rows'
 import { searchIndex, searchRows } from './trajectory-search'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/utils'
-import type { Entry, ChatTurn } from './api'
+import type { Entry, ChatTurn, Usage } from './api'
 import { useLabels } from './common'
 import { Inspector } from './inspector'
 import { TrajectoryTimeline, type Selection } from './timeline'
@@ -20,6 +20,9 @@ export function TrajectoryView({ turns: sourceTurns }: { turns: ChatTurn[] }) {
   const [search, setSearch] = useState('')
   const [request, setRequest] = useState(false)
   const [selected, setSelected] = useState<string>()
+  const [tabHistory, setTabHistory] = useState<string[]>(['overview'])
+  const rememberTab = useCallback((tab: string) => setTabHistory(current =>
+    current.at(-1) === tab ? current : [...current.filter(item => item !== tab), tab]), [])
   const [width, setWidth] = useState(38)
   // DSH Trajectory renders neither chat-only process rows (slash commands, model retries)
   // nor unregistered session events; keep both out of the trajectory table and timeline.
@@ -29,8 +32,21 @@ export function TrajectoryView({ turns: sourceTurns }: { turns: ChatTurn[] }) {
   const rows = useMemo(() => turns.flatMap(turn => turn.records), [turns])
   const byId = useMemo(() => new Map(rows.map(row => [row.id, row])), [rows])
   const indices = useMemo(() => new Map(rows.map((row, i) => [row.id, i])), [rows])
+  // DSH TrajectoryView accumulates usage per request to show session-cumulative totals.
+  const cumulativeUsage = useMemo(() => {
+    const total: Usage = {}
+    const byRequest = new Map<string, Usage>()
+    for (const row of rows) {
+      if (row.type !== 'assistant' || row.requestOnly || !row.usage) continue
+      for (const key of ['uncachedInputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'outputTokens', 'reasoningTokens', 'totalTokens'] as const) {
+        const value = row.usage[key]
+        if (value != null) total[key] = (total[key] ?? 0) + value
+      }
+      if (row.requestId) byRequest.set(row.requestId, { ...total })
+    }
+    return byRequest
+  }, [rows])
   const selectedRow = selected ? byId.get(selected) : undefined
-  const parent = selectedRow?.parentId ? byId.get(selectedRow.parentId) : undefined
   const canTime = rows.some(row => !!row.durationMs)
   const index = useMemo(() => searchIndex(rows), [rows])
   const visible = useMemo(() => searchRows(index, search), [index, search])
@@ -108,20 +124,40 @@ export function TrajectoryView({ turns: sourceTurns }: { turns: ChatTurn[] }) {
             }}
           />
         )}
-        {selectedRow && (
+        {selectedRow && (() => {
+          const chain: { label: string; go: () => void }[] = []
+          const seen = new Set<string>()
+          let id: string | undefined = selectedRow.parentId
+          while (id && !seen.has(id)) {
+            seen.add(id)
+            const row = byId.get(id)
+            if (!row) break
+            chain.push({ label: row.type === 'subtool' ? t('tool') : t('assistantMessage'), go: () => locate(row) })
+            id = row.parentId
+          }
+          return (
           <Inspector
             record={selectedRow}
             key={selected + (request ? ':request' : ':record')}
             request={request}
             setRequest={setRequest}
-            parent={parent ? () => locate(parent) : undefined}
+            ancestors={chain.reverse()}
+            cumulativeUsage={selectedRow.requestId ? cumulativeUsage.get(selectedRow.requestId) : undefined}
+            tabHistory={tabHistory}
+            onTabUsed={rememberTab}
+            onSelectRequest={(row, timing) => {
+              const requestRow = row.requestId ? byId.get(row.requestId) : undefined
+              if (timing) setTabHistory(current => [...current.filter(item => item !== 'timing'), 'timing'])
+              setSelected(requestRow?.id ?? row.id)
+              setRequest(true)
+            }}
             close={() => setSelected(undefined)}
             jump={(id) => {
               const row = byId.get(id)
               if (row) locate(row)
             }}
           />
-        )}
+          ); })()}
       </div>
     </div>
   )
