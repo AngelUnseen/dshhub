@@ -112,8 +112,8 @@ describe('session audit', () => {
     expect(screen.queryByText('more')).toBeNull()
     fireEvent.click(screen.getByText('trajectory'))
     fireEvent.click(await screen.findByText('read_file'))
-    fireEvent.click(await screen.findByRole('tab', { name: 'raw' }))
-    expect(screen.getByText(/"type": "tool\/call"/).textContent).toContain('redacted')
+    fireEvent.click(await screen.findByRole('tab', { name: 'args' }))
+    expect(screen.getByRole('tabpanel', { name: 'args' }).textContent).toContain('redacted')
     fireEvent.click(screen.getByText('conversation'))
     expect(request.mock.calls.filter(([url]) => String(url).endsWith('/event-stream'))).toHaveLength(1)
     expect(request.mock.calls.some(([url]) => /trajectory|conversation|turnLimit/.test(String(url)))).toBe(false)
@@ -202,6 +202,33 @@ describe('session audit', () => {
     expect(screen.getByText('user question')).toBeTruthy()
     expect(screen.getByText('processFailed')).toBeTruthy()
   })
+  it('renders runtime, skill and time context as generic context rows like DSH chat', async () => {
+    mockStream([
+      frame('turn/start', { turn: 1 }),
+      frame('user/message', { source: { kind: 'runtime-context', form: 'snapshot' }, text: 'runtime body' }),
+      frame('user/message', { source: { kind: 'skill-catalog', form: 'catalog' }, text: 'skill body' }),
+      frame('user/message', { source: { kind: 'time-context', form: 'snapshot' }, text: 'time body' }),
+      assistant('reply'), frame('turn/end'),
+    ])
+    mount()
+    await screen.findByText('reply')
+    expect(screen.queryByText('runtime-context')).toBeNull()
+    expect(screen.queryByText('skill-catalog')).toBeNull()
+    expect(screen.queryByText('time-context')).toBeNull()
+    const rows = screen.getAllByRole('button', { name: /^context/ })
+    expect(rows).toHaveLength(3)
+    fireEvent.click(rows[0])
+    expect(screen.getByText('runtime body')).toBeTruthy()
+    fireEvent.click(rows[1])
+    expect(screen.getByText('skill body')).toBeTruthy()
+    fireEvent.click(rows[2])
+    expect(screen.getByText('time body')).toBeTruthy()
+    fireEvent.click(screen.getByText('trajectory'))
+    fireEvent.click(await screen.findByText('runtime body'))
+    expect(await screen.findByRole('tab', { name: 'source' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'source' }))
+    expect(screen.getByText(/"kind": "runtime-context"/)).toBeTruthy()
+  })
   it('warns on token truncation and exposes failed requests even without a reply', async () => {
     mockStream([
       frame('turn/start', { turn: 1 }), frame('step/start', { step: 1 }), assistant('partial'),
@@ -214,7 +241,7 @@ describe('session audit', () => {
     expect(screen.getByText('E1 · failed request')).toBeTruthy()
     fireEvent.click(screen.getByText('trajectory'))
     fireEvent.click(screen.getAllByRole('button', { name: 'requestNo' }).at(-1)!)
-    expect(await screen.findByRole('tab', { name: 'options' })).toBeTruthy()
+    expect(await screen.findByRole('tab', { name: 'usage' })).toBeTruthy()
   })
   it('renders stopped turns with neutral process row and collapsed process group like harness', async () => {
     mockStream([
@@ -344,6 +371,58 @@ describe('session audit', () => {
     expect(await screen.findByText('missingFiles')).toBeTruthy()
     const href = screen.getByText('download').getAttribute('href')
     expect(href).toBe(path + '/attachments/download?entryPath=media%2Fa+%26+b%231')
+  })
+
+  it('omits non-trajectory session events and chat-only rows like DSH Trajectory', async () => {
+    mockStream([
+      frame('permission/preset'), frame('sandbox/mode'), frame('approval/policy'),
+      frame('turn/start', { turn: 1 }), user('hello'),
+      frame('job/registered'), frame('job/settled'), frame('approval/asked'), frame('approval/decided'),
+      frame('session/title'), frame('request/context'), frame('todo/write'),
+      frame('command/run', { name: 'compact', args: '/compact' }), frame('command/done', { name: 'compact' }),
+      frame('step/start', { step: 1 }), frame('llm/retry', { failure: { message: 'temporary' } }),
+      assistant('answer'), frame('step/end'), frame('turn/end'),
+    ])
+    mount()
+    await screen.findByText('hello')
+    fireEvent.click(screen.getByText('trajectory'))
+    expect(await screen.findByText('answer')).toBeTruthy()
+    expect(screen.queryByText('unknownEvent')).toBeNull()
+    for (const text of ['job/registered', 'approval/asked', 'session/title', 'request/context', 'sandbox/mode',
+      'todo/write', '/compact', 'temporary']) {
+      expect(screen.queryByText(text)).toBeNull()
+    }
+    expect(screen.getAllByRole('button', { name: 'requestNo' })).toHaveLength(1)
+    expect(request.mock.calls.filter(([url]) => String(url).endsWith('/event-stream'))).toHaveLength(1)
+  })
+
+  it('aligns event detail tabs with DSH trajectory detailTabs', async () => {
+    mockStream([
+      frame('system/message', { message: { content: [{ type: 'text', text: 'system rules' }] } }),
+      frame('turn/start', { turn: 1 }), user('question'),
+      frame('step/start', { step: 1 }), frame('request/header', { options: { model: 'test' }, systemPrompt: 'system rules' }),
+      assistant('reply'),
+      frame('tool/call', { callId: 'c', name: 'read_file', arguments: { path: 'a.ts' } }),
+      frame('tool/result', { callId: 'c', result: 'ok' }),
+      frame('step/end'), frame('turn/end'),
+      frame('compaction/start', { compactionId: 'k' }),
+      frame('compaction/summary', { compactionId: 'k', summary: [{ type: 'text', text: 'summary text' }] }),
+      frame('compaction/end', { compactionId: 'k' }),
+    ])
+    mount()
+    fireEvent.click(await screen.findByText('trajectory'))
+    const tabNames = () => screen.getAllByRole('tab').map(el => el.textContent)
+      .filter(name => name !== 'conversation' && name !== 'trajectory')
+    fireEvent.click(await screen.findByText('read_file'))
+    expect(tabNames()).toEqual(['overview', 'args', 'result', 'schema', 'timing'])
+    fireEvent.click(screen.getByText('question'))
+    expect(tabNames()).toEqual(['overview', 'preview', 'raw', 'source'])
+    fireEvent.click(screen.getAllByRole('button', { name: 'requestNo' })[0])
+    expect(tabNames()).toEqual(['overview', 'options', 'usage', 'timing'])
+    fireEvent.click(screen.getAllByText('system')[0])
+    expect(tabNames()).toEqual(['systemPrompt', 'tools'])
+    fireEvent.click(screen.getByText(/summary text/))
+    expect(tabNames()).toEqual(['overview', 'rawOutput'])
   })
 })
 

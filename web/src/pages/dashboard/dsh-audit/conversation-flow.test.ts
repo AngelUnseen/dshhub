@@ -126,7 +126,8 @@ it('keeps mixed blocks and claimed next-step input in order without counting com
     event('turn/end', {}), event('turn/start', {}), event('future', { turn: 1 }),
   ])
   expect(turns.map(t => t.turn)).toEqual([-1, 1, 2])
-  expect(turns[1].records.at(-1)).toMatchObject({ type: 'unknown', late: true })
+  expect(turns[1].records.at(-1)).toMatchObject({ type: 'user', steering: true })
+  expect(turns.flatMap(t => t.records).some(row => row.type === 'unknown')).toBe(false)
   expect(conversationFlow(turns[1])).toMatchObject([
     { kind: 'group' }, { text: 'before' }, { kind: 'group', parts: [{ name: 'read' }] },
     { attachments: [{ name: 'file' }] }, { text: 'after' }, { entry: { steering: true } },

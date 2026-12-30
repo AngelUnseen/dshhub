@@ -9,7 +9,7 @@ import { TrajectoryTimeline, type Selection } from './timeline'
 import { TrajectoryToolbar } from './trajectory-toolbar'
 import { TrajectoryTable } from './trajectory-table'
 
-export function TrajectoryView({ turns }: { turns: ChatTurn[] }) {
+export function TrajectoryView({ turns: sourceTurns }: { turns: ChatTurn[] }) {
   const t = useLabels()
   const [actualTime, setActualTime] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -21,6 +21,11 @@ export function TrajectoryView({ turns }: { turns: ChatTurn[] }) {
   const [request, setRequest] = useState(false)
   const [selected, setSelected] = useState<string>()
   const [width, setWidth] = useState(38)
+  // DSH Trajectory renders neither chat-only process rows (slash commands, model retries)
+  // nor unregistered session events; keep both out of the trajectory table and timeline.
+  const turns = useMemo(() => sourceTurns
+    .map(turn => ({ ...turn, records: turn.records.filter(row => !row.chatOnly && row.type !== 'unknown') }))
+    .filter(turn => turn.records.length), [sourceTurns])
   const rows = useMemo(() => turns.flatMap(turn => turn.records), [turns])
   const byId = useMemo(() => new Map(rows.map(row => [row.id, row])), [rows])
   const indices = useMemo(() => new Map(rows.map((row, i) => [row.id, i])), [rows])

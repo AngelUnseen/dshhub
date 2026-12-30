@@ -13,6 +13,15 @@ function failure(value: unknown) {
   return [code, str(error.message) ?? str(value)].filter(Boolean).join(' · ') || display(value)
 }
 
+// DSH Chat 只为唤醒轮次的通知来源显示 source.kind 标题；runtime-context、
+// skill-catalog、time-context 等属于普通 Context 行，标题用通用「上下文」。
+// 原始 kind 仍保留在 messageSource，供检查器查看与轨迹检索。
+const NOTIFICATION_KINDS = new Set([
+  'schedule', 'tool-jobs', 'cordis-host-runner', 'job', 'plugin',
+  'goal', 'agent', 'team', 'subagent', 'subagent-settled',
+  'webhook', 'github',
+])
+
 type Kind = 'user' | 'context' | 'system' | 'assistant' | 'tool' | 'subtool' | 'compacted' | 'command' | 'retry' | 'unknown'
 export interface Entry extends Omit<Schema['Record'], 'messageSource'> {
   id: string
@@ -38,6 +47,10 @@ export interface Entry extends Omit<Schema['Record'], 'messageSource'> {
   schema?: unknown
   compactedBy?: string
   summary?: string
+  /** Chat-only process rows (slash commands, model retries) not shown by DSH Trajectory. */
+  chatOnly?: boolean
+  /** Previous system prompt for the trajectory system-prompt diff tab. */
+  previousPrompt?: string
 }
 export interface Turn {
   turn: number
@@ -72,6 +85,7 @@ function projectCommand(index: SessionIndex, raw: Frame, data: Data, id: string,
       const commandId = str(data.commandId) ?? id
       const row = commands.get(commandId) ?? append('command', {
         label: '/' + (str(data.name) ?? commandId).replace(/^\//, ''), args: data.args, preview: display(data.args), status: 'pending',
+        chatOnly: true,
       })
       commands.set(commandId, row)
       if (type === 'command/done') {
@@ -256,6 +270,8 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
         if (!system && header.systemPrompt) system = append('system', { preview: display(header.systemPrompt) })
         if (system) {
           system.tools = tools
+          const previous = counter.history.get(raw)?.previous?.systemPrompt
+          if (typeof previous === 'string') system.previousPrompt = previous
           if (system.id !== id) system.frames.push(raw)
           system = undefined
         }
@@ -274,8 +290,10 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
           else compact.set(compactId, append('compacted', { preview: text, status: undefined }))
           break
         }
+        const kind = str(source.kind)
         append(human ? 'user' : 'context', {
-          blocks, preview: text, messageSource: source, attachments, label: str(source.label ?? source.kind),
+          blocks, preview: text, messageSource: source, attachments,
+          label: kind && NOTIFICATION_KINDS.has(kind) ? str(source.label ?? source.kind) : undefined,
         })
         break
       }
@@ -336,10 +354,12 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
           request.frames.push(raw)
           request.failure = failure(data.failure ?? data.error ?? data.reason)
         }
-        append('retry', { preview: failure(data.failure ?? data.error ?? data.reason ?? data) })
+        append('retry', { preview: failure(data.failure ?? data.error ?? data.reason ?? data), chatOnly: true })
         break
       default:
-        append('unknown', { label: type, status: undefined, preview: display(data) })
+        // DSH Trajectory only registers node definitions for the cases above.
+        // Other session events (job/*, approval/*, session/title, request/context, ...)
+        // exist in the archive but produce no trajectory row.
         break
     }
   }

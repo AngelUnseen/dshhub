@@ -4,7 +4,7 @@ import { memo, useState } from 'react'
 import remarkGfm from 'remark-gfm'
 import Markdown from 'react-markdown'
 import {
-  Brain, ChevronDown, ChevronRight, Clock, FileText, GitBranch, Globe, Inbox, Layers, Package,
+  Brain, ChevronDown, ChevronRight, Clock, FileText, GitBranch, Globe, Layers, Package,
   Pencil, Play, Search, Send, Target, Terminal, Users, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
@@ -41,7 +41,7 @@ function TurnTriggerNodeView({ entry }: { entry: Entry }) {
   const [open, setOpen] = useState(false)
   const text = entry.preview || ''
   const kind = String(entry.messageSource?.kind ?? 'context')
-  const Icon = Object.prototype.hasOwnProperty.call(TRIGGER_ICONS, kind) ? TRIGGER_ICONS[kind] : Inbox
+  const Icon = Object.prototype.hasOwnProperty.call(TRIGGER_ICONS, kind) ? TRIGGER_ICONS[kind] : TRIGGER_ICONS.context
   return (
     <section className="rounded-xl border bg-card transition-colors hover:bg-muted/40">
       <button
