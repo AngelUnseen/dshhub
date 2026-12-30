@@ -1,3 +1,4 @@
+import { AttachmentProvider, UnlinkedFiles } from './attachments'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -5,10 +6,9 @@ import { ArrowLeft, Copy } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
 import { Button } from '@/shared/ui/button'
-import { Table, TableBody, TableCell, TableRow } from '@/shared/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { base, reparse, useAuditKey, useAuditRead, type Attachments, type Schema } from './api'
-import { Columns, date, DownloadLink, duration, Feedback, num, Pages, State, timestamp, useLabels } from './common'
+import { base, reparse, useAuditKey, useAuditRead, type Schema } from './api'
+import { date, DownloadLink, duration, Feedback, num, State, timestamp, useLabels } from './common'
 import { ChatView } from './conversation'
 import { buildSnapshot } from './trajectory-snapshot-builder'
 import { TrajectoryView } from './trajectory'
@@ -76,63 +76,6 @@ function Header({ item, path }: { item: Detail; path: string }) {
   )
 }
 
-function Files({
-  data,
-  path,
-  page,
-  change,
-}: {
-  data: Attachments
-  path: string
-  page: number
-  change: (n: number) => void
-}) {
-  const t = useLabels()
-  return (
-    <div className="space-y-3">
-      {data.attachmentsMissing && (
-        <p role="status" className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
-          {t('missingFiles')}
-        </p>
-      )}
-      <div className="overflow-hidden rounded-xl border">
-        <Table className="min-w-[720px]">
-          <Columns names={['file', 'kind', 'mime', 'size', 'sha', 'actions']} />
-          <TableBody>
-            {data.items?.map((file) => (
-              <TableRow key={file.entryPath}>
-                <TableCell className="max-w-64 truncate" title={file.entryPath}>
-                  {file.fileName}
-                  <div className="truncate font-mono text-xs text-muted-foreground">{file.entryPath}</div>
-                </TableCell>
-                <TableCell>{t(file.kind === 'MEDIA' ? 'media' : 'document')}</TableCell>
-                <TableCell className="font-mono text-xs">{file.mediaType || '—'}</TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {file.sizeBytes < 1024 ? file.sizeBytes + ' B' : +(file.sizeBytes / 1024).toFixed(1) + ' KB'}
-                </TableCell>
-                <TableCell title={file.sha256} className="font-mono text-xs">
-                  {file.sha256 ? file.sha256.slice(0, 12) + '…' : '—'}
-                </TableCell>
-                <TableCell className="text-right">
-                  <DownloadLink path={path} entry={file.entryPath} />
-                </TableCell>
-              </TableRow>
-            ))}
-            {!data.items?.length && (
-              <TableRow>
-                <TableCell className="h-24 text-center text-muted-foreground" colSpan={6}>
-                  {t('empty')}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      <Pages page={page} total={data.total} change={change} />
-    </div>
-  )
-}
-
 function Session({ path }: { path: string }) {
   const t = useLabels()
   const { hasRole } = useAuth(false)
@@ -140,9 +83,7 @@ function Session({ path }: { path: string }) {
   const client = useQueryClient()
   const query = useAuditRead<Detail>(path)
   const item = query.data
-  const [page, change] = useState(0)
   const parsed = item?.parseStatus === 'PARSED'
-  const files = useAuditRead<Attachments>(path + '/attachments?page=' + page + '&size=20', parsed)
   const stream = useAuditRead<Schema['DshEventStreamResponse']>(path + '/event-stream', parsed)
   const snapshot = useMemo(() => stream.data?.events && buildSnapshot(stream.data.events), [stream.data])
   const mutation = useMutation({
@@ -175,29 +116,19 @@ function Session({ path }: { path: string }) {
   return (
     <>
       <Header item={item} path={path} />
-      <Tabs defaultValue="conversation">
-        <TabsList className="w-full justify-start gap-7 overflow-x-auto [&>button[aria-selected=true]]:border-info [&>button[aria-selected=true]]:text-info">
-          {['conversation', 'trajectory', 'attachments'].map((tab) => (
-            <TabsTrigger key={tab} value={tab}>
-              {t(tab)}
-              {tab === 'attachments' && files.data?.total != null && (
-                <small className="ml-1">{files.data.total}</small>
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="conversation">{snapshot ? <ChatView snapshot={snapshot} /> : pending}</TabsContent>
-        <TabsContent value="trajectory">{snapshot ? <TrajectoryView turns={snapshot.turns} /> : pending}</TabsContent>
-        <TabsContent value="attachments">
-          {!parsed ? (
-            blocked
-          ) : files.data ? (
-            <Files path={path} data={files.data} page={page} change={change} />
-          ) : (
-            <Feedback parsing error={files.error} retry={() => files.refetch()} />
-          )}
-        </TabsContent>
-      </Tabs>
+      <AttachmentProvider path={path} stream={stream.data} turns={snapshot?.turns}>
+        <Tabs defaultValue="conversation">
+          <TabsList className="w-full justify-start gap-7 overflow-x-auto [&>button[aria-selected=true]]:border-info [&>button[aria-selected=true]]:text-info">
+            {['conversation', 'trajectory'].map((tab) => (
+              <TabsTrigger key={tab} value={tab}>
+                {t(tab)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent value="conversation">{snapshot ? <><ChatView snapshot={snapshot} /><UnlinkedFiles /></> : pending}</TabsContent>
+          <TabsContent value="trajectory">{snapshot ? <TrajectoryView turns={snapshot.turns} /> : pending}</TabsContent>
+        </Tabs>
+      </AttachmentProvider>
     </>
   )
 }

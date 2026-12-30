@@ -121,14 +121,19 @@ describe('session audit', () => {
   it('copies only the selected message text, preserving Markdown', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
-    mockStream([frame('turn/start', { turn: 1 }), user('redacted question'), assistant('**reply**'), frame('turn/end')])
+    mockStream([frame('turn/start', { turn: 1 }), user('redacted question'),
+      frame('assistant/message', { message: { content: [
+        { type: 'text', text: '**reply**' }, { type: 'reasoning', text: 'private reasoning' },
+        { type: 'text', text: ' second block' },
+      ] } }), frame('turn/end')])
     mount()
     await screen.findByText('reply')
     const buttons = screen.getAllByRole('button', { name: 'copyButton.copy' })
     expect(buttons).toHaveLength(2)
     fireEvent.click(buttons[0])
     fireEvent.click(buttons[1])
-    await waitFor(() => expect(writeText.mock.calls).toEqual([['redacted question'], ['**reply**']]))
+    await waitFor(() => expect(writeText.mock.calls).toEqual([['redacted question'], ['**reply** second block']]))
+    expect(screen.getAllByRole('button', { name: 'copyButton.copied' })).toHaveLength(2)
   })
   it('filters records by source and navigates between a tool, its assistant and request', async () => {
     mockStream([
@@ -262,18 +267,63 @@ describe('session audit', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(request.mock.calls.filter(([url]) => url === path)).toHaveLength(1)
   })
+  it('maps v4 attachment IDs to unique archive paths without matching names', async () => {
+    const hash = 'a'.repeat(64)
+    const other = 'b'.repeat(64)
+    const photo = 'media/sha256:' + hash + '.png'
+    const pdf = 'files/bb/' + other + '/report.pdf'
+    request.mockImplementation(async url => url === path ? { ...failed, parseStatus: 'PARSED' } : {
+      attachments: [{ entryPath: photo, mediaType: 'image/png' }, { entryPath: pdf }],
+      events: [frame('turn/start'), frame('user/message', { content: [
+        { type: 'image', attachment: { attachmentId: 'sha256:' + hash, name: 'image.png' } },
+        { type: 'attachment', attachment: { attachmentId: 'sha256:' + other, name: 'report.pdf' } },
+      ] }), assistant('answer'), frame('turn/end')],
+    })
+    mount()
+    const picture = await screen.findByRole('img', { name: 'image.png' })
+    expect(picture.getAttribute('src')).toBe(path + '/attachments/preview?entryPath=' + encodeURIComponent(photo))
+    expect(screen.queryByText(/unlinkedFiles/)).toBeNull()
+    expect(screen.getByText('report.pdf')).toBeTruthy()
+  })
+
+  it('resolves explicit paths only and opens a keyboard navigable image viewer', async () => {
+    const attachments = ['media/one.png', 'media/two.png'].map(entryPath => ({
+      entryPath, fileName: entryPath.split('/')[1], mediaType: 'image/png', sizeBytes: 10,
+    }))
+    request.mockImplementation(async url => url === path ? { ...failed, parseStatus: 'PARSED' } : {
+      attachments, events: [
+        frame('turn/start', { turn: 0 }),
+        frame('user/message', { content: [
+          { type: 'image', attachment: { entryPath: 'media/one.png' } },
+          { type: 'attachment', name: 'two.png' },
+          { type: 'image', path: 'media/missing.png' },
+        ] }),
+        assistant('answer'), frame('turn/end'),
+      ],
+    })
+    mount()
+    const picture = await screen.findByRole('img', { name: 'one.png' })
+    expect(picture.getAttribute('src')).toBe(path + '/attachments/preview?entryPath=media%2Fone.png')
+    expect(screen.getByText(/unlinkedFiles/).textContent).toContain('(1)')
+    expect(screen.getByText(/unresolvedFile/)).toBeTruthy()
+    expect(screen.getByText(/missingFile/)).toBeTruthy()
+    fireEvent.click(picture)
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.keyDown(dialog, { key: 'ArrowRight' })
+    expect(dialog.querySelector('img')?.alt).toBe('two.png')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.error(picture)
+    fireEvent.click(screen.getByText(/previewFailed/))
+    expect(screen.getByRole('img', { name: 'one.png' })).toBeTruthy()
+  })
+
   it('retries the projection without re-auditing detail and encodes attachment paths', async () => {
     let reads = 0
     request.mockImplementation(async (url) => {
       if (url === path) return { ...failed, parseStatus: 'PARSED' }
-      if (String(url).includes('/attachments'))
-        return {
-          attachmentsMissing: true,
-          total: 1,
-          items: [{ entryPath: 'media/a & b#1', fileName: 'test', kind: 'MEDIA', sizeBytes: 100 }],
-        }
       if (++reads === 1) throw new Error()
-      return { events: [
+      return { attachmentsMissing: true, attachments: [{ entryPath: 'media/a & b#1', fileName: 'test', sizeBytes: 100 }], events: [
         frame('turn/start', { turn: 0 }), user('question'),
         { ...frame('step/start', { step: 1 }), time: '2026-01-01T00:00:00Z' },
         { ...assistant('reply'), time: '2026-01-01T00:00:01Z' }, frame('turn/end'),
@@ -289,7 +339,8 @@ describe('session audit', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'turn' }))
     expect(screen.getByRole('tooltip').textContent).toContain('reply')
     expect(request.mock.calls.filter(([url]) => url === path)).toHaveLength(1)
-    fireEvent.click(screen.getByText('attachments'))
+    expect(screen.queryByRole('tab', { name: 'attachments' })).toBeNull()
+    fireEvent.click(screen.getByText(/unlinkedFiles/))
     expect(await screen.findByText('missingFiles')).toBeTruthy()
     const href = screen.getByText('download').getAttribute('href')
     expect(href).toBe(path + '/attachments/download?entryPath=media%2Fa+%26+b%231')

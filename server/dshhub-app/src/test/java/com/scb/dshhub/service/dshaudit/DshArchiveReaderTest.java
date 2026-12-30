@@ -11,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.shared.exception.DomainUnprocessableEntityException;
-import com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -56,11 +55,10 @@ class DshArchiveReaderTest {
                 new ByteArrayInputStream(validZip()));
         DshArchiveReader reader = new DshArchiveReader(storage, mapper);
         try {
-            DshAttachmentListResponse list = reader.listAttachments(KEY, 0, 50);
+            var list = reader.read(KEY);
             assertThat(list.attachmentsMissing()).isTrue();
-            assertThat(list.total()).isEqualTo(2);
-            assertThat(list.items()).extracting(DshAttachmentListResponse.Item::kind)
-                    .containsExactly("MEDIA", "FILE");
+            assertThat(list.attachments()).extracting(item -> item.entryPath())
+                    .containsExactly("media/img.png", "files/notes.txt");
 
             try (DshArchiveReader.AttachmentStream attachment =
                          reader.extractAttachment(KEY, "files/notes.txt")) {
@@ -68,6 +66,14 @@ class DshArchiveReaderTest {
                         .isEqualTo("hello notes");
                 assertThat(attachment.mediaType()).isEqualTo("text/plain");
             }
+            try (var fake = reader.extractAttachment(KEY, "media/img.png")) {
+                assertThat(fake.isImage()).isFalse();
+            }
+            try (var live = reader.extractAttachment(KEY, "files/notes.txt")) {
+                reader.invalidate(KEY);
+                assertThat(live.open().readAllBytes()).isEqualTo("hello notes".getBytes(StandardCharsets.UTF_8));
+            }
+            verify(storage, times(1)).getObject(KEY);
             assertThatThrownBy(() -> reader.extractAttachment(KEY, "../etc/passwd"))
                     .isInstanceOf(DomainBadRequestException.class);
         } catch (Exception e) {

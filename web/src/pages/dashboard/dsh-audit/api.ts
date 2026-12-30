@@ -9,8 +9,6 @@ export type Filter = NonNullable<paths[typeof base]['get']['parameters']['query'
 export type Usage = Schema['DshUsageResponse']
 export type { Entry, Turn as ChatTurn } from './trajectory-snapshot-builder'
 
-export type Attachments = Schema['DshAttachmentListResponse']
-
 export function listUrl(filter: Filter) {
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(filter)) {

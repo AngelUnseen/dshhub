@@ -29,7 +29,7 @@ export interface Entry extends Omit<Schema['Record'], 'messageSource'> {
   messageSource?: Data
   parentId?: string
   reasoning?: string
-  attachments?: Schema['DshConversationAttachment'][]
+  attachments?: (Schema['DshConversationAttachment'] & { entryPath?: string; attachmentId?: string })[]
   options?: unknown
   tools?: Data[]
   calls?: { recordId?: string; callId?: string; name?: string }[]
@@ -127,7 +127,11 @@ function assistantFields(raw: Frame, timing: Timing, request: Entry | undefined,
 
 function toolResult(data: Data): Partial<Entry> {
   const message = object(data.message)
-  const body = contentOf(data)
+  const output = data.result ?? data.output
+  const body = contentOf({
+    ...data, attachments: data.attachments ?? object(output).attachments,
+    content: data.content ?? object(output).content ?? (Array.isArray(output) ? output : undefined),
+  })
   const result = body.text || display(data.result ?? data.output ?? data.error ?? message.content ?? data.content)
   const failed = message.isError || data.isError || object(data.result).isError || data.error || message.error || data.status === 'failed'
   return {

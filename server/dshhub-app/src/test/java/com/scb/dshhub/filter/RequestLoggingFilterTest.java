@@ -179,6 +179,15 @@ class RequestLoggingFilterTest {
         assertThat(response.getContentAsString()).isEqualTo("{\"count\":1}");
     }
 
+    @Test
+    void streamsAuditFilesWithoutCachingResponseBytes() throws Exception {
+        for (String suffix : java.util.List.of("attachments/preview", "attachments/download", "archive", "event-stream")) {
+            var request = new MockHttpServletRequest("GET", "/api/v1/admin/dsh-sessions/1/" + suffix);
+            var response = new MockHttpServletResponse();
+            new RequestLoggingFilter().doFilter(request, response, (req, res) -> assertThat(res).isSameAs(response));
+        }
+    }
+
     private void attachAppender() {
         logger.setLevel(Level.INFO);
         appender = new ListAppender<>();

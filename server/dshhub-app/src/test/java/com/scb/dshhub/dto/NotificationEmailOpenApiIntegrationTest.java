@@ -81,7 +81,7 @@ class NotificationEmailOpenApiIntegrationTest {
                 .isEqualTo("#/components/schemas/DshConversationTurn");
         assertThat(schemas.at("/DshTrajectoryResponse/properties/turns/items/$ref").asText())
                 .isEqualTo("#/components/schemas/DshTrajectoryTurn");
-        assertThat(schemas.at("/DshAttachmentListResponse/properties/items/items/$ref").asText())
+        assertThat(schemas.at("/DshEventStreamResponse/properties/attachments/items/$ref").asText())
                 .isEqualTo("#/components/schemas/DshAttachmentItem");
         assertThat(schemas.at("/DshConversationTurn/properties").has("assistantMessages")).isTrue();
         assertThat(schemas.at("/DshTrajectoryTurn/properties").has("records")).isTrue();

@@ -38,6 +38,18 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             return;
         }
 
+        // Do not buffer archive bytes or the complete audit snapshot in the logging layer.
+        if (uri.startsWith("/api/v1/admin/dsh-sessions/")
+                && (uri.contains("/attachments/") || uri.endsWith("/archive") || uri.endsWith("/event-stream"))) {
+            long start = System.currentTimeMillis();
+            try {
+                filterChain.doFilter(request, response);
+            } finally {
+                logRequest(request, response, System.currentTimeMillis() - start);
+            }
+            return;
+        }
+
         ContentCachingRequestWrapper cachedRequest = new ContentCachingRequestWrapper(request);
         ContentCachingResponseWrapper cachedResponse = new ContentCachingResponseWrapper(response);
 
@@ -52,7 +64,7 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         }
     }
 
-    private void logRequest(ContentCachingRequestWrapper request, ContentCachingResponseWrapper response, long duration) {
+    private void logRequest(HttpServletRequest request, HttpServletResponse response, long duration) {
         String requestUri = request.getRequestURI();
         StringBuilder sb = new StringBuilder();
         sb.append(request.getMethod()).append(" ").append(requestUri);

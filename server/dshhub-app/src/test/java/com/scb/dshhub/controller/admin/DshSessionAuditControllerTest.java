@@ -53,11 +53,55 @@ class DshSessionAuditControllerTest {
         String path = "/api/v1/admin/dsh-sessions/1/event-stream";
         mockMvc.perform(get(path).with(authentication(auth()))).andExpect(status().isForbidden());
         verify(service, never()).eventStream(1L);
-        given(service.eventStream(1L)).willReturn(new com.scb.dshhub.dto.dshaudit.DshEventStreamResponse(List.of()));
+        given(service.eventStream(1L)).willReturn(new com.scb.dshhub.dto.dshaudit.DshEventStreamResponse(List.of(), List.of(), false));
         for (String role : List.of("AUDITOR", "SUPER_ADMIN")) {
             mockMvc.perform(get(path).with(authentication(auth(role))))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.events").isArray());
+        }
+    }
+
+    @Test
+    void attachmentContractUsesTheSharedSnapshot() throws Exception {
+        var bytes = mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/dsh-sessions/{id}/attachments']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/admin/dsh-sessions/{id}/attachments/preview'].get").exists())
+                .andExpect(jsonPath("$.components.schemas.DshEventStreamResponse.properties.attachments").exists())
+                .andReturn().getResponse().getContentAsByteArray();
+        String output = System.getProperty("dshhub.test.audit-openapi-output");
+        if (output != null && !output.isBlank()) java.nio.file.Files.write(java.nio.file.Path.of(output), bytes);
+    }
+
+    @Test
+    void previewRequiresAuditRoleAndClosesStream() throws Exception {
+        String path = "/api/v1/admin/dsh-sessions/1/attachments/preview";
+        mockMvc.perform(get(path).param("entryPath", "media/a.png").with(authentication(auth())))
+                .andExpect(status().isForbidden());
+        byte[] signature = java.util.HexFormat.of().parseHex("89504e470d0a1a0a");
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var zip = new java.util.zip.ZipOutputStream(bytes)) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("media/a.png"));
+            zip.write(signature);
+        }
+        var storage = org.mockito.Mockito.mock(com.scb.dshhub.storage.ObjectStorageService.class);
+        given(storage.exists("archive")).willReturn(true);
+        given(storage.getObject("archive")).willReturn(new java.io.ByteArrayInputStream(bytes.toByteArray()));
+        var reader = new com.scb.dshhub.service.dshaudit.DshArchiveReader(storage,
+                new com.fasterxml.jackson.databind.ObjectMapper());
+        try {
+            var stream = reader.extractAttachment("archive", "media/a.png");
+            org.assertj.core.api.Assertions.assertThat(stream.isImage()).isTrue();
+            given(service.preview(1L, "media/a.png")).willReturn(stream);
+            mockMvc.perform(get(path).param("entryPath", "media/a.png").with(authentication(auth("AUDITOR"))))
+                    .andExpect(status().isOk())
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                            .string("Content-Disposition", "inline"))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                            .bytes(signature));
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> stream.open().read())
+                    .isInstanceOf(java.io.IOException.class);
+        } finally {
+            reader.shutdown();
         }
     }
 

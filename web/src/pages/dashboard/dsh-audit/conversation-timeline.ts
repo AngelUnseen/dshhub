@@ -50,11 +50,24 @@ export function contentOf(data: Data) {
   const blocks = (Array.isArray(content) ? content : [content ?? data.text ?? message.text])
     .filter(value => value != null).map((value): Data => typeof value === 'string'
       ? { type: 'text', text: value } : { ...object(value), type: object(value).type ?? object(value).kind ?? 'unknown' })
+  // Some events store files alongside the message instead of interleaving them with text.
+  if (!blocks.some(block => ['image', 'attachment', 'file'].includes(String(block.type)))) {
+    for (const attachment of list(message.attachments ?? data.attachments)) {
+      blocks.push({ type: 'attachment', attachment })
+    }
+  }
   const joined = (kind: string) => blocks.filter(p => (p.type ?? p.kind) === kind).map(p => str(p.text)).join('')
-  const attachments = blocks.filter(p => ['image', 'attachment'].includes(String(p.type ?? p.kind)))
-    .map(p => object(p.attachment ?? p)).map(a => ({
-      name: str(a.name), mediaType: str(a.mediaType), sizeBytes: number(a.bytes ?? a.sizeBytes),
-    }))
+  const attachments = blocks.filter(p => ['image', 'attachment', 'file'].includes(String(p.type ?? p.kind)))
+    .map(p => {
+      const a = object(p.attachment ?? p.file ?? p)
+      const entryPath = [a.entryPath, a.path, a.relativePath, a.url, object(a.source).path, p.entryPath, p.path, p.attachment, p.file]
+        .find((value): value is string => typeof value === 'string' && /^(media|files)\//.test(value))
+      return {
+        entryPath, attachmentId: str(a.attachmentId ?? p.attachmentId),
+        name: str(a.name ?? a.fileName), mediaType: str(a.mediaType ?? a.mimeType),
+        sizeBytes: number(a.bytes ?? a.sizeBytes),
+      }
+    })
   return {
     blocks, text: joined('text') || str(content) || str(data.text) || str(message.text) || '',
     reasoning: joined('reasoning'), attachments,

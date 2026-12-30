@@ -5,7 +5,6 @@ import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.dshaudit.DshSession;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
-import com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse;
 import com.scb.dshhub.dto.dshaudit.DshConversationResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventDetailResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventItemResponse;
@@ -131,8 +130,16 @@ public class DshSessionAuditAppService {
         return detail;
     }
 
-    public DshAttachmentListResponse attachments(Long id, int page, int size) {
-        return reader.listAttachments(requireArchiveKey(id), page, size);
+    public DshArchiveReader.AttachmentStream preview(Long id, String entryPath) {
+        var stream = reader.extractAttachment(requireArchiveKey(id), entryPath);
+        try {
+            if (stream.isImage()) return stream;
+        } catch (java.io.IOException ignored) {
+            // Reject unreadable image headers.
+        }
+        stream.close();
+        throw new com.scb.dshhub.domain.shared.exception.DomainBadRequestException(
+                "error.dshSession.attachmentNotFound");
     }
 
     public DshArchiveReader.AttachmentStream downloadAttachment(Long id, String entryPath,
@@ -140,8 +147,13 @@ public class DshSessionAuditAppService {
         DshSession session = require(id);
         DshArchiveReader.AttachmentStream stream = reader.extractAttachment(
                 session.getSessionObjectKey(), entryPath);
-        recordAudit(actor, AuditAction.DOWNLOAD_DSH_SESSION_ATTACHMENT, session, auditContext, entryPath);
-        return stream;
+        try {
+            recordAudit(actor, AuditAction.DOWNLOAD_DSH_SESSION_ATTACHMENT, session, auditContext, entryPath);
+            return stream;
+        } catch (RuntimeException e) {
+            stream.close();
+            throw e;
+        }
     }
 
     public InputStream downloadArchive(Long id, String actor, AuditRequestContext auditContext) {

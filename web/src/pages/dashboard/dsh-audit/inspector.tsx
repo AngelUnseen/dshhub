@@ -1,3 +1,4 @@
+import { Attachment } from './attachments'
 import { object, str, number } from './conversation-timeline'
 import { useState, type ReactNode } from 'react'
 import { ChevronRight, X } from 'lucide-react'
@@ -117,7 +118,7 @@ export function Inspector({
         </details>
       )}
       <Payload value={r.preview || r.result} />
-      {r.attachments?.length ? <Payload value={r.attachments} /> : null}
+      {r.attachments?.length ? <>{r.attachments.map((file, i) => <Attachment key={i} file={file} metadata />)}</> : null}
       {r.calls?.map((call) => (
         <div key={call.callId}>{call.recordId ? link(call.name || call.callId || t('tool'), () => call.recordId && jump(call.recordId)) : call.name}</div>
       ))}
@@ -163,7 +164,7 @@ export function Inspector({
     args: <Payload value={r.args} program={r.tool?.name === 'run_code'} patchable />,
     result: <Payload value={r.result} patchable />,
     schema: <Payload value={r.schema} />,
-    ...(r.attachments?.length && { attachments: <Payload value={r.attachments} /> }),
+    ...(r.attachments?.length && { attachments: <>{r.attachments.map((file, i) => <Attachment key={i} file={file} metadata />)}</> }),
     timing,
   } : { preview, ...((isAssistant || kind === 'compacted') && { timing }) }
   const panels: Record<string, ReactNode> = {

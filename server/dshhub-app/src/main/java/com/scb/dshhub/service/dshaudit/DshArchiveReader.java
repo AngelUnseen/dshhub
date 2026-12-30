@@ -8,6 +8,7 @@ import com.google.common.cache.CacheStats;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+import com.scb.dshhub.dto.dshaudit.DshEventStreamResponse.DshAttachmentItem;
 import com.scb.dshhub.storage.ObjectStorageService;
 import com.scb.dshhub.storage.StorageAccessException;
 import jakarta.annotation.PreDestroy;
@@ -15,8 +16,6 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -47,6 +46,12 @@ public class DshArchiveReader {
     public static final Duration PARSE_TIMEOUT = Duration.ofSeconds(5);
     public static final int MAX_PARSE_CONCURRENCY = 4;
 
+    private final ArchiveDiskCache disk = new ArchiveDiskCache();
+    private final Semaphore readers = new Semaphore(8);
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60000)
+    public void cleanArchives() { disk.cleanUp(); }
+
     private final ObjectStorageService storage;
     private final ObjectMapper objectMapper;
     private final Cache<String, ParsedSession> cache;
@@ -56,7 +61,9 @@ public class DshArchiveReader {
     @org.springframework.beans.factory.annotation.Autowired
     public DshArchiveReader(ObjectStorageService storage, ObjectMapper objectMapper) {
         this(storage, objectMapper, CacheBuilder.newBuilder()
-                .maximumSize(MAX_CACHE_SIZE)
+                // Charge one unit per 4 MiB of source JSON plus estimated attachment metadata.
+                .maximumWeight(MAX_CACHE_SIZE)
+                .weigher((String key, ParsedSession parsed) -> parsed.cacheWeight())
                 .expireAfterWrite(CACHE_TTL)
                 .recordStats()
                 .build());
@@ -78,12 +85,18 @@ public class DshArchiveReader {
     @PreDestroy
     public void shutdown() {
         parseExecutor.shutdownNow();
+        disk.close();
     }
 
     public record DshEvent(long seq, String type, Instant time, JsonNode data, JsonNode raw) {}
 
     public record ParsedSession(String objectKey, JsonNode header, List<DshEvent> events,
-                                String sessionId, Instant createdAt) {}
+                                String sessionId, Instant createdAt, List<DshAttachmentItem> attachments,
+                                boolean attachmentsMissing, int cacheWeight) {
+        public ParsedSession(String key, JsonNode header, List<DshEvent> events, String id, Instant at) {
+            this(key, header, events, id, at, List.of(), false, 1);
+        }
+    }
 
     public ParsedSession read(String objectKey) {
         if (objectKey == null || objectKey.isBlank()) {
@@ -142,105 +155,60 @@ public class DshArchiveReader {
         }
     }
 
-    /** 只读 ZIP 中央目录列出附件，不解压正文。 */
-    public com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse listAttachments(
-            String objectKey, int page, int size) {
-        if (objectKey == null || objectKey.isBlank() || !storage.exists(objectKey)) {
-            throw notFound();
+    public AttachmentStream extractAttachment(String key, String path) {
+        if (key == null || key.isBlank() || !storage.exists(key)) throw notFound();
+        if (path == null || !isAllowedAttachmentPath(path)) {
+            throw new DomainBadRequestException("error.dshSession.attachmentNotFound");
         }
-        List<com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse.Item> all = new ArrayList<>();
-        boolean missing = false;
-        try (InputStream remote = storage.getObject(objectKey);
-             var zip = new java.util.zip.ZipInputStream(remote)) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                if (entry.isDirectory()) {
-                    continue;
-                }
-                String name = entry.getName();
-                if ("attachments-missing.txt".equals(name)) {
-                    missing = true;
-                    continue;
-                }
-                if (!name.startsWith("media/") && !name.startsWith("files/")) {
-                    continue;
-                }
-                String fileName = name.substring(name.lastIndexOf('/') + 1);
-                all.add(new com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse.Item(
-                        name,
-                        name.startsWith("media/") ? "MEDIA" : "FILE",
-                        fileName,
-                        mediaType(fileName),
-                        Math.max(0, entry.getSize()),
-                        null));
+        if (!readers.tryAcquire()) throw unavailable();
+        ArchiveDiskCache.Archive archive = null;
+        boolean handedOff = false;
+        try {
+            archive = disk.acquire(key, storage);
+            ZipEntry entry = archive.zip.getEntry(path);
+            if (entry == null || entry.isDirectory() || entry.getSize() > DshSessionCoreExtractor.MAX_ENTRY_BYTES) {
+                throw new DomainNotFoundException("error.dshSession.attachmentNotFound");
             }
-        } catch (StorageAccessException e) {
+            var stream = new AttachmentStream(new BufferedInputStream(archive.zip.getInputStream(entry)),
+                    mediaType(path), archive, readers);
+            handedOff = true;
+            return stream;
+        } catch (IOException | StorageAccessException e) {
             throw unavailable();
-        } catch (IOException e) {
-            throw parseFailed();
-        }
-        List<com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse.Item> pageItems = all.stream()
-                .skip((long) page * size).limit(size).toList();
-        return new com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse(
-                pageItems, missing, all.size(), page, size);
-    }
-
-    /** 按 entryPath 从 ZIP 抽出单个附件到临时文件；调用方负责关闭并删除临时文件。 */
-    public AttachmentStream extractAttachment(String objectKey, String entryPath) {
-        if (objectKey == null || objectKey.isBlank() || !storage.exists(objectKey)) {
-            throw notFound();
-        }
-        if (entryPath == null || !isAllowedAttachmentPath(entryPath)) {
-            throw new com.scb.dshhub.domain.shared.exception.DomainBadRequestException(
-                    "error.dshSession.attachmentNotFound");
-        }
-        Path staged = null;
-        try (InputStream remote = storage.getObject(objectKey);
-             var zip = new java.util.zip.ZipInputStream(remote)) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                if (entryPath.equals(entry.getName()) && !entry.isDirectory()) {
-                    staged = Files.createTempFile("dsh-audit-attachment-", ".bin");
-                    try (var out = Files.newOutputStream(staged)) {
-                        zip.transferTo(out);
-                    }
-                    return new AttachmentStream(staged, mediaType(entryPath));
-                }
-            }
-            throw new com.scb.dshhub.domain.shared.exception.DomainNotFoundException(
-                    "error.dshSession.attachmentNotFound");
-        } catch (DomainNotFoundException | com.scb.dshhub.domain.shared.exception.DomainBadRequestException e) {
-            throw e;
-        } catch (StorageAccessException e) {
-            deleteQuietly(staged);
-            throw unavailable();
-        } catch (IOException e) {
-            deleteQuietly(staged);
-            throw parseFailed();
-        }
-    }
-
-    private void deleteQuietly(Path path) {
-        if (path != null) {
-            try {
-                Files.deleteIfExists(path);
-            } catch (IOException ignored) {
-                // best effort cleanup
+        } finally {
+            if (!handedOff) {
+                if (archive != null) archive.release();
+                readers.release();
             }
         }
     }
 
-    public record AttachmentStream(Path file, String mediaType) implements AutoCloseable {
-        public InputStream open() throws IOException {
-            return Files.newInputStream(file);
+    public record AttachmentStream(BufferedInputStream input, String mediaType,
+                                   ArchiveDiskCache.Archive archive, Semaphore permits) implements AutoCloseable {
+        public InputStream open() throws IOException { return input; }
+
+        public boolean isImage() throws IOException {
+            input.mark(12);
+            byte[] bytes = input.readNBytes(12);
+            input.reset();
+            String signature = java.util.HexFormat.of().formatHex(bytes);
+            return switch (mediaType) {
+                case "image/png" -> signature.startsWith("89504e470d0a1a0a");
+                case "image/jpeg" -> signature.startsWith("ffd8ff");
+                case "image/webp" -> signature.startsWith("52494646") && signature.endsWith("57454250");
+                default -> false;
+            };
         }
 
         @Override
         public void close() {
             try {
-                Files.deleteIfExists(file);
+                input.close();
             } catch (IOException ignored) {
-                // best effort cleanup
+                // The archive lease must still be released.
+            } finally {
+                archive.release();
+                permits.release();
             }
         }
     }
@@ -266,6 +234,7 @@ public class DshArchiveReader {
     public void invalidate(String objectKey) {
         if (objectKey != null) {
             cache.invalidate(objectKey);
+            disk.invalidate(objectKey);
         }
     }
 
@@ -274,22 +243,21 @@ public class DshArchiveReader {
     }
 
     private ParsedSession parseArchive(String objectKey) {
-        Path staged = null;
-        try (InputStream remote = storage.getObject(objectKey)) {
-            staged = Files.createTempFile("dsh-audit-read-", ".zip");
-            try (var out = Files.newOutputStream(staged)) {
-                remote.transferTo(out);
-            }
-            try (ZipFile zip = new ZipFile(staged.toFile())) {
-                validateEntries(zip);
-                ZipEntry logEntry = zip.getEntry(DshSessionCoreExtractor.SESSION_LOG_ENTRY);
-                if (logEntry == null || logEntry.isDirectory()) {
-                    throw parseFailed();
-                }
-                try (var raw = zip.getInputStream(logEntry);
-                     var input = new BufferedInputStream(raw)) {
-                    return parseLog(objectKey, input);
-                }
+        ArchiveDiskCache.Archive archive = null;
+        try {
+            archive = disk.acquire(objectKey, storage);
+            ZipFile zip = archive.zip;
+            validateEntries(zip);
+            var items = zip.stream().filter(e -> !e.isDirectory() && isAllowedAttachmentPath(e.getName()))
+                    .map(e -> new DshAttachmentItem(e.getName(), e.getName().substring(e.getName().lastIndexOf('/') + 1),
+                            mediaType(e.getName()), e.getSize())).toList();
+            ZipEntry logEntry = zip.getEntry(DshSessionCoreExtractor.SESSION_LOG_ENTRY);
+            if (logEntry == null || logEntry.isDirectory()) throw parseFailed();
+            try (var input = new BufferedInputStream(zip.getInputStream(logEntry))) {
+                ParsedSession parsed = parseLog(objectKey, input);
+                return new ParsedSession(objectKey, parsed.header(), parsed.events(), parsed.sessionId(),
+                        parsed.createdAt(), items, zip.getEntry("attachments-missing.txt") != null,
+                        1 + (int) ((logEntry.getSize() + items.size() * 512L) >> 22));
             }
         } catch (DomainBadRequestException | DomainNotFoundException e) {
             throw e;
@@ -298,13 +266,7 @@ public class DshArchiveReader {
         } catch (IOException | RuntimeException e) {
             throw parseFailed();
         } finally {
-            if (staged != null) {
-                try {
-                    Files.deleteIfExists(staged);
-                } catch (IOException ignored) {
-                    // best effort cleanup
-                }
-            }
+            if (archive != null) archive.release();
         }
     }
 

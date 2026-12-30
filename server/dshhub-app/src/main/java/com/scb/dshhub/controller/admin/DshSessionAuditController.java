@@ -5,7 +5,6 @@ import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.dshaudit.DshAttachmentListResponse;
 import com.scb.dshhub.dto.dshaudit.DshConversationResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventDetailResponse;
 import com.scb.dshhub.dto.dshaudit.DshEventItemResponse;
@@ -144,15 +143,17 @@ public class DshSessionAuditController extends BaseApiController {
         return ok("response.success.read", service.event(id, seq));
     }
 
-    /** #9 附件清单。 */
-    @GetMapping("/{id}/attachments")
-    @RateLimit(category = "dsh-audit-read", authenticated = 120, anonymous = 0)
-    public ApiResponse<DshAttachmentListResponse> attachments(
-            @PathVariable Long id,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "50") int size) {
-        return ok("response.success.read", service.attachments(id,
-                Math.max(0, page), bounded(size, 50, 200)));
+    /** #9 图片流式预览。 */
+    @GetMapping("/{id}/attachments/preview")
+    @RateLimit(category = "dsh-audit-preview", authenticated = 180, anonymous = 0)
+    public ResponseEntity<InputStreamResource> preview(@PathVariable Long id, @RequestParam String entryPath) {
+        var attachment = service.preview(id, entryPath);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_TYPE, attachment.mediaType())
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .body(attachmentBody(attachment));
     }
 
     /** #10 附件下载。 */
@@ -191,7 +192,7 @@ public class DshSessionAuditController extends BaseApiController {
                 .body(new InputStreamResource(archive));
     }
 
-    // 物化响应：公共请求日志过滤器会缓存同步响应体，StreamingResponseBody 会被截断。
+    // Release the shared ZIP lease when Spring finishes writing the response.
     private InputStreamResource attachmentBody(DshArchiveReader.AttachmentStream attachment) {
         try {
             InputStream opened = attachment.open();

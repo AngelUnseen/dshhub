@@ -65,23 +65,23 @@
 
 ### Requirement: 详情元信息与读时投影
 
-系统 SHALL 提供详情 `#3` 与读时投影接口（对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`、原始事件列表 `#7`、单帧 `#8`、附件清单 `#9`、附件下载 `#10`、归档下载 `#11`），按 DSH chat / trajectory 口径从 ZIP 折叠投影，并对返回文本脱敏。详情元信息 SHALL 只来自库内字段，不展示 `sessionObjectKey`；会话开始时间 SHALL 取 `first_turn_start_at`（最早 `turn/start.time`），最后结束时间 SHALL 取 `last_turn_end_at`（最晚 `turn/end.time`，轮次缺少 `turn/end` 时回退该轮最后一条事件时间），会话总耗时按 `last_turn_end_at - first_turn_start_at` 计算，无轮次会话两字段为空、总耗时显示「—」；对话规模、`sessionStats`、token 四桶、缓存命中率与耗时明细 SHALL 在读时投影，不落库；未知事件类型 SHALL 透传，不因未知类型失败。读时缓存 SHALL 采用 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`），归档替换或对象删除时 `invalidate(key)` 失效。兼容接口 #4–#6 保留首版的顶层调用配对。会话内全文检索本期不做。
+系统 SHALL 提供详情 `#3` 与读时投影接口（对话 `#4`、轨迹 `#5`、轨迹记录检查器 `#6`、原始事件列表 `#7`、单帧 `#8`、附件预览 `#9`、附件下载 `#10`、归档下载 `#11`），按 DSH chat / trajectory 口径从 ZIP 折叠投影，并对返回文本脱敏。详情元信息 SHALL 只来自库内字段，不展示 `sessionObjectKey`；会话开始时间 SHALL 取 `first_turn_start_at`（最早 `turn/start.time`），最后结束时间 SHALL 取 `last_turn_end_at`（最晚 `turn/end.time`，轮次缺少 `turn/end` 时回退该轮最后一条事件时间），会话总耗时按 `last_turn_end_at - first_turn_start_at` 计算，无轮次会话两字段为空、总耗时显示「—」；对话规模、`sessionStats`、token 四桶、缓存命中率与耗时明细 SHALL 在读时投影，不落库；未知事件类型 SHALL 透传，不因未知类型失败。读时缓存 SHALL 采用 Guava Cache LRU（`maximumSize(20)`、`expireAfterWrite(30, MINUTES)`），归档替换或对象删除时 `invalidate(key)` 失效。兼容接口 #4–#6 保留首版的顶层调用配对。会话内全文检索本期不做。
 
 #### Scenario: 共用完整事件流
 
 - **WHEN** 审计员或超级管理员打开已解析归档，在对话、轨迹及记录检查器之间切换
-- **THEN** 前端 SHALL 按身份和会话共享一次 `GET /api/v1/admin/dsh-sessions/{id}/event-stream` 返回的脱敏事件，按 `seq` 顺序在客户端还原轮次、步骤、命令、工具调用及其结果。轨迹支持归档已有的子调用记录、记录过滤和本地检查，不按轮次分页，不执行归档中的命令。列表和附件仍独立分页。
+- **THEN** 前端 SHALL 按身份和会话共享一次 `GET /api/v1/admin/dsh-sessions/{id}/event-stream` 返回的脱敏事件，按 `seq` 顺序在客户端还原轮次、步骤、命令、工具调用及其结果。轨迹支持归档已有的子调用记录、记录过滤和本地检查，不按轮次分页，不执行归档中的命令。会话列表仍分页，附件索引随事件流返回。
 - **AND** 事件接口沿用管理员会话访问限制。未授权请求不得读取归档，切换页签不重复触发详情审计。
 
 #### Scenario: 打开会话详情
 
 - **WHEN** 授权用户打开详情
-- **THEN** 系统展示 7 格元信息卡并写一条 `VIEW_DSH_SESSION` 审计，三个页签为「对话 / 轨迹 / 附件(N)」
+- **THEN** 系统展示 7 格元信息卡并写一条 `VIEW_DSH_SESSION` 审计，两个页签为「对话 / 轨迹」
 
 #### Scenario: FAILED 会话详情
 
 - **WHEN** 授权用户打开 `FAILED` 会话
-- **THEN** 元信息卡仍展示可用的 header 字段与失败原因，总耗时与 token 用量显示「—」，对话 / 轨迹 / 附件显示失败占位，保留下载归档入口与超管 `reparse` 入口
+- **THEN** 元信息卡仍展示可用的 header 字段与失败原因，总耗时与 token 用量显示「—」，对话 / 轨迹显示失败占位，保留下载归档入口与超管 `reparse` 入口
 
 #### Scenario: 读时失败
 
@@ -95,8 +95,8 @@
 
 #### Scenario: 附件浏览与下载
 
-- **WHEN** 用户打开附件页签并下载附件
-- **THEN** 系统只读 ZIP 中央目录列出条目与 `attachments-missing.txt` 标记，下载经代理流式抽出、限制 `Content-Type` 白名单并写 `DOWNLOAD_DSH_SESSION_ATTACHMENT` 审计
+- **WHEN** 用户在对话或轨迹中下载附件
+- **THEN** 系统从 ZIP 中央目录解析条目与 `attachments-missing.txt` 标记，下载经代理流式抽出、限制 `Content-Type` 白名单并写 `DOWNLOAD_DSH_SESSION_ATTACHMENT` 审计
 
 ### Requirement: 核心字段重算
 
@@ -128,7 +128,7 @@
 
 ### Requirement: 控制台会话审计页面
 
-系统 SHALL 在控制台侧栏「管理员」分组、「审计日志」之后新增「会话审计」入口（`MessagesSquare`，`AUDITOR` / `SUPER_ADMIN` 可见），列表路由 `/dashboard/dsh-audit`，详情路由 `/dashboard/dsh-audit/$id`；列表含筛选行（搜索、用户多选下拉、状态、会话开始时间快捷项与自定义起止时间）、3 张统计卡、7 列表格与分页；详情含「返回会话审计」、7 格元信息卡与「对话 / 轨迹 / 附件」三页签，视觉与组件复用现有设计系统。
+系统 SHALL 在控制台侧栏「管理员」分组、「审计日志」之后新增「会话审计」入口（`MessagesSquare`，`AUDITOR` / `SUPER_ADMIN` 可见），列表路由 `/dashboard/dsh-audit`，详情路由 `/dashboard/dsh-audit/$id`；列表含筛选行（搜索、用户多选下拉、状态、会话开始时间快捷项与自定义起止时间）、3 张统计卡、7 列表格与分页；详情含「返回会话审计」、7 格元信息卡与「对话 / 轨迹」两页签，视觉与组件复用现有设计系统。
 
 #### Scenario: 列表筛选与重置
 
@@ -139,3 +139,10 @@
 
 - **WHEN** 页面处于加载、读时解析中、读时失败、FAILED、PENDING 或窄屏视口
 - **THEN** 分别呈现骨架、解析中提示、重试与下载归档入口、失败占位、等待态及自适应布局，390px 无页面级横向溢出
+
+### Requirement: 会话附件还原（取代独立附件列表及页签）
+系统 SHALL 在共享事件流返回归档附件索引，取消 GET /{id}/attachments，保留受审计下载。
+
+#### Scenario: 读取截图
+- **WHEN** 审计人员展开带明确附件路径或可唯一匹配的 attachmentId 的消息或工具结果
+- **THEN** 在原位置懒加载受鉴权的流式图片，浏览器缩放，普通文件可下载，未关联文件在会话底部折叠展示，缺失引用显示占位。

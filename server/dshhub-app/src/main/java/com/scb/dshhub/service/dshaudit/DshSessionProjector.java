@@ -260,7 +260,7 @@ public class DshSessionProjector {
                 .map(event -> new DshEventStreamResponse.DshSessionEvent(
                         event.seq(), redactor.redact(event.type()), event.time(), redactor.redact(event.data()),
                         surfaceOperation(event.raw())))
-                .toList());
+                .toList(), parsed.attachments(), parsed.attachmentsMissing());
     }
 
     // The wire field is a string. Retain only positional metadata for replacements.

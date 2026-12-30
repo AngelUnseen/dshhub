@@ -7660,14 +7660,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/dsh-sessions/{id}/attachments": {
+    "/api/v1/admin/dsh-sessions/{id}/attachments/preview": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["attachments"];
+        get: operations["preview_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13198,8 +13198,17 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
         };
+        DshAttachmentItem: {
+            entryPath?: string;
+            fileName?: string;
+            mediaType?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
         DshEventStreamResponse: {
             events?: components["schemas"]["DshSessionEvent"][];
+            attachments?: components["schemas"]["DshAttachmentItem"][];
+            attachmentsMissing?: boolean;
         };
         DshSessionEvent: {
             /** Format: int64 */
@@ -13317,39 +13326,6 @@ export interface components {
             time?: string;
             text?: string;
             attachments?: components["schemas"]["DshConversationAttachment"][];
-        };
-        ApiResponseDshAttachmentListResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["DshAttachmentListResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-            details?: {
-                [key: string]: Record<string, never>;
-            };
-        };
-        DshAttachmentItem: {
-            entryPath: string;
-            kind?: string;
-            fileName?: string;
-            mediaType?: string;
-            /** Format: int64 */
-            sizeBytes: number;
-            sha256?: string;
-        };
-        DshAttachmentListResponse: {
-            items?: components["schemas"]["DshAttachmentItem"][];
-            attachmentsMissing?: boolean;
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
         };
         AdminClientDownloadsResponse: {
             platforms?: components["schemas"]["ClientPlatformResponse"][];
@@ -27053,11 +27029,10 @@ export interface operations {
             };
         };
     };
-    attachments: {
+    preview_4: {
         parameters: {
-            query?: {
-                page?: number;
-                size?: number;
+            query: {
+                entryPath: string;
             };
             header?: never;
             path: {
@@ -27073,7 +27048,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseDshAttachmentListResponse"];
+                    "*/*": string;
                 };
             };
         };

@@ -172,3 +172,29 @@ it('keeps canceled steering out of the next claim and captures failure without a
   expect(request?.failure).toBe('E_TIMEOUT')
   expect(request?.frames.map(frame => frame.type)).toEqual(['step/start', 'llm/retry', 'llm/retry-started', 'step/end', 'turn/end'])
 })
+
+it('keeps images on their tool result and in assistant block order', () => {
+  const { turns } = buildSnapshot([
+    event('turn/start', { turn: 0 }),
+    event('assistant/message', { message: { content: [
+      { type: 'tool-call', id: 'a', name: 'capture' },
+      { type: 'image', path: 'media/answer.png' }, { type: 'text', text: 'after' },
+    ] } }),
+    event('tool/call', { name: 'capture', callId: 'a' }),
+    event('tool/result', { callId: 'a', result: { content: [
+      { type: 'image', attachment: { entryPath: 'media/capture.png' } },
+    ] } }),
+  ])
+  expect(conversationFlow(turns[0])).toMatchObject([
+    { kind: 'group', parts: [{ attachments: [{ entryPath: 'media/capture.png' }] }] },
+    { kind: 'reply', attachments: [{ entryPath: 'media/answer.png' }] }, { text: 'after' },
+  ])
+})
+
+it('preserves explicit references stored alongside the message', () => {
+  const { turns } = buildSnapshot([
+    event('turn/start', { turn: 0 }),
+    event('user/message', { text: 'check', attachments: [{ path: 'files/report.pdf' }] }),
+  ])
+  expect(turns[0].records[0].attachments).toMatchObject([{ entryPath: 'files/report.pdf' }])
+})

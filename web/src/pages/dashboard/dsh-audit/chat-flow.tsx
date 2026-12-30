@@ -1,3 +1,4 @@
+import { Attachment } from './attachments'
 import { contentOf, display } from './conversation-timeline'
 import { memo, useState } from 'react'
 import remarkGfm from 'remark-gfm'
@@ -7,10 +8,13 @@ import {
   Pencil, Play, Search, Send, Target, Terminal, Users, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/shared/lib/utils'
-import { CopyButton } from '@/shared/components/copy-button'
-import type { ChatTurn, Entry, Schema } from './api'
+import { Check, Copy } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useCopyToClipboard } from '@/shared/lib/clipboard'
+import { Button } from '@/shared/ui/button'
+import type { ChatTurn, Entry } from './api'
 import { date, duration, useLabels } from './common'
-import type { FlowRow } from './conversation-flow'
+import type { FlowRow, Part } from './conversation-flow'
 import { TurnUsagePanel } from './stats-pills'
 
 const TRIGGER_ICONS: Record<string, LucideIcon> = {
@@ -92,13 +96,14 @@ const activityIcons: Record<string, LucideIcon> = {
   commands: Terminal, code: Terminal, webSearch: Globe, webFetch: Globe, subagents: Users,
 }
 
-function ProcessActivity({ part }: { part: Schema['DshConversationContent'] }) {
+function ProcessActivity({ part }: { part: Part }) {
+  const [expanded, setExpanded] = useState(false)
   const t = useLabels()
   const tool = part.kind === 'tool-call' ? part : undefined
   const failed = tool?.status === 'FAILED' || !!tool?.error
   const preview = part.kind === 'reasoning' ? part.text?.trim().split('\n', 1)[0] : tool?.arguments
   return (
-    <details className="group/part">
+    <details className="group/part" onToggle={e => setExpanded(e.currentTarget.open)}>
       <summary className="flex cursor-pointer items-center gap-1.5 py-0.5 hover:text-foreground">
         <ChevronRight size={14} className="shrink-0 group-open/part:rotate-90" />
         <span className="shrink-0">{tool ? tool.name || t('tool') : t('reasoning')}</span>
@@ -107,6 +112,7 @@ function ProcessActivity({ part }: { part: Schema['DshConversationContent'] }) {
         {failed && <span className="text-destructive">{t('failed')}</span>}
         {tool?.durationMs != null && <span className="whitespace-nowrap text-xs">{duration(tool.durationMs)}</span>}
       </summary>
+      {expanded && tool?.attachments?.map((file, i) => <Attachment key={i} file={file} />)}
       {tool ? (
         <pre className="ml-5 whitespace-pre-wrap rounded-lg bg-muted p-3 text-xs leading-5 text-foreground [overflow-wrap:anywhere]">
           {[tool.arguments, tool.resultPreview, tool.error].filter(Boolean).join('\n') || t('unrecorded')}
@@ -164,30 +170,45 @@ function CommandNodeView({ entry }: { entry: Entry }) {
   )
 }
 
+function MessageCopy({ text, assistant = false }: { text: string; assistant?: boolean }) {
+  const { t } = useTranslation()
+  const [copied, copy] = useCopyToClipboard()
+  const label = t(copied ? 'copyButton.copied' : 'copyButton.copy')
+  const Icon = copied ? Check : Copy
+  return (
+    <Button type="button" variant="ghost" size="icon" aria-label={label}
+      className="group/copy relative h-7 w-7 rounded-md p-0 text-muted-foreground hover:text-foreground"
+      onClick={() => void copy(text).catch(error => console.error('Failed to copy message', error))}>
+      <Icon aria-hidden size={assistant ? 17 : 15} />
+      <span aria-hidden className="pointer-events-none absolute top-full z-10 mt-1 hidden whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-xs text-background group-hover/copy:block group-focus-visible/copy:block">
+        {label}
+      </span>
+    </Button>
+  )
+}
+
 function ChatNodeSeat({ entry }: { entry: Entry }) {
   const t = useLabels()
   if (entry.type === 'context') return <TurnTriggerNodeView entry={entry} />
   if (entry.type !== 'user') return <CommandNodeView entry={entry} />
   const message = contentOf({ content: entry.blocks }).text
   return (
-    <div className="ml-auto flex max-w-[min(525px,82%)] flex-col items-end gap-1.5">
+    <div className="group/message ml-auto flex max-w-[min(525px,82%)] flex-col items-end gap-1.5">
       {entry.steering && <span className="text-xs text-muted-foreground">{t('steering')}</span>}
       {entry.blocks?.map((block, i) => {
         const { attachments, text } = contentOf({ content: [block] })
         const file = attachments[0]
         return file ? (
-          <div key={i} className="flex max-w-full items-center gap-2 rounded-xl border px-3 py-2 text-xs">
-            <FileText size={16} className="shrink-0" /><span className="truncate">{file.name || file.mediaType || t('unrecorded')}</span>
-          </div>
+          <Attachment key={i} file={file} />
         ) : (
           <div key={i} className="max-w-full whitespace-pre-wrap rounded-2xl bg-info/10 px-4 py-2.5 leading-[22px]">
             {text || display(block)}
           </div>
         )
       })}
-      <div className="flex items-center gap-2">
-        <time className="text-xs text-muted-foreground">{date(entry.startedAt)}</time>
-        {message && <CopyButton text={message} className="h-6 px-2 text-xs" />}
+      <div className="flex h-7 items-center gap-5 transition-opacity duration-100 [@media(hover:hover)]:opacity-0 group-hover/message:opacity-100 group-focus-within/message:opacity-100 group-last-of-type/turn:opacity-100">
+        <time className="text-[13px] text-muted-foreground">{date(entry.startedAt)}</time>
+        {message && <MessageCopy text={message} />}
       </div>
     </div>
   )
@@ -213,19 +234,22 @@ function TurnProcessNodeView({ turn, open, canFold, toggle }: {
 function AssistantNodeView({ row }: { row: Extract<FlowRow, { kind: 'reply' }> }) {
   return (
     <div>
-      {row.attachments?.map((file, j) => <div key={j} className="text-xs">{file.name || file.mediaType}</div>)}
+      {row.attachments?.map((file, j) => <Attachment key={j} file={file} />)}
       <AssistantMarkdown text={row.text} />
-      {row.text && <CopyButton text={row.text} className="mt-1 h-6 px-2 text-xs" />}
     </div>
   )
 }
 
 function TurnTailNodeView({ turn }: { turn: ChatTurn }) {
+  const closing = turn.records.filter(row => row.type === 'assistant' && !row.requestOnly).at(-1)
+  const text = closing ? contentOf({ content: closing.blocks }).text : ''
   return (
     <>
       {turn.failure && <p className="mt-2 whitespace-pre-wrap text-destructive">{turn.failure}</p>}
-      {turn.usage && <div className="mt-1 flex min-h-7 items-center gap-2">
-        <TurnUsagePanel turn={turn} />
+      {(text || turn.usage) && <div className="mt-1 flex min-h-7 items-center gap-2 transition-opacity duration-100 [@media(hover:hover)]:opacity-0 group-hover/turn:opacity-100 group-focus-within/turn:opacity-100 group-last-of-type/turn:opacity-100">
+        {text && <MessageCopy text={text} assistant />}
+        {turn.usage && <TurnUsagePanel turn={turn} />}
+        {text && closing?.startedAt && <time className="text-xs text-muted-foreground">{date(closing.startedAt)}</time>}
       </div>}
     </>
   )
@@ -243,7 +267,7 @@ export const ChatFlow = memo(function ChatFlow({ turn, rows }: { turn: ChatTurn;
   const open = !canFold || expanded
 
   return (
-    <article id={'turn-' + turn.turn} className="scroll-mt-20 pb-10 text-sm [overflow-wrap:anywhere]">
+    <article id={'turn-' + turn.turn} className="group/turn scroll-mt-20 pb-10 text-sm [overflow-wrap:anywhere]">
       <div className="space-y-3">
         {rows.slice(0, start).map(row => row.kind === 'node' && <ChatNodeSeat key={row.entry.id} entry={row.entry} />)}
       </div>

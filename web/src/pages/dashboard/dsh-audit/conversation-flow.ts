@@ -1,7 +1,7 @@
 import { display, str, contentOf } from './conversation-timeline'
 import type { Entry, ChatTurn, Schema } from './api'
 
-type Part = Schema['DshConversationContent']
+export type Part = Schema['DshConversationContent'] & { attachments?: Entry['attachments'] }
 type Item = Schema['DshConversationProcessItem']
 
 export type FlowRow =
@@ -44,7 +44,7 @@ export function conversationFlow(turn: ChatTurn) {
   function addTool(entry: Entry) {
     tools.delete(entry.id)
     parts.push({ kind: 'tool-call', ...entry.tool, arguments: display(entry.args),
-      resultPreview: entry.result, error: entry.failure !== entry.result ? entry.failure : undefined,
+      attachments: entry.attachments, resultPreview: entry.result, error: entry.failure !== entry.result ? entry.failure : undefined,
       durationMs: entry.durationMs, status: entry.status === 'failed' ? 'FAILED' : entry.status })
   }
   for (const entry of turn.records) {
