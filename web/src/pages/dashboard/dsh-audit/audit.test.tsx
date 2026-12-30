@@ -8,6 +8,7 @@ import { base, listUrl } from './api'
 import { bounds } from './filters'
 import { DshAuditList } from './list'
 import { DshAuditDetail } from './detail'
+import { recordedPatch } from './inspector'
 import { excerpt } from './trajectory-table'
 
 vi.mock('@tanstack/react-router', () => ({
@@ -277,4 +278,24 @@ describe('session audit', () => {
     const href = screen.getByText('download').getAttribute('href')
     expect(href).toBe(path + '/attachments/download?entryPath=media%2Fa+%26+b%231')
   })
+})
+
+it('only renders recorded patches and keeps context', () => {
+  const patch = '--- a/a.ts\n+++ b/a.ts\n@@ -1,2 +1,2 @@\n context\n-old\n+new'
+  expect(recordedPatch({ patch })).toBe(patch)
+  expect(recordedPatch('git diff a.ts')).toBeUndefined()
+  expect(recordedPatch({ patch: patch + '[truncated]' })).toBeUndefined()
+})
+
+it('switches between recorded code and arguments without fetching another stream', async () => {
+  mockStream([frame('turn/start', { turn: 1 }), frame('tool/call', {
+    callId: 'x', name: 'run_code', arguments: { code: 'print(42)', description: 'demo' },
+  })])
+  mount()
+  fireEvent.click(await screen.findByText('trajectory'))
+  fireEvent.click(await screen.findByText('run_code'))
+  expect(await screen.findByText('print(42)')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'JSON' }))
+  expect(screen.getByText(/"description": "demo"/)).toBeTruthy()
+  expect(request.mock.calls.filter(([url]) => String(url).endsWith('/event-stream'))).toHaveLength(1)
 })

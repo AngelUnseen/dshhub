@@ -1,3 +1,4 @@
+import { object, str, number } from './conversation-timeline'
 import { useState, type ReactNode } from 'react'
 import { ChevronRight, X } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
@@ -8,19 +9,36 @@ import { tint } from './timeline'
 import { cn } from '@/shared/lib/utils'
 import { num, Tokens, useLabels } from './common'
 
-function Payload({ value }: { value: unknown }) {
+export function recordedPatch(value: unknown) {
+  const patch = str(object(value).patch) ?? str(object(value).diff) ?? str(value)
+  if (!patch || /\[truncated\]|…\s*$/i.test(patch)) return
+  const unified = /^--- .+\r?\n\+\+\+ .+[\s\S]*^@@ .+ @@/m.test(patch)
+  const apply = /^\*\*\* Begin Patch[\s\S]*^\*\*\* (Update|Add|Delete) File: .+[\s\S]*^\*\*\* End Patch/m.test(patch)
+  if ((unified || apply) && /^[+-](?![-+]{2})/m.test(patch)) return patch
+}
+
+function Payload({ value, program = false, patchable = false }: { value: unknown; program?: boolean; patchable?: boolean }) {
   const t = useLabels()
   const [wrapped, setWrapped] = useState(true)
-  const text = typeof value === 'string' ? value : JSON.stringify(value, null, 2)
+  const [raw, setRaw] = useState(false)
+  const patch = patchable ? recordedPatch(value) : undefined
+  const source = patch ?? (program ? str(object(value).code) : undefined)
+  const text = !raw && source != null ? source : typeof value === 'string' && !raw ? value : JSON.stringify(value, null, 2)
   return (
     <div className="group relative">
       <Button variant="ghost" size="xs" aria-pressed={wrapped} onClick={() => setWrapped(!wrapped)}>
         {t('wrapLines')}
       </Button>
+      {source != null && <Button variant="ghost" size="xs" aria-pressed={raw} onClick={() => setRaw(!raw)}>
+        {raw ? t(patch ? 'patchView' : 'sourceCode') : 'JSON'}
+      </Button>}
       {value != null && <CopyButton className="absolute right-1 top-1 h-6 px-2 text-xs opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
         text={text} />}
       <pre className={cn('max-h-72 overflow-auto text-xs leading-5', wrapped && 'whitespace-pre-wrap break-all')}>
-        {text === '' || value == null ? t('unrecorded') : text}
+        {patch && !raw ? patch.split('\n').map((line, i) => (
+          <span key={i} className={cn('block min-h-5', /^(--- |\+\+\+ |@@|\*\*\*)/.test(line) ? 'font-semibold text-info'
+            : line.startsWith('+') ? 'bg-success/10 text-success' : line.startsWith('-') && 'bg-destructive/10 text-destructive')}>{line}</span>
+        )) : value === undefined ? t('unrecorded') : text === '' || value === null ? t('cleared') : text}
       </pre>
     </div>
   )
@@ -83,7 +101,7 @@ export function Inspector({
       <Payload value={r.preview || r.result} />
       {r.attachments?.length ? <Payload value={r.attachments} /> : null}
       {r.calls?.map((call) => (
-        <div key={call.callId}>{call.callId ? link(call.name || call.callId, () => call.callId && jump(call.callId)) : call.name}</div>
+        <div key={call.callId}>{call.recordId ? link(call.name || call.callId || t('tool'), () => call.recordId && jump(call.recordId)) : call.name}</div>
       ))}
       {r.tools?.length ? <Payload value={r.tools} /> : null}
     </div>
@@ -101,32 +119,51 @@ export function Inspector({
     }} />
   )
   const usage = r?.usage
+  const config = r.config?.current
+  const frames = r.requestFrames ?? r.frames
+  const input = frames.flatMap(frame => {
+    const data = object(frame.data)
+    const header = object(data.header)
+    const value = header.messages ?? data.messages ?? data.input ?? object(data.request).messages
+    return value === undefined ? [] : [value]
+  }).at(-1)
+  const sources = [...new Set(Object.values(r.config?.origins ?? {}))]
+  const retries = frames.filter(frame => frame.type === 'llm/retry')
+  const delays = retries.map(frame => number(object(frame.data).delayMs))
   const sections: Record<string, ReactNode> = request ? {
-    options: <Payload value={r.options} />,
+    options: <Payload value={r.options === undefined ? config?.config : r.options} />,
+    requestInput: <Payload value={input} />,
+    requestConfig: <Payload value={config && Object.keys(config).length ? config : undefined} />,
+    previousConfig: <Payload value={r.config?.previous} />,
+    configSources: <Payload value={sources.length ? sources : undefined} />,
+    ...(retries.length && { retry: <Payload value={retries} /> }),
     tokens: <Tokens usage={usage} />,
     timing,
   } : kind === 'command' ? {
     args: <Payload value={r.args} />, result: <Payload value={r.result} />, timing,
   } : isTool ? {
-    args: <Payload value={r.args ?? t('noArgs')} />,
-    result: <Payload value={r.result || t('noResult')} />,
-    schema: <Payload value={r.schema ?? t('noSchema')} />,
+    args: <Payload value={r.args} program={r.tool?.name === 'run_code'} patchable />,
+    result: <Payload value={r.result} patchable />,
+    schema: <Payload value={r.schema} />,
+    ...(r.attachments?.length && { attachments: <Payload value={r.attachments} /> }),
     timing,
-  } : { preview, ...(isAssistant && { timing }) }
+  } : { preview, ...((isAssistant || kind === 'compacted') && { timing }) }
   const panels: Record<string, ReactNode> = {
     ...sections,
     ...(!request && source != null && {
       source: <details open><summary className="cursor-pointer">{t('source')}</summary><Payload value={source} /></details>,
     }),
-    ...(!request && { raw: <Payload value={r.frames.length === 1 ? r.frames[0] : r.frames} /> }),
+    raw: <Payload value={request ? frames : r.frames.length === 1 ? r.frames[0] : r.frames} />,
   }
   const status = r?.status
-  const stateLabel = status === 'max-tokens' ? t('tokenLimit') : status === 'interrupted' ? t('interrupted')
+  const stateLabel = !status ? t('unrecorded') : status === 'max-tokens' ? t('tokenLimit') : status === 'interrupted' ? t('interrupted')
     : status === 'failed' ? t('failed') : status === 'completed' ? t('done') : t('waiting')
   const fields = request ? {
     status: stateLabel,
-    model: r?.model?.model,
-    assistant: link(t('message'), () => setRequest(false)),
+    model: str(config?.model ?? object(config?.config).model ?? object(config?.options).model) ?? r.model?.model,
+    retryCount: r.requestId ? retries.length : undefined,
+    retryDelay: delays.length && delays.every(d => d != null) ? millis(delays.reduce<number>((a, b) => a + (b ?? 0), 0)) : undefined,
+    assistant: !r.requestOnly ? link(t('message'), () => setRequest(false)) : undefined,
   } : {
     ...(source != null && { source: link(typeof source.kind === 'string' ? source.kind : t('source'), () => setTab('source')) }),
     ...(isAssistant && { source: link(requestLabel, () => setRequest(true)) }),
@@ -143,7 +180,7 @@ export function Inspector({
     <aside className="flex h-[48vh] min-w-0 flex-col border-t text-[13px] min-[1281px]:h-[68vh] min-[1281px]:border-l min-[1281px]:border-t-0">
       <div className="flex items-center gap-2 px-3 py-1">
         {request ? <span className="font-mono text-xs">● {requestLabel}</span> :
-          <span className={cn('rounded px-1.5 text-[10px] font-semibold leading-[19px]', tint(kind))}>{kind && t(kind)}</span>}
+          <span className={cn('rounded px-1.5 text-[10px] font-semibold leading-[19px]', tint(kind))}>{t(kind === 'unknown' ? 'unknownEvent' : kind)}</span>}
         <span className="truncate font-mono text-[11px] text-muted-foreground">{kind === 'system' ? t('system') : position}</span>
         <Button className="ml-auto" variant="ghost" size="icon" aria-label={t('close')} onClick={close}><X size={15} /></Button>
       </div>

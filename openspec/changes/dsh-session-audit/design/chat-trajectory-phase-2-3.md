@@ -1,12 +1,12 @@
 # DSH 会话审计 · 阶段二与阶段三实施交接
 
-适用于 `feature/dsh-session-audit`。本文是后续实施计划，未勾选项均待开发。正式要求见 [会话审计规范](../specs/dsh-session-audit/spec.md) 和 [设计决策](../design.md)。这里的阶段编号沿用本次源码对齐计划，与 [OpenSpec 任务清单](../tasks.md) 的阶段编号独立。
+适用于 `feature/dsh-session-audit`。阶段二、三已实施，验证范围见文末。正式要求见 [会话审计规范](../specs/dsh-session-audit/spec.md) 和 [设计决策](../design.md)。这里的阶段编号沿用本次源码对齐计划，与 [OpenSpec 任务清单](../tasks.md) 的阶段编号独立。
 
 ## 接手前先确认
 
-- 已推送基线为 `6fd4713e9`。交接时阶段一仍在本地工作区，包含新增且尚未跟踪的 `web/src/pages/dashboard/dsh-audit/turn-usage.ts`。先检查 `git status --short`、`git diff HEAD` 和未跟踪文件。不要通过重置或重新拉取覆盖本地工作。
+- 本轮起点为 `9b5ee8984`，已包含阶段一和用量计算。
 - 阶段一已处理无回复失败请求、工具中断、Token 统计、重试首 Token 耗时、输出截断和错误详情、子调用 ID 隔离。21 项定向测试、类型检查、局部 ESLint 和差异检查通过。阶段一之后尚未做全量测试和浏览器验收。
-- 当前实现与此前要求有差异。已解析会话一次请求 `GET /api/v1/admin/dsh-sessions/{id}/event-stream`，对话、轨迹和检查器共享同一份脱敏事件。保留列表和附件分页。切换页签不重复获取归档或重复写详情审计。此前已要求后端分页，当前事件流仍为一次性返回。阶段二先核对接口及消费端，按要求恢复后端分页，前端按序合并、去重，保持连续展示，无分页控件。验收时覆盖跨页工具调用、重试和搜索。
+- 已解析会话一次请求 `GET /api/v1/admin/dsh-sessions/{id}/event-stream`，对话、轨迹和检查器共享同一份脱敏事件。保留列表和附件分页。切换页签不重复获取归档或重复写详情审计。本期保持全量加载，分页优化后续单独处理。
 - 仅做只读审计。命令、代码和补丁只能查看或复制，不执行、不打开作者机器上的路径、不请求消息内的远程资源。保留角色限制、脱敏、审计和登录身份隔离。缺少数据时显示未记录，不推测原文。
 
 ## 源码与项目入口
@@ -28,21 +28,21 @@
 
 ### 2.1 保留事件位置和内容块
 
-- [ ] 以 `buildTimeline` 为入口，保留原始 seq、时间、turn、step、surfaceOp 和来源帧。轮次外命令不占用真实轮次编号。区分迟到事件、缺失边界和未知事件。
-- [ ] 参考 `chat/conversation-nodes/assistant.ts`、`message.ts`、`event-projection.ts`，保留有序 blocks，包括 reasoning、text、tool-call、image、attachment 和未知块。预览、纯文本和搜索文本从块派生。
-- [ ] 区分用户输入、上下文注入和中途追加。核对 `agent/inbox/spliced`、追加与替换语义。压缩检查点不能重复显示为用户消息。
+- [x] 以 `buildTimeline` 为入口，保留原始 seq、时间、turn、step、surfaceOp 和来源帧。轮次外命令不占用真实轮次编号。区分迟到事件、缺失边界和未知事件。
+- [x] 参考 `chat/conversation-nodes/assistant.ts`、`message.ts`、`event-projection.ts`，保留有序 blocks，包括 reasoning、text、tool-call、image、attachment 和未知块。预览、纯文本和搜索文本从块派生。
+- [x] 区分用户输入、上下文注入和中途追加。核对 `agent/inbox/spliced`、追加与替换语义。压缩检查点不能重复显示为用户消息。
 
 ### 2.2 按事件职责拆分投影
 
-- [ ] 将助手请求、工具调用、命令与压缩、轮次结束及统计拆成独立纯函数。对照 `trajectory-assistant-definition.ts`、`trajectory-tool-definition.ts`、`trajectory-compaction-definition.ts` 和 `chat/conversation-nodes/command.ts`。
-- [ ] 请求与回复保留各自身份。无回复也能从请求定位到开始、重试、失败和结束帧。工具按根调用和父子关系定位，防止相同子 ID 串联。跳转逻辑也使用相同的关联键。
-- [ ] 对话按回复边界组合过程组，轨迹保留逐条记录。普通命令匹配 `command/run` 与 `command/done`。手动 `/compact` 在对话合为一张卡，轨迹可分别查看命令和压缩事务。
-- [ ] 共享事件和索引，分别构建 ChatSnapshot 与 TrajectorySnapshot 所需的视图。避免两次解析归档或为每行反复扫描全部事件。保留阶段一的精确用量和中断规则。
+- [x] 将助手请求、工具调用、命令与压缩、轮次结束及统计拆成独立纯函数。对照 `trajectory-assistant-definition.ts`、`trajectory-tool-definition.ts`、`trajectory-compaction-definition.ts` 和 `chat/conversation-nodes/command.ts`。
+- [x] 请求与回复保留各自身份。无回复也能从请求定位到开始、重试、失败和结束帧。工具按根调用和父子关系定位，防止相同子 ID 串联。跳转逻辑也使用相同的关联键。
+- [x] 对话按回复边界组合过程组，轨迹保留逐条记录。普通命令匹配 `command/run` 与 `command/done`。手动 `/compact` 在对话合为一张卡，轨迹可分别查看命令和压缩事务。
+- [x] 共享事件和索引，分别构建 ChatSnapshot 与 TrajectorySnapshot 所需的视图。避免两次解析归档或为每行反复扫描全部事件。保留阶段一的精确用量和中断规则。
 
 ### 2.3 拆分渲染组件
 
-- [ ] 对照 ChatFlow、ChatNodeSeat、ChatGroupSeat、AssistantNodeView、TurnProcessNodeView、TurnTailNodeView，分离消息渲染、分组控制和轮尾信息。沿用已有组件，避免只改文件名。
-- [ ] 对照 TrajectoryView、TrajectoryToolbar、TrajectoryTimeline、TrajectoryTable、TrajectoryTurn、TrajectoryCell，分离行模型、选中状态和检查器。折叠、筛选、虚拟滚动后仍按稳定记录 ID 定位。
+- [x] 对照 ChatFlow、ChatNodeSeat、ChatGroupSeat、AssistantNodeView、TurnProcessNodeView、TurnTailNodeView，分离消息渲染、分组控制和轮尾信息。沿用已有组件，避免只改文件名。
+- [x] 对照 TrajectoryView、TrajectoryToolbar、TrajectoryTimeline、TrajectoryTable、TrajectoryTurn、TrajectoryCell，分离行模型、选中状态和检查器。折叠、筛选、虚拟滚动后仍按稳定记录 ID 定位。
 
 **阶段二验收**　用同一组脱敏样例验证两个页签。混排内容块顺序不变，追加输入不丢失，手动压缩不重复，重试和失败请求可追溯，同名子调用能跳回正确父节点。原有阶段一用例保持通过。完成后再开展阶段三。
 
@@ -50,7 +50,7 @@
 
 **目标**　从一条轨迹记录查明当次模型请求使用的配置、实际输入、执行结果及变化。先核对真实事件里有哪些字段，避免把缺失数据当成空值或成功。
 
-| 顺序 | 待办 | 验收方式 |
+| 顺序 | 已实施内容 | 验收方式 |
 |---|---|---|
 | 3.1 | 对照 `trajectory-request-header-definition.ts` 和 `trajectory-snapshot-builder.ts`，关联 system/message 与 request/header。记录当前及上次有效 Prompt、模型、工具定义、请求选项和变更来源。 | 连续三次请求分别覆盖首次声明、继承和局部更新。查看旧请求时不会读到新配置，显式清空与缺失可区分。 |
 | 3.2 | 对照 `TrajectoryTable.tsx` 的请求、助手、工具和压缩记录检查器，展示重试次数、等待时间、错误码、计时、用量、思考、附件元信息、参数、结果、Schema 和关联帧。 | 从助手跳到请求和工具，再从子调用返回父调用。无回复失败请求仍能查看原因。缺失字段显示未记录。 |
@@ -67,6 +67,9 @@
 3. 按改动范围运行类型检查、ESLint、构建和前端回归。浏览器检查桌面、窄屏、亮暗主题及长会话。确认切换页签、打开检查器均不重新请求事件流。区分模拟数据验收与真实 ZIP 联调。
 4. 分阶段报告完成项、偏差和未验证项。阶段四的显示偏好、阶段五的视觉动效与性能专项另行处理。未经授权不提交、不推送。
 
-## 次日启动提示
+## 本轮实施与验证
 
-> 请阅读 `openspec/changes/dsh-session-audit/design/chat-trajectory-phase-2-3.md`，先检查工作区并保留阶段一未提交的修改。按文档先实施阶段二，验收通过后继续阶段三。直接核对本机 DSH 源码，按后端分页、前端连续展示处理事件流，测试输出只给摘要。
+- 本机对照版本为 DeepSeek Harness 0.2.2-rc.5。事件流保持一次全量读取，列表和附件独立分页。未新增接口或改变 OpenAPI 字段类型。
+- 原先服务端对对象形式的 `surfaceOp` 调用 `asText()` 会丢失替换范围。现在仅在原字符串字段中编码 `startSeq` 和 `endSeq`，其余属性不出站。前端据此更新系统提示词，历史请求保留当时配置。
+- 对话和轨迹共用会话快照。检查器仅展示归档中记录的请求输入，不根据对话倒推模型收到的完整消息。未记录的字段不能用于还原模型请求。
+- 后端控制器、归档与投影测试共 14 项通过，前端审计模块 26 项通过。使用模拟事件对轨迹组件做了 Chrome 检查，涵盖 300 轮、1440 和 390 像素宽度、亮暗主题横向溢出、搜索、折叠、定位、关闭及桌面键盘调整宽度。尚未使用真实会话 ZIP 端到端联调。

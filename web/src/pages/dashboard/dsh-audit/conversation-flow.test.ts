@@ -1,3 +1,4 @@
+import { searchIndex, searchRows } from './trajectory-search'
 import { describe, expect, it } from 'vitest'
 import { conversationFlow } from './conversation-flow'
 import { timelineSpans } from './timeline'
@@ -109,4 +110,65 @@ describe('audit accuracy', () => {
       { status: 'interrupted', durationMs: 300 }, { status: 'interrupted', durationMs: 290 },
     ])
   })
+})
+
+it('keeps mixed blocks and claimed next-step input in order without counting commands', () => {
+  const { turns } = buildSnapshot([
+    event('command/run', { commandId: 'c' }), event('turn/start', {}),
+    event('assistant/message', { content: [
+      { type: 'reasoning', text: 'why' }, { type: 'text', text: 'before' },
+      { type: 'tool-call', id: 'x', name: 'read' }, { type: 'image', name: 'file' },
+      { type: 'text', text: 'after' },
+    ] }),
+    event('agent/inbox/spliced', { target: 'next-step', start: 0, inserted: [{ id: 'a' }] }),
+    event('agent/inbox/spliced', { target: 'next-step', start: 0, removedCount: 1, inserted: [] }),
+    event('user/message', { id: 'a', text: 'more', source: { kind: 'user' } }),
+    event('turn/end', {}), event('turn/start', {}), event('future', { turn: 1 }),
+  ])
+  expect(turns.map(t => t.turn)).toEqual([-1, 1, 2])
+  expect(turns[1].records.at(-1)).toMatchObject({ type: 'unknown', late: true })
+  expect(conversationFlow(turns[1])).toMatchObject([
+    { kind: 'group' }, { text: 'before' }, { kind: 'group', parts: [{ name: 'read' }] },
+    { attachments: [{ name: 'file' }] }, { text: 'after' }, { entry: { steering: true } },
+  ])
+})
+
+it('freezes each request and searches inherited and replaced prompt fields', () => {
+  const rows = buildSnapshot([
+    event('turn/start', { turn: 7 }), { ...event('system/message', { text: 'Original' }), seq: 10 },
+    event('step/start', { step: 1 }), event('request/header', { header: { config: { model: 'Alpha' }, tools: [{ name: 'lookup' }] } }),
+    event('assistant/message', { text: 'first' }), event('step/end', {}),
+    event('step/start', { step: 2 }), event('llm/retry', { delayMs: 30, failure: { code: 'E' } }),
+    event('assistant/message', { text: 'second' }), event('step/end', {}),
+    { ...event('system/message', { text: 'Replacement' }), surfaceOp: '{"startSeq":10,"endSeq":10}' },
+    event('step/start', { step: 3 }), event('request/header', { header: { tools: [], config: { temperature: 0 } } }),
+    event('assistant/message', { text: 'third' }), event('step/end', {}),
+    event('tool/call', { callId: 'X', name: 'lookup', arguments: { query: 'a'.repeat(600) + 'Needle' } }),
+    event('tool/result', { callId: 'X', result: 'Answer' }),
+  ]).turns[0].records
+  const replies = rows.filter(row => row.type === 'assistant')
+  expect(replies[0].config?.previous).toBeUndefined()
+  expect(replies[1].config?.current).toEqual(replies[0].config?.current)
+  expect(replies[1].requestFrames?.map(frame => frame.type)).toEqual(['step/start', 'llm/retry', 'step/end'])
+  expect(replies[2].config?.current).toEqual({ systemPrompt: 'Replacement', config: { model: 'Alpha', temperature: 0 }, tools: [] })
+  expect(replies[2].config?.previous).toMatchObject({ systemPrompt: 'Original', tools: [{ name: 'lookup' }] })
+  const index = searchIndex(rows)
+  expect([...searchRows(index, 'ALPHA original replacement')]).toEqual([replies[2].id])
+  expect([...searchRows(index, 'lookup   needle ANSWER')]).toEqual([rows.at(-1)?.id])
+  expect(searchRows(index, '').size).toBe(rows.length)
+})
+
+it('keeps canceled steering out of the next claim and captures failure without a reply', () => {
+  const { turns } = buildSnapshot([
+    event('turn/start', { turn: 1 }),
+    event('agent/inbox/spliced', { target: 'next-step', start: 0, inserted: [{ id: 'u' }] }),
+    event('agent/inbox/spliced', { target: 'next-step', start: 0, removedCount: 1, inserted: [], outcome: 'canceled' }),
+    event('user/message', { id: 'u', source: { kind: 'user' }, text: 'normal' }),
+    event('step/start', { step: 1 }), event('llm/retry', { failure: { code: 'E_TIMEOUT' } }),
+    event('llm/retry-started', {}), event('step/end', {}), event('turn/end', { reason: { kind: 'error' } }),
+  ])
+  expect(turns[0].records[0].steering).toBe(false)
+  const request = turns[0].records.find(row => row.requestOnly)
+  expect(request?.failure).toBe('E_TIMEOUT')
+  expect(request?.frames.map(frame => frame.type)).toEqual(['step/start', 'llm/retry', 'llm/retry-started', 'step/end', 'turn/end'])
 })

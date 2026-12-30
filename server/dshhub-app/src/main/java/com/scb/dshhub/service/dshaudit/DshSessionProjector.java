@@ -259,8 +259,17 @@ public class DshSessionProjector {
                 .sorted(Comparator.comparingLong(DshEvent::seq))
                 .map(event -> new DshEventStreamResponse.DshSessionEvent(
                         event.seq(), redactor.redact(event.type()), event.time(), redactor.redact(event.data()),
-                        redactor.redact(text(event.raw(), "surfaceOp"))))
+                        surfaceOperation(event.raw())))
                 .toList());
+    }
+
+    // The wire field is a string. Retain only positional metadata for replacements.
+    private String surfaceOperation(JsonNode raw) {
+        JsonNode op = raw == null ? null : raw.get("surfaceOp");
+        if (op == null || op.isNull()) return null;
+        if (op.isTextual()) return redactor.redact(op.asText());
+        if (!op.path("startSeq").isIntegralNumber() || !op.path("endSeq").isIntegralNumber()) return null;
+        return "{\"startSeq\":" + op.get("startSeq") + ",\"endSeq\":" + op.get("endSeq") + "}";
     }
 
     public long eventCount(DshArchiveReader.ParsedSession parsed, String type) {

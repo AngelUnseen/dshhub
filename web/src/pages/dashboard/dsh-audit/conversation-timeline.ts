@@ -47,14 +47,16 @@ export function firstToken(data: Data, time?: string) {
 export function contentOf(data: Data) {
   const message = object(data.message)
   const content = message.content ?? data.content
-  const blocks = list(content).map(object)
+  const blocks = (Array.isArray(content) ? content : [content ?? data.text ?? message.text])
+    .filter(value => value != null).map((value): Data => typeof value === 'string'
+      ? { type: 'text', text: value } : { ...object(value), type: object(value).type ?? object(value).kind ?? 'unknown' })
   const joined = (kind: string) => blocks.filter(p => (p.type ?? p.kind) === kind).map(p => str(p.text)).join('')
   const attachments = blocks.filter(p => ['image', 'attachment'].includes(String(p.type ?? p.kind)))
     .map(p => object(p.attachment ?? p)).map(a => ({
       name: str(a.name), mediaType: str(a.mediaType), sizeBytes: number(a.bytes ?? a.sizeBytes),
     }))
   return {
-    text: joined('text') || str(content) || str(data.text) || str(message.text) || '',
+    blocks, text: joined('text') || str(content) || str(data.text) || str(message.text) || '',
     reasoning: joined('reasoning'), attachments,
     calls: blocks.filter(p => (p.type ?? p.kind) === 'tool-call'),
     source: object(data.source ?? message.source),
@@ -62,6 +64,8 @@ export function contentOf(data: Data) {
 }
 
 export interface LocatedEvent {
+  steering?: boolean
+  late?: boolean
   raw: Frame
   data: Data
   step?: number
@@ -82,22 +86,41 @@ export function buildTimeline(events: Frame[]) {
   let active: TimelineTurn | undefined
   let step: number | undefined
   let standalone = -1
-  let explicit = false
+  let nextTurn = 1
+  const known = new Map<number, TimelineTurn>()
+  const queue: string[] = []
+  const claimed = new Set<string>()
   const usedIds = new Set<string>()
   for (const [index, raw] of events.entries()) {
     const data = object(raw.data)
     const n = number(data.turn)
-    if (raw.type === 'turn/start' || !active || (!explicit && n != null && active.turn !== n)) {
-      explicit = raw.type === 'turn/start'
-      active = { turn: n ?? (raw.type === 'turn/start' ? turns.length + 1 : standalone--), events: [], startedAt: raw.time }
+    if (raw.type === 'agent/inbox/spliced') {
+      const ids = list(data.inserted).map(item => str(object(item).id) ?? '')
+      ids.forEach(id => claimed.delete(id))
+      if (data.target === 'next-step') {
+        const removed = queue.splice(number(data.start) ?? 0, number(data.removedCount) ?? 0, ...ids)
+        if (data.outcome !== 'canceled') removed.forEach(id => claimed.add(id))
+      }
+    }
+    const steering = raw.type === 'user/message' && claimed.delete(str(data.id) ?? '')
+    const existing = n == null ? undefined : known.get(n)
+    const late = !!existing && existing !== active
+    if (!late && (raw.type === 'turn/start' || !active || (n != null && active.turn !== n))) {
+      const turn = n ?? (raw.type === 'turn/start' ? nextTurn : standalone--)
+      nextTurn = Math.max(nextTurn, turn + 1)
+      active = { turn, events: [], startedAt: raw.time }
+      if (turn >= 0) known.set(turn, active)
       turns.push(active)
       step = undefined
     }
-    if (raw.type === 'step/start') step = number(data.step)
+    const target = late ? existing : active
+    if (!target) continue
+    if (!late && raw.type === 'step/start') step = number(data.step)
     const base = 'e-' + (raw.seq ?? index)
     const id = usedIds.has(base) ? base + '-' + index : base
     usedIds.add(id)
-    active.events.push({ raw, data, id, step: step ?? number(data.step) })
+    target.events.push({ raw, data, id, steering, late, step: number(data.step) ?? (late ? undefined : step) })
+    if (late || !active) continue
     active.endedAt = raw.time ?? active.endedAt
     if (raw.type === 'step/end') step = undefined
     if (raw.type === 'turn/end') {

@@ -1,4 +1,4 @@
-import { display } from './conversation-timeline'
+import { display, str, contentOf } from './conversation-timeline'
 import type { Entry, ChatTurn, Schema } from './api'
 
 type Part = Schema['DshConversationContent']
@@ -40,18 +40,31 @@ export function conversationFlow(turn: ChatTurn) {
     rows.push({ kind: 'group', parts, items: [...counts].map(([kind, count]) => ({ kind, count })) })
     parts = []
   }
+  const tools = new Map(turn.records.filter(row => row.type === 'tool').map(row => [row.id, row]))
+  function addTool(entry: Entry) {
+    tools.delete(entry.id)
+    parts.push({ kind: 'tool-call', ...entry.tool, arguments: display(entry.args),
+      resultPreview: entry.result, error: entry.failure !== entry.result ? entry.failure : undefined,
+      durationMs: entry.durationMs, status: entry.status === 'failed' ? 'FAILED' : entry.status })
+  }
   for (const entry of turn.records) {
     if (entry.type === 'assistant') {
-      if (entry.reasoning?.trim()) parts.push({ kind: 'reasoning', text: entry.reasoning })
-      if (entry.preview?.trim() || entry.attachments?.length) {
-        flush()
-        rows.push({ kind: 'reply', text: entry.preview ?? '', attachments: entry.attachments })
+      let call = 0
+      for (const block of entry.blocks ?? []) {
+        if (block.type === 'reasoning') {
+          if (str(block.text)?.trim()) parts.push({ kind: 'reasoning', text: str(block.text) })
+        } else if (block.type === 'tool-call') {
+          const tool = tools.get(entry.calls?.[call++]?.recordId ?? '')
+          if (tool) addTool(tool)
+        } else {
+          flush()
+          const { text, attachments } = contentOf({ content: [block] })
+          rows.push({ kind: 'reply', text: text || (attachments.length ? '' : display(block) ?? ''), attachments })
+        }
       }
     } else if (entry.type === 'tool') {
-      parts.push({ kind: 'tool-call', ...entry.tool, arguments: display(entry.args),
-        resultPreview: entry.result, error: entry.failure !== entry.result ? entry.failure : undefined,
-        durationMs: entry.durationMs, status: entry.status === 'failed' ? 'FAILED' : entry.status })
-    } else if (entry.type !== 'system' && entry.type !== 'subtool' && !entry.compactedBy) {
+      if (tools.has(entry.id)) addTool(entry)
+    } else if (entry.type !== 'unknown' && entry.type !== 'system' && entry.type !== 'subtool' && !entry.compactedBy) {
       flush()
       rows.push({ kind: 'node', entry })
     }

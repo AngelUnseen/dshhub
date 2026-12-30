@@ -101,7 +101,7 @@ class DshArchiveReaderTest {
             zip.putNextEntry(new ZipEntry("session.v4.jsonl"));
             zip.write("""
                     {"type":"session","version":4,"id":"sess-1","createdAt":1700000000000}
-                    {"seq":2,"type":"command/done","data":{"commandId":"a","kind":"success"}}
+                    {"seq":2,"surfaceOp":{"startSeq":1,"endSeq":1,"extra":"ignored"},"type":"command/done","data":{"commandId":"a","kind":"success"}}
                     {"seq":1,"type":"command/run","data":{"commandId":"a","name":"compact"}}
                     {"seq":3,"type":"future/event","surfaceOp":"append","data":{"nested":[{"apiKey":"example-value"}]}}
                     """.getBytes(StandardCharsets.UTF_8));
@@ -119,6 +119,7 @@ class DshArchiveReaderTest {
             assertThat(events).hasSize(28);
             assertThat(events.get(0).type()).isEqualTo("command/run");
             assertThat(events.get(1).data().path("commandId").asText()).isEqualTo("a");
+            assertThat(events.get(1).surfaceOp()).isEqualTo("{\"startSeq\":1,\"endSeq\":1}");
             assertThat(events.get(2).surfaceOp()).isEqualTo("append");
             assertThat(events.get(2).data().at("/nested/0/apiKey").asText()).isEqualTo(DshAuditRedactor.MASK);
             assertThat(events.get(27).data().path("turn").asInt()).isEqualTo(25);

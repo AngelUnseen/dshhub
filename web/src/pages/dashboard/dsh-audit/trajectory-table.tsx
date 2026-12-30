@@ -34,7 +34,7 @@ function TrajectoryCell({ record }: { record: Entry }) {
   return (
     <>
       <span className={cn('shrink-0 rounded px-1.5 text-[10px] font-semibold leading-[19px]', tint(record.type))}>
-        {t(record.type)}
+        {t(record.type === 'unknown' ? 'unknownEvent' : record.type)}
       </span>
       {tool ? (
         <>
@@ -47,6 +47,7 @@ function TrajectoryCell({ record }: { record: Entry }) {
         </>
       ) : (
         <span className="min-w-0 flex-1 truncate">
+          {record.late && <span>{t('lateEvent')} · </span>}
           {record.requestOnly && <span>{t('requestNo', { n: record.requestNumber })} · </span>}
           {record.type === 'command' && <b className="mr-2 font-mono">{record.label}</b>}
           {excerpt(record.preview || record.reasoning || record.result || record.failure) || record.label || record.calls?.map(c => c.name).join(', ')}

@@ -1,3 +1,4 @@
+import { contentOf, display } from './conversation-timeline'
 import { memo, useState } from 'react'
 import remarkGfm from 'remark-gfm'
 import Markdown from 'react-markdown'
@@ -163,20 +164,25 @@ function CommandNodeView({ entry }: { entry: Entry }) {
 }
 
 function ChatNodeSeat({ entry }: { entry: Entry }) {
+  const t = useLabels()
   if (entry.type === 'context') return <TurnTriggerNodeView entry={entry} />
   if (entry.type !== 'user') return <CommandNodeView entry={entry} />
   return (
     <div className="ml-auto flex max-w-[min(525px,82%)] flex-col items-end gap-1.5">
-      {entry.attachments?.map((a, i) => (
-        <div key={i} className="flex max-w-full items-center gap-2 rounded-xl border px-3 py-2 text-xs">
-          <FileText size={16} className="shrink-0" /><span className="truncate" title={a.name}>{a.name}</span>
-        </div>
-      ))}
-      {entry.preview && (
-        <div className="max-w-full whitespace-pre-wrap rounded-2xl bg-info/10 px-4 py-2.5 leading-[22px]">
-          {entry.preview}
-        </div>
-      )}
+      {entry.steering && <span className="text-xs text-muted-foreground">{t('steering')}</span>}
+      {entry.blocks?.map((block, i) => {
+        const { attachments, text } = contentOf({ content: [block] })
+        const file = attachments[0]
+        return file ? (
+          <div key={i} className="flex max-w-full items-center gap-2 rounded-xl border px-3 py-2 text-xs">
+            <FileText size={16} className="shrink-0" /><span className="truncate">{file.name || file.mediaType || t('unrecorded')}</span>
+          </div>
+        ) : (
+          <div key={i} className="max-w-full whitespace-pre-wrap rounded-2xl bg-info/10 px-4 py-2.5 leading-[22px]">
+            {text || display(block)}
+          </div>
+        )
+      })}
       <time className="text-xs text-muted-foreground">{date(entry.startedAt)}</time>
     </div>
   )
@@ -199,6 +205,26 @@ function TurnProcessNodeView({ turn, open, canFold, toggle }: {
   )
 }
 
+function AssistantNodeView({ row }: { row: Extract<FlowRow, { kind: 'reply' }> }) {
+  return (
+    <div>
+      {row.attachments?.map((file, j) => <div key={j} className="text-xs">{file.name || file.mediaType}</div>)}
+      <AssistantMarkdown text={row.text} />
+    </div>
+  )
+}
+
+function TurnTailNodeView({ turn }: { turn: ChatTurn }) {
+  return (
+    <>
+      {turn.failure && <p className="mt-2 whitespace-pre-wrap text-destructive">{turn.failure}</p>}
+      {turn.usage && <div className="mt-1 flex min-h-7 items-center gap-2">
+        <TurnUsagePanel turn={turn} />
+      </div>}
+    </>
+  )
+}
+
 export const ChatFlow = memo(function ChatFlow({ turn, rows }: { turn: ChatTurn; rows: FlowRow[] }) {
   const t = useLabels()
   const stopped = turn.endReason === 'aborted' || turn.endReason === 'interrupted'
@@ -218,17 +244,11 @@ export const ChatFlow = memo(function ChatFlow({ turn, rows }: { turn: ChatTurn;
       <TurnProcessNodeView turn={turn} open={open} canFold={canFold} toggle={() => setExpanded(!expanded)} />
       <div className="space-y-3">
         {rows.slice(start).map((row, i) => row.kind === 'node' ? <ChatNodeSeat key={row.entry.id} entry={row.entry} /> : row.kind === 'reply'
-          ? <div key={i}>
-              {row.attachments?.map((file, j) => <div key={j} className="text-xs">{file.name || file.mediaType}</div>)}
-              <AssistantMarkdown text={row.text} />
-            </div>
+          ? <AssistantNodeView key={i} row={row} />
           : open && <ChatGroupSeat key={i} row={row} />)}
         {!rows.length && <p className="text-muted-foreground">{t('unrecorded')}</p>}
       </div>
-      {turn.failure && <p className="mt-2 whitespace-pre-wrap text-destructive">{turn.failure}</p>}
-      {turn.usage && <div className="mt-1 flex min-h-7 items-center gap-2">
-        <TurnUsagePanel turn={turn} />
-      </div>}
+      <TurnTailNodeView turn={turn} />
     </article>
   )
 })

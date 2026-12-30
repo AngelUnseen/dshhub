@@ -1,4 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { trajectoryRows } from './trajectory-rows'
+import { searchIndex, searchRows } from './trajectory-search'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/utils'
 import type { Entry, ChatTurn } from './api'
 import { useLabels } from './common'
@@ -25,40 +27,33 @@ export function TrajectoryView({ turns }: { turns: ChatTurn[] }) {
   const selectedRow = selected ? byId.get(selected) : undefined
   const parent = selectedRow?.parentId ? byId.get(selectedRow.parentId) : undefined
   const canTime = rows.some(row => !!row.durationMs)
-  const needle = search.trim().toLowerCase()
-  const visible = useMemo(() => new Set(rows.filter(row => !needle || [
-    row.label, row.preview, row.reasoning, row.tool?.name, row.argumentsPreview, row.result, JSON.stringify(row.messageSource),
-  ].join(' ').toLowerCase().includes(needle)).map(row => row.id)), [rows, needle])
-  const groups = new Set(rows.flatMap(row => row.parentId && visible.has(row.id) && visible.has(row.parentId) ? [row.parentId] : []))
-  const owners = [...groups].filter(id => byId.get(id)?.type === 'assistant')
-  const parents = [...groups].filter(id => byId.get(id)?.type !== 'assistant')
-  const hidden = new Set(folded)
-  const table = turns.flatMap(turn => {
-    const closed = collapsed.includes(turn.turn)
-    const records = turn.records.filter(row => {
-      if (row.parentId && hidden.has(row.parentId)) {
-        hidden.add(row.id)
-        return false
-      }
-      return visible.has(row.id)
-    })
-    const summary = records.find(row => row.type === 'user') ?? records[0]
-    return (closed && summary ? [summary] : records).map((record, i) => {
-      const index = indices.get(record.id) ?? 0
-      return { record, first: i === 0, collapsed: closed, folded: folded.includes(record.id), hasCalls: groups.has(record.id),
-        dim: !!range && (index < range[0] || index > range[1]) }
-    })
-  })
+  const index = useMemo(() => searchIndex(rows), [rows])
+  const visible = useMemo(() => searchRows(index, search), [index, search])
+  const { table, parents, owners } = useMemo(
+    () => trajectoryRows(turns, rows, byId, indices, visible, collapsed, folded, range),
+    [turns, rows, byId, indices, visible, collapsed, folded, range],
+  )
+  const pendingScroll = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!pendingScroll.current || !el) return
+    const index = table.findIndex(row => row.record.id === pendingScroll.current)
+    if (index >= 0) el.scrollTop = Math.max(0, index * 30 - el.clientHeight / 2)
+    pendingScroll.current = undefined
+  }, [table])
   function locate(row: Entry) {
+    const ancestors = new Set<string>()
+    let id = row.parentId
+    while (id && !ancestors.has(id)) {
+      ancestors.add(id)
+      id = byId.get(id)?.parentId
+    }
+    pendingScroll.current = row.id
     setRequest(false)
     setSearch('')
     setSelected(row.id)
-    setCollapsed([])
-    setFolded([])
-    requestAnimationFrame(() => {
-      const el = scrollRef.current
-      if (el) el.scrollTop = Math.max(0, (indices.get(row.id) ?? 0) * 30 - el.clientHeight / 2)
-    })
+    setCollapsed(current => current.filter(turn => turn !== row.turn))
+    setFolded(current => current.filter(key => !ancestors.has(key)))
   }
   return (
     <div
@@ -116,7 +111,7 @@ export function TrajectoryView({ turns }: { turns: ChatTurn[] }) {
             parent={parent ? () => locate(parent) : undefined}
             close={() => setSelected(undefined)}
             jump={(id) => {
-              const row = rows.find((r) => r.tool?.callId === id && r.turn === selectedRow?.turn)
+              const row = byId.get(id)
               if (row) locate(row)
             }}
           />

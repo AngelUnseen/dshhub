@@ -1,3 +1,4 @@
+import { requestHistory, type RequestState } from './request-history'
 import type { Schema, Usage } from './api'
 import {
   buildTimeline, contentOf, display, elapsed, firstToken, object, parseArguments,
@@ -12,20 +13,26 @@ function failure(value: unknown) {
   return [code, str(error.message) ?? str(value)].filter(Boolean).join(' · ') || display(value)
 }
 
-type Kind = 'user' | 'context' | 'system' | 'assistant' | 'tool' | 'subtool' | 'compacted' | 'command' | 'retry'
+type Kind = 'user' | 'context' | 'system' | 'assistant' | 'tool' | 'subtool' | 'compacted' | 'command' | 'retry' | 'unknown'
 export interface Entry extends Omit<Schema['Record'], 'messageSource'> {
   id: string
   type: Kind
   frames: Frame[]
   failure?: string
   requestOnly?: boolean
+  config?: RequestState
+  requestId?: string
+  requestFrames?: Frame[]
+  blocks?: Data[]
+  steering?: boolean
+  late?: boolean
   messageSource?: Data
   parentId?: string
   reasoning?: string
   attachments?: Schema['DshConversationAttachment'][]
   options?: unknown
   tools?: Data[]
-  calls?: { callId?: string; name?: string }[]
+  calls?: { recordId?: string; callId?: string; name?: string }[]
   args?: unknown
   result?: string
   schema?: unknown
@@ -46,11 +53,87 @@ export interface Turn {
 }
 
 interface SessionIndex {
+  history: Map<Frame, RequestState>
   requests: number
   tools: Data[]
   commands: Map<string, Entry>
   compact: Map<string, Entry>
   sources: Map<string, string>
+}
+
+type Append = (kind: Kind, fields?: Partial<Entry>) => Entry
+
+function projectCommand(index: SessionIndex, raw: Frame, data: Data, id: string, turn: number, append: Append) {
+  const { commands, compact, sources } = index
+  const { type, time } = raw
+  switch (type) {
+    case 'command/run':
+    case 'command/done': {
+      const commandId = str(data.commandId) ?? id
+      const row = commands.get(commandId) ?? append('command', {
+        label: '/' + (str(data.name) ?? commandId).replace(/^\//, ''), args: data.args, preview: display(data.args), status: 'pending',
+      })
+      commands.set(commandId, row)
+      if (type === 'command/done') {
+        if (row.id !== id) row.frames.push(raw)
+        row.status = data.kind === 'error' ? 'failed' : 'completed'
+        row.durationMs = elapsed(row.startedAt, time)
+        row.result = str(data.text)
+      }
+      break
+    }
+    case 'compaction/start':
+    case 'compaction/summary':
+    case 'compaction/end': {
+      const compactId = str(data.compactionId ?? data.id) ?? 'turn:' + turn
+      const sourceCommand = str(data.sourceCommandId)
+      if (sourceCommand) sources.set(compactId, sourceCommand)
+      const row = compact.get(compactId) ?? append('compacted', { status: 'pending' })
+      compact.set(compactId, row)
+      if (row.id !== id) row.frames.push(raw)
+      if (data.summary != null) row.preview = display(data.summary)
+      if (type === 'compaction/end') {
+        row.status = data.error ? 'failed' : 'completed'
+        row.failure = failure(data.error)
+        row.durationMs = elapsed(row.startedAt, time)
+      }
+      break
+    }
+  }
+}
+
+type Timing = { start?: string; first?: number; options?: unknown }
+
+function assistantFields(raw: Frame, timing: Timing, request: Entry | undefined, requestNumber: number,
+  config?: RequestState): Partial<Entry> {
+  const data = object(raw.data)
+  const time = raw.time
+  const body = contentOf(data)
+  const model = { provider: str(body.source.provider), model: str(body.source.model) }
+  const first = timing.first ?? firstToken(data, time)
+  const start = timing.start
+  const delta = sampleUsage(data)
+  return {
+    config, blocks: body.blocks, requestId: request?.id, requestFrames: request?.frames,
+    requestNumber, preview: body.text, reasoning: body.reasoning,
+    attachments: body.attachments, options: data.options ?? config?.current.options ?? timing.options, model,
+    startedAt: start ?? time, durationMs: elapsed(start, time), usage: delta,
+    ttftMs: first != null && start ? Math.max(0, first - Date.parse(start)) : undefined,
+    decodeMs: first != null && time ? Math.max(0, Date.parse(time) - first) : undefined,
+    status: data.interrupted ? 'interrupted' : 'completed',
+    calls: body.calls.map(c => ({ callId: str(c.id ?? c.callId), name: str(c.name) })),
+  }
+}
+
+function toolResult(data: Data): Partial<Entry> {
+  const message = object(data.message)
+  const body = contentOf(data)
+  const result = body.text || display(data.result ?? data.output ?? data.error ?? message.content ?? data.content)
+  const failed = message.isError || data.isError || object(data.result).isError || data.error || message.error || data.status === 'failed'
+  return {
+    result, resultPreview: result?.slice(0, 512), attachments: body.attachments,
+    failure: failure(data.error ?? message.error), status: failed ? 'failed' : 'completed',
+  }
 }
 
 function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
@@ -66,7 +149,7 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
       request.durationMs = elapsed(request.startedAt, end.time)
       request.frames.push(end)
       request.status = frame.endReason === 'interrupted' || frame.endReason === 'aborted' ? 'interrupted' : 'failed'
-      request.failure = failure(object(end.data).error)
+      request.failure = failure(object(end.data).error ?? object(end.data).failure) ?? request.failure
       records.push(request)
       lastAssistant = request
       request = undefined
@@ -79,8 +162,8 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
     pending.clear()
   }
   const owners = new Map<string, Entry>()
-  const { commands, compact, sources } = counter
-  const steps = new Map<number, { start?: string; first?: number; options?: unknown }>()
+  const { compact, sources } = counter
+  const steps = new Map<number, Timing>()
   const usage = turnUsage(frame)
   const routes = new Map<string, Schema['Route']>()
   let system: Entry | undefined
@@ -88,14 +171,14 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
   let previous: Entry | undefined
   const declared = new Set(frame.events.filter(e => e.raw.type === 'tool/call').map(e => str(e.data.callId)))
   const declarations = new Map<string, Data>()
-  for (const { raw, data, step, id } of frame.events) {
+  for (const { raw, data, step, id, steering, late } of frame.events) {
     const { type, time } = raw
     const message = object(data.message)
     const key = step ?? -1
     const timing = steps.get(key) ?? {}
     steps.set(key, timing)
     const append = (kind: Kind, fields: Partial<Entry> = {}) => {
-      const entry: Entry = { id, type: kind, turn: frame.turn, step, startedAt: time,
+      const entry: Entry = { id, steering, late, type: kind, turn: frame.turn, step, startedAt: time,
         status: 'completed', frames: [raw], ...fields }
       records.push(entry)
       return entry
@@ -113,6 +196,8 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
         args: parseArguments(args), argumentsPreview: display(args)?.slice(0, 512),
         schema: tools.find(t => t.name === name || object(t.function).name === name),
       })
+      const declaration = nested ? undefined : owner?.calls?.find(call => call.callId === callId)
+      if (declaration) declaration.recordId = row.id
       if (nested) children.set(childKey(callId), row)
       else calls.set(callId, row)
       pending.add(row)
@@ -120,12 +205,14 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
     }
     switch (type) {
       case 'step/start':
-        request = { id, type: 'assistant', step, turn: frame.turn, requestNumber: ++counter.requests,
-          requestOnly: true, startedAt: time, status: 'pending', frames: [raw] }
+        if (request || pending.size) closeStep(raw)
+        request = { id, requestId: id, type: 'assistant', step, turn: frame.turn, requestNumber: ++counter.requests,
+          config: counter.history.get(raw), requestOnly: true, startedAt: time, status: 'pending', frames: [raw] }
         steps.set(key, { start: time })
         previous = undefined
         break
       case 'step/end':
+        if (!request && lastAssistant?.requestFrames) lastAssistant.requestFrames.push(raw)
         closeStep(raw)
         break
       case 'turn/end': {
@@ -154,11 +241,12 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
         const header = object(data.header ?? data)
         timing.options = header.options
         if (request) {
-          request.options = header.options
+          request.config = counter.history.get(raw)
+          request.options = request.config?.current.options
           request.frames.push(raw)
         }
-        if (Array.isArray(header.tools)) {
-          tools = header.tools.map(object)
+        if (Object.hasOwn(header, 'tools')) {
+          tools = Array.isArray(header.tools) ? header.tools.map(object) : []
           counter.tools = tools
         }
         if (!system && header.systemPrompt) system = append('system', { preview: display(header.systemPrompt) })
@@ -171,44 +259,41 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
       }
       case 'user/message':
       case 'developer/message': {
-        const { text, source, attachments } = contentOf(data)
+        const { text, source, attachments, blocks } = contentOf(data)
         const human = type === 'user/message' && (!source.kind || source.kind === 'user')
         const compactId = str(source.compactionId)
         const sourceCommand = str(source.sourceCommandId)
         if (compactId && sourceCommand) sources.set(compactId, sourceCommand)
-        if (compactId && compact.has(compactId)) {
-          compact.get(compactId)?.frames.push(raw)
+        if (compactId) {
+          const transaction = compact.get(compactId)
+          if (transaction) transaction.frames.push(raw)
+          else compact.set(compactId, append('compacted', { preview: text, status: undefined }))
           break
         }
         append(human ? 'user' : 'context', {
-          preview: text, messageSource: source, attachments, label: str(source.label ?? source.kind),
+          blocks, preview: text, messageSource: source, attachments, label: str(source.label ?? source.kind),
         })
         break
       }
+      case 'llm/retry-started':
+        request?.frames.push(raw)
+        break
+      case 'assistant/chunk':
       case 'assistant/attempt':
         timing.first ??= firstToken(data, time)
         request?.frames.push(raw)
         break
       case 'assistant/message': {
-        const body = contentOf(data)
-        const model = { provider: str(body.source.provider), model: str(body.source.model) }
-        if (model.provider || model.model) routes.set(JSON.stringify(model), model)
-        const first = timing.first ?? firstToken(data, time)
-        const start = timing.start
-        const delta = sampleUsage(data)
-        previous = append('assistant', {
-          requestNumber: request?.requestNumber ?? ++counter.requests, preview: body.text, reasoning: body.reasoning,
-          attachments: body.attachments, options: data.options ?? timing.options, model,
-          startedAt: start ?? time, durationMs: elapsed(start, time), usage: delta,
-          ttftMs: first != null && start ? Math.max(0, first - Date.parse(start)) : undefined,
-          decodeMs: first != null && time ? Math.max(0, Date.parse(time) - first) : undefined,
-          status: data.interrupted ? 'interrupted' : 'completed',
-          calls: body.calls.map(c => ({ callId: str(c.id ?? c.callId), name: str(c.name) })),
-        })
+        const fields = assistantFields(raw, timing, request, request?.requestNumber ?? ++counter.requests, counter.history.get(raw))
+        previous = append('assistant', fields)
+        const model = previous.model
+        if (model && (model.provider || model.model)) routes.set(JSON.stringify(model), model)
         request = undefined
         lastAssistant = previous
-        for (const [i, block] of body.calls.entries()) {
+        for (const [i, block] of contentOf(data).calls.entries()) {
           const callId = str(block.id ?? block.callId) ?? id + '-' + i
+          const call = previous.calls?.[i]
+          if (call) call.callId = callId
           owners.set(callId, previous)
           declarations.set(callId, block)
           if (!declared.has(callId)) tool(block, callId, false, id + '-call-' + i)
@@ -225,66 +310,52 @@ function projectTurn(frame: TimelineTurn, counter: SessionIndex) {
         const nested = type === 'tool/ptc-dispatch'
         const row = (nested ? children.get(childKey(callId)) : calls.get(callId)) ?? tool(data, callId, nested)
         pending.delete(row)
-        row.failure = failure(data.error ?? message.error)
         if (row.id !== id) {
           row.frames.push(raw)
           row.durationMs = elapsed(row.startedAt, time)
         }
-        row.result = contentOf(data).text || display(data.result ?? data.output ?? data.error ?? message.content ?? data.content)
-        row.resultPreview = row.result?.slice(0, 512)
-        row.status = message.isError || data.isError || object(data.result).isError || data.error || data.status === 'failed' ? 'failed' : 'completed'
+        Object.assign(row, toolResult(data))
         break
       }
       case 'command/run':
-      case 'command/done': {
-        const commandId = str(data.commandId) ?? id
-        const row = commands.get(commandId) ?? append('command', {
-          label: '/' + (str(data.name) ?? commandId).replace(/^\//, ''), args: data.args, preview: display(data.args), status: 'pending',
-        })
-        commands.set(commandId, row)
-        if (type === 'command/done') {
-          if (row.id !== id) row.frames.push(raw)
-          row.status = data.kind === 'error' ? 'failed' : 'completed'
-          row.durationMs = elapsed(row.startedAt, time)
-          row.result = str(data.text)
-        }
-        break
-      }
+      case 'command/done':
       case 'compaction/start':
       case 'compaction/summary':
-      case 'compaction/end': {
-        const compactId = str(data.compactionId ?? data.id) ?? 'turn:' + frame.turn
-        const sourceCommand = str(data.sourceCommandId)
-        if (sourceCommand) sources.set(compactId, sourceCommand)
-        const row = compact.get(compactId) ?? append('compacted', { status: 'pending' })
-        compact.set(compactId, row)
-        if (row.id !== id) row.frames.push(raw)
-        if (data.summary != null) row.preview = display(data.summary)
-        if (type === 'compaction/end') {
-          row.status = data.error ? 'failed' : 'completed'
-          row.failure = failure(data.error)
-          row.durationMs = elapsed(row.startedAt, time)
-        }
+      case 'compaction/end':
+        projectCommand(counter, raw, data, id, frame.turn, append)
         break
-      }
+      case 'turn/start':
+      case 'agent/inbox/spliced':
+        break
       case 'llm/retry':
-        append('retry', { preview: display(data.error ?? data.reason ?? data) })
+        if (request) {
+          request.frames.push(raw)
+          request.failure = failure(data.failure ?? data.error ?? data.reason)
+        }
+        append('retry', { preview: failure(data.failure ?? data.error ?? data.reason ?? data) })
+        break
+      default:
+        append('unknown', { label: type, status: undefined, preview: display(data) })
         break
     }
   }
   if (request) records.push(request)
+  return finishTurn(frame, records, usage, [...routes.values()], turnFailure)
+}
+
+function finishTurn(frame: TimelineTurn, records: Entry[], usage: Usage | undefined, routes: Turn['routes'], turnFailure?: string) {
   const input = (usage?.totalTokens ?? 0) - (usage?.outputTokens ?? 0)
   const turn: Turn = {
     turn: frame.turn, startedAt: frame.startedAt, endedAt: frame.endedAt, endReason: frame.endReason, records,
     durationMs: elapsed(frame.startedAt, frame.endedAt), usage, failure: turnFailure,
-    routes: [...routes.values()], cacheHitPercent: input && usage?.cacheReadTokens != null ? Math.round(1000 * usage.cacheReadTokens / input) / 10 : undefined,
+    routes, cacheHitPercent: input && usage?.cacheReadTokens != null ? Math.round(1000 * usage.cacheReadTokens / input) / 10 : undefined,
   }
   return turn
 }
 
 export function buildSnapshot(events: Frame[]) {
   const timeline = buildTimeline(events)
-  const counter: SessionIndex = { requests: 0, tools: [], commands: new Map(), compact: new Map(), sources: new Map() }
+  const counter: SessionIndex = { history: requestHistory(events), requests: 0, tools: [], commands: new Map(), compact: new Map(), sources: new Map() }
   const turns = timeline.map(turn => projectTurn(turn, counter)).filter(t => t.turn >= 0 || t.records.length)
   // Manual /compact is one chat card but keeps both records in trajectory.
   for (const [compactId, commandId] of counter.sources) {
@@ -295,6 +366,10 @@ export function buildSnapshot(events: Frame[]) {
       summary.compactedBy = command.id
     }
   }
+  return summarize(turns)
+}
+
+function summarize(turns: Turn[]) {
   const answered = new Set(turns.filter(t => t.turn >= 0 && t.records.some(row => row.type === 'assistant' && !row.requestOnly)).map(t => t.turn))
   const stats = { turns: answered.size, steps: 0, llmMs: 0, toolMs: 0,
     ttftMs: 0, ttftSteps: 0, decodeMs: 0, decodeTokens: 0 }
