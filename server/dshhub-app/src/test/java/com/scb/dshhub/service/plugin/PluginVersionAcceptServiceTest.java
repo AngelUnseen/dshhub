@@ -118,8 +118,8 @@ class PluginVersionAcceptServiceTest {
         when(teamAutoPublicationPolicy.grantForSubmission(any(Namespace.class), any(Plugin.class),
                 anyBoolean(), any(PluginVisibility.class), anyString(), anyBoolean()))
                 .thenReturn(Optional.empty());
-        when(artifactWriter.write(any(), any(), any())).thenReturn(
-                new PluginVersionArtifactWriter.Written("plugin-packages/11/package.tgz", "sha512-artifact",
+        when(artifactWriter.write(any(), any(), any(), any())).thenReturn(
+                new PluginVersionArtifactWriter.Written("plugin-packages/42/11/package.tgz", "sha512-artifact",
                         2048L, 2, 9L));
     }
 
@@ -136,18 +136,17 @@ class PluginVersionAcceptServiceTest {
         assertThat(accepted.pollAfterMs()).isEqualTo(PluginSubmitAccepted.DEFAULT_POLL_AFTER_MS);
 
         // 一次写入：整包 + 逐文件都来自这一份字节。
-        verify(artifactWriter).write(eq(VERSION_ID), any(), any());
-        verify(artifactWriter, never()).writeSource(any(), any());
-        verify(artifactWriter, never()).writeSourceTarball(any(), any());
+        verify(artifactWriter).write(eq(PLUGIN_ID), eq(VERSION_ID), any(), any());
+        verify(artifactWriter, never()).writeSource(any(), any(), any());
 
         verify(versionState).openReviewIfNeeded(eq(VERSION_ID), eq(NAMESPACE_ID), eq(null), eq(true));
         verify(versionState, never()).releaseDirectlyAtAcceptance(any());
-        verify(securityScanService).triggerScan(eq(VERSION_ID), eq("plugin-packages/11/package.tgz"),
+        verify(securityScanService).triggerScan(eq(VERSION_ID), eq("plugin-packages/42/11/package.tgz"),
                 eq(ACTOR), anyMap());
 
         PluginVersion accepted11 = capturedVersion();
         assertThat(accepted11.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
-        assertThat(accepted11.getTarballKey()).isEqualTo("plugin-packages/11/package.tgz");
+        assertThat(accepted11.getTarballKey()).isEqualTo("plugin-packages/42/11/package.tgz");
         assertThat(accepted11.getSha512()).isEqualTo("sha512-artifact");
         // 服务端构建已停用：source_payload 里不该再出现 build 记录。
         assertThat(PluginSubmitPayload.build(accepted11.getSourcePayload())).isEmpty();

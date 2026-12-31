@@ -74,6 +74,21 @@ class NotificationEmailOpenApiIntegrationTest {
             assertThat(contact.path("properties").path(field).path("nullable").asBoolean()).as(field).isTrue();
         }
         var schemas = document.path("components").path("schemas");
+        assertThat(paths.has("/api/v1/admin/dsh-sessions/{id}/event-stream")).isTrue();
+        assertThat(schemas.at("/DshEventStreamResponse/properties/events/items/$ref").asText())
+                .isEqualTo("#/components/schemas/DshSessionEvent");
+        assertThat(schemas.at("/DshConversationResponse/properties/turns/items/$ref").asText())
+                .isEqualTo("#/components/schemas/DshConversationTurn");
+        assertThat(schemas.at("/DshTrajectoryResponse/properties/turns/items/$ref").asText())
+                .isEqualTo("#/components/schemas/DshTrajectoryTurn");
+        assertThat(schemas.at("/DshEventStreamResponse/properties/attachments/items/$ref").asText())
+                .isEqualTo("#/components/schemas/DshAttachmentItem");
+        assertThat(schemas.at("/DshConversationTurn/properties").has("assistantMessages")).isTrue();
+        assertThat(schemas.at("/DshTrajectoryTurn/properties").has("records")).isTrue();
+        assertThat(schemas.at("/DshAttachmentItem/properties").has("entryPath")).isTrue();
+        assertThat(schemas.at("/DshConversationContent/oneOf").findValuesAsText("$ref"))
+                .containsExactlyInAnyOrder("#/components/schemas/DshConversationTextContent",
+                        "#/components/schemas/ToolCallContent");
         var detail = schemas.path("NotificationEmailDeliveryDetailResponse").path("properties");
         for (String field : new String[] {"acceptedAt", "nextCursor", "mergedIntoDeliveryId"})
             assertThat(detail.path(field).path("nullable").asBoolean()).as("delivery detail %s", field).isTrue();

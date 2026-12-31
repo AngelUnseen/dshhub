@@ -82,26 +82,28 @@ jobs:
         run: |
           mkdir -p artifacts
           npm pack --ignore-scripts --pack-destination artifacts
-      - name: Validate public download cache before restore
+      - name: Resolve archived DSH dependency key
+        id: dependency-key
         working-directory: plugins/dsh
-        run: node --input-type=module -e "import { prepareDownloadCache } from './scripts/smoke-native-host.mjs'; await prepareDownloadCache(process.argv[1]);" "${{ runner.temp }}/dshhub-public-npm"
-      - name: Restore public npm download content
-        id: public-downloads
+        run: echo "key=$(node scripts/smoke-native-host.mjs --dependency-key)" >> "$GITHUB_OUTPUT"
+      - name: Validate dependency cache before restore
+        working-directory: plugins/dsh
+        run: node --input-type=module -e "import { prepareDependencyCache } from './scripts/smoke-native-host.mjs'; await prepareDependencyCache(process.argv[1]);" "${{ runner.temp }}/dshhub-dependency-cache"
+      - name: Restore archived DSH dependencies
+        id: dependency-archive
         uses: actions/cache/restore@v4
         with:
-          path: ${{ runner.temp }}/dshhub-public-npm/_cacache
-          key: dsh-public-npm-${{ runner.os }}-${{ runner.arch }}-fresh-${{ hashFiles('plugins/dsh/scripts/smoke-native-host.mjs') }}-0.2.0-rc.2
-          restore-keys: |
-            dsh-public-npm-${{ runner.os }}-${{ runner.arch }}-fresh-${{ hashFiles('plugins/dsh/scripts/smoke-native-host.mjs') }}-
+          path: ${{ runner.temp }}/dshhub-dependency-cache
+          key: ${{ steps.dependency-key.outputs.key }}
       - name: Verify native DSH Host in an isolated Web Profile
         working-directory: plugins/dsh
-        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-smoke-summary.json --download-cache "${{ runner.temp }}/dshhub-public-npm"
-      - name: Save public npm download content
-        if: matrix.node == '24.2.0' && steps.public-downloads.outputs.cache-hit != 'true'
+        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-smoke-summary.json --dependency-cache "${{ runner.temp }}/dshhub-dependency-cache"
+      - name: Save archived DSH dependencies
+        if: steps.dependency-archive.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/dshhub-public-npm/_cacache
-          key: dsh-public-npm-${{ runner.os }}-${{ runner.arch }}-fresh-${{ hashFiles('plugins/dsh/scripts/smoke-native-host.mjs') }}-0.2.0-rc.2
+          path: ${{ runner.temp }}/dshhub-dependency-cache
+          key: ${{ steps.dependency-key.outputs.key }}
       - name: Verify retained Cordis family in an isolated Web Profile
         if: matrix.os == 'ubuntu-latest' && matrix.node == '24.2.0'
         working-directory: plugins/dsh
@@ -168,9 +170,30 @@ jobs:
           # Exercise the release candidate built at the retained minimum Node baseline.
           name: dshhub-dsh-development-package-ubuntu-latest-node-${{ matrix.node == '24.9.0' && '24.2.0' || matrix.node }}
           path: plugins/dsh/artifacts
+      - name: Resolve archived DSH dependency key
+        id: dependency-key
+        working-directory: plugins/dsh
+        env:
+          DSH_VERSION: ${{ matrix.dsh }}
+        run: echo "key=$(node scripts/smoke-native-host.mjs --dependency-key --dsh-version "$DSH_VERSION")" >> "$GITHUB_OUTPUT"
+      - name: Validate dependency cache before restore
+        working-directory: plugins/dsh
+        run: node --input-type=module -e "import { prepareDependencyCache } from './scripts/smoke-native-host.mjs'; await prepareDependencyCache(process.argv[1]);" "${{ runner.temp }}/dshhub-dependency-cache"
+      - name: Restore archived DSH dependencies
+        id: dependency-archive
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/dshhub-dependency-cache
+          key: ${{ steps.dependency-key.outputs.key }}
       - name: Verify explicit regression Host without dependency overrides
         working-directory: plugins/dsh
-        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-release-summary.json --dsh-version '${{ matrix.dsh }}'
+        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-release-summary.json --dsh-version '${{ matrix.dsh }}' --dependency-cache "${{ runner.temp }}/dshhub-dependency-cache"
+      - name: Save archived DSH dependencies
+        if: steps.dependency-archive.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/dshhub-dependency-cache
+          key: ${{ steps.dependency-key.outputs.key }}
       - name: Upload sanitized release Host smoke summary
         if: always()
         uses: actions/upload-artifact@v4
@@ -236,29 +259,33 @@ jobs:
           # New Host runtime floor does not require rebuilding the JavaScript candidate.
           name: dshhub-dsh-development-package-${{ matrix.os }}-node-${{ matrix.node == '24.9.0' && '24.2.0' || matrix.node }}
           path: plugins/dsh/artifacts
-      - name: Validate public download cache before restore
+      - name: Resolve archived DSH dependency key
+        id: dependency-key
         working-directory: plugins/dsh
-        run: node --input-type=module -e "import { prepareDownloadCache } from './scripts/smoke-native-host.mjs'; await prepareDownloadCache(process.argv[1]);" "${{ runner.temp }}/dshhub-public-npm"
-      - name: Restore public npm download content
-        id: public-downloads
+        env:
+          DSH_VERSION: ${{ matrix.dsh }}
+        run: echo "key=$(node scripts/smoke-native-host.mjs --dependency-key --dsh-version "$DSH_VERSION")" >> "$GITHUB_OUTPUT"
+      - name: Validate dependency cache before restore
+        working-directory: plugins/dsh
+        run: node --input-type=module -e "import { prepareDependencyCache } from './scripts/smoke-native-host.mjs'; await prepareDependencyCache(process.argv[1]);" "${{ runner.temp }}/dshhub-dependency-cache"
+      - name: Restore archived DSH dependencies
+        id: dependency-archive
         uses: actions/cache/restore@v4
         with:
-          path: ${{ runner.temp }}/dshhub-public-npm/_cacache
-          key: dsh-public-npm-${{ runner.os }}-${{ runner.arch }}-fresh-${{ hashFiles('plugins/dsh/scripts/smoke-native-host.mjs') }}-${{ matrix.dsh }}
-          restore-keys: |
-            dsh-public-npm-${{ runner.os }}-${{ runner.arch }}-fresh-${{ hashFiles('plugins/dsh/scripts/smoke-native-host.mjs') }}-
+          path: ${{ runner.temp }}/dshhub-dependency-cache
+          key: ${{ steps.dependency-key.outputs.key }}
       - name: Verify installed skill activation in a fresh isolated Profile
         working-directory: plugins/dsh
-        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-toggle-summary.json --download-cache "${{ runner.temp }}/dshhub-public-npm" --scenario skill-toggle --dsh-version '${{ matrix.dsh }}'
+        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-toggle-summary.json --dependency-cache "${{ runner.temp }}/dshhub-dependency-cache" --dependency-store "${{ runner.temp }}/dshhub-dependency-store" --scenario skill-toggle --dsh-version '${{ matrix.dsh }}'
       - name: Verify watch-off activation in a fresh isolated Profile
         working-directory: plugins/dsh
-        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-toggle-watch-off-summary.json --download-cache "${{ runner.temp }}/dshhub-public-npm" --scenario skill-toggle-watch-off --dsh-version '${{ matrix.dsh }}'
-      - name: Save public npm download content
-        if: steps.public-downloads.outputs.cache-hit != 'true'
+        run: node scripts/smoke-native-host.mjs --artifact artifacts --report host-toggle-watch-off-summary.json --dependency-cache "${{ runner.temp }}/dshhub-dependency-cache" --dependency-store "${{ runner.temp }}/dshhub-dependency-store" --scenario skill-toggle-watch-off --dsh-version '${{ matrix.dsh }}'
+      - name: Save archived DSH dependencies
+        if: steps.dependency-archive.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/dshhub-public-npm/_cacache
-          key: dsh-public-npm-${{ runner.os }}-${{ runner.arch }}-fresh-${{ hashFiles('plugins/dsh/scripts/smoke-native-host.mjs') }}-${{ matrix.dsh }}
+          path: ${{ runner.temp }}/dshhub-dependency-cache
+          key: ${{ steps.dependency-key.outputs.key }}
       - name: Upload sanitized activation summaries
         if: always()
         uses: actions/upload-artifact@v4

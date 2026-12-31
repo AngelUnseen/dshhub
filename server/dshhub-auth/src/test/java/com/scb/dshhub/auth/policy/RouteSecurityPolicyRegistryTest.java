@@ -66,6 +66,15 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void dshAppUpdateCheckIsAnonymousAndRequiresReadScopeForApiTokens() {
+        String route = "/api/v1/dsh/app/update/check";
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL, registry.accessLevel("GET", route));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED, registry.accessLevel("POST", route));
+        assertTrue(registry.authorizeApiToken("GET", route, Set.of("skill:read")).allowed());
+        assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed());
+    }
+
+    @Test
     void visibilityWritesRequirePublishScopeAndAuthenticatedReads() {
         for (String prefix : List.of("/api/v1", "/api/web")) {
             String route = prefix + "/skills/team/foo/visibility";
@@ -555,6 +564,8 @@ class RouteSecurityPolicyRegistryTest {
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/dsh/icons/0123456789abcdef.svg"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.png"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo/versions"));
@@ -599,11 +610,12 @@ class RouteSecurityPolicyRegistryTest {
                     "prompt-copy counting must stay anonymous, like the skill download: " + prefix);
         }
 
-        // 下面枚举的几条（+ /dsh/** 前缀）是匿名的；多一条都要在这里显式加断言，
+        // 下面枚举的几条（+ /dsh/** 与 /plugin-avatars/** 前缀）是匿名的；多一条都要在这里显式加断言，
         // 匿名面每扩一条都是一次"证据/治理数据是否会被匿名读到"的复核机会。
         for (String anonymous : List.of(
                 "/dsh/index.json",
                 "/dsh/install/index.md",
+                "/plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.png",
                 "/api/v1/plugins/team/foo",
                 "/api/v1/plugins/team/foo/versions",
                 "/api/v1/plugins/team/foo/versions/1.0.0/file",

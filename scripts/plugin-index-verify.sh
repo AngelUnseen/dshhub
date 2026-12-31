@@ -3,7 +3,7 @@
 #
 # Two entry points:
 #   1. PLUGIN_INDEX_FILE=<path>            validate that file directly (no storage needed)
-#   2. PLUGIN_INDEX_STORAGE_DIR=<root>     resolve dsh/index/current.json → versioned object
+#   2. PLUGIN_INDEX_STORAGE_DIR=<root>     resolve plugin-index/current.json → versioned object
 #
 # T01 finding: the pinned 0.2.3-alpha.3 tarball publishes a library entry point
 # (parseMarketIndex) but no `bin`, so the design's `... validate <file>` form fails
@@ -45,7 +45,7 @@ else
     exit 2
   fi
 
-  POINTER="$STORAGE_DIR/dsh/index/current.json"
+  POINTER="$STORAGE_DIR/plugin-index/current.json"
   if [[ ! -f "$POINTER" ]]; then
     echo "plugin-index-verify: missing pointer object $POINTER" >&2
     echo "plugin-index-verify: generate an index first (make plugin-index-fixture)" >&2
@@ -65,7 +65,7 @@ if missing:
     raise SystemExit("plugin-index-verify: pointer missing fields: " + ",".join(missing))
 if pointer["format"] != 1:
     raise SystemExit("plugin-index-verify: unsupported index format")
-if not isinstance(pointer["key"], str) or not pointer["key"].startswith("dsh/index/v"):
+if not isinstance(pointer["key"], str) or not pointer["key"].startswith("plugin-index/v"):
     raise SystemExit("plugin-index-verify: pointer key is not a versioned index key")
 print(pointer["key"])
 PY

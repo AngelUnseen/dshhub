@@ -10,7 +10,7 @@ import java.io.UncheckedIOException;
 import java.util.Objects;
 
 /**
- * {@code dsh/index/current.json} 的 writer（design §8.3）。
+ * {@code plugin-index/current.json} 的 writer（design §8.3）。
  *
  * <p>键序固定为 {@link PluginMarketContract#INDEX_POINTER_FIELDS}：指针是运维回退的
  * 唯一审计对象，键序变化会让"人肉 diff 前后两份指针"变成噪音。{@code previous} 为

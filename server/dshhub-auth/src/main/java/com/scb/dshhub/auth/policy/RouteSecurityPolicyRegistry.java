@@ -24,6 +24,8 @@ public class RouteSecurityPolicyRegistry {
             // 后台管理挂在 /api/v1/admin/** 之下，由下面的 authenticated 兜底 + SUPER_ADMIN 注解把守。
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/client-downloads"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/client-downloads/*/file"),
+            // DSH 客户端更新检查：与安装包下载同口径匿名可读，不带任何凭据。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/dsh/app/update/check"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/site-recommendations/topics/*"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/site-presentation/assets/*"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/search"),
@@ -50,6 +52,8 @@ public class RouteSecurityPolicyRegistry {
             // 插件市场（T06）：/dsh 下的索引、图标与安装文档必须匿名可读，且**永不重定向**。
             // 该前缀不进认证链，也就不读会话、不读 Cookie（design §4.4「匿名可读」）。
             RouteAuthorizationPolicy.permitAll(null, "/dsh/**"),
+            // 公开头像路径与 /dsh 同口径匿名可读（DSH 客户端按索引里的相对路径直接取图）。
+            RouteAuthorizationPolicy.permitAll(null, "/plugin-avatars/**"),
             // 两段式发布（决策定稿 §二）：preview 会解包、会浅克隆内网 Git，必须登录且限流；
             // publish 的归属与幂等判定在服务层，这里只声明"必须登录"。
             // 两条都必须排在 /api/v1/plugins/*/* 之前——publish 恰好是两段 + 一个动词，
@@ -263,6 +267,8 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/v1/namespaces/*/members/*/team-auto-publication"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/web/namespaces/*/members/*/team-auto-publication"),
             RouteAuthorizationPolicy.authenticated(null, "/api/v1/admin/**"),
+            // 会话审计上报：仅登录会话 + CSRF，不对 API token 开放（见 SESSION_ONLY_ROUTES）。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/dsh/sessions/archive"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/cli/v1/auth/whoami"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/cli/v1/namespaces/*/skills"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/cli/v1/skills/search"),
@@ -282,6 +288,7 @@ public class RouteSecurityPolicyRegistry {
             // 一律显式归到 skill:read，避免有人顺手把"公开"翻译成"任意 token 可读"。
             ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/client-downloads", "skill:read"),
             ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/client-downloads/*/file", "skill:read"),
+            ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/dsh/app/update/check", "skill:read"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/site-recommendations/topics/*"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/site-presentation/assets/*"),
             ApiTokenPolicy.allow(null, "/api/v1/auth/providers"),
@@ -443,6 +450,8 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/auth/direct/login",
             "ANY /api/v1/auth/local/**",
             "ANY /api/v1/admin/**",
+            "ANY /api/v1/admin/dsh-sessions/**",
+            "POST /api/v1/dsh/sessions/archive",
 
             "POST /api/v1/skills/avatar-uploads",
             "POST /api/web/skills/avatar-uploads",

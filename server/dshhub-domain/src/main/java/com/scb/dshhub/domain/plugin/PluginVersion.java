@@ -88,7 +88,7 @@ public class PluginVersion {
      *
      * <p>只记票据不记对象键：私有图的对象键由票据推导（{@code plugin-avatars/uploads/{id}.png}），
      * 与技能侧 {@code SkillAvatarUpload#candidate_id} 同一角色——票据行才是耐久记录，版本行只引用。
-     * 上架时按该 id 取回对象并复制进 {@code dsh/icons/{pluginKey}.png}，
+     * 上架时按该 id 取回对象并复制进 {@code plugin-avatars/{pluginId}/{uuid}.png}，
      * 未选填为 {@code null}；包内图标只在没有生效头像时兜底。
      */
     @Column(name = "avatar_upload_id", length = 36)

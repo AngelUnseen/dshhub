@@ -11,18 +11,22 @@ export const PLUGIN_KEY_HEX_LENGTH = 16
 /** 索引协议版本，不可配置（design §8.1）。 */
 export const PLUGIN_INDEX_FORMAT = 1
 
-/** 不可变索引正文键模板：`dsh/index/v{gen:010d}.json`（design §8.3）。 */
-export const PLUGIN_INDEX_OBJECT_KEY_PREFIX = 'dsh/index/'
+/** 不可变索引正文键模板：`plugin-index/v{gen:010d}.json`。 */
+export const PLUGIN_INDEX_OBJECT_KEY_PREFIX = 'plugin-index/'
 export const PLUGIN_INDEX_OBJECT_KEY_SUFFIX = '.json'
 export const PLUGIN_INDEX_GENERATION_DIGITS = 10
 
-/** 会被覆盖写入的指针键 `dsh/index/current.json`（design §8.3）。 */
-export const PLUGIN_INDEX_POINTER_KEY = 'dsh/index/current.json'
+/** 会被覆盖写入的指针键 `plugin-index/current.json`。 */
+export const PLUGIN_INDEX_POINTER_KEY = 'plugin-index/current.json'
 
-/** 图标对象键：`dsh/icons/{pluginKey}.{svg|png|jpg|webp}`（design §8.3）。 */
-export const PLUGIN_ICON_KEY_PREFIX = 'dsh/icons/'
+/** 公开头像对象键与 HTTP 路径：`plugin-avatars/{pluginId}/{uuid}.{svg|png|jpg|webp}`。 */
+export const PLUGIN_AVATAR_KEY_PREFIX = 'plugin-avatars/'
+export const PLUGIN_AVATAR_PATH_PREFIX = '/plugin-avatars/'
 export const PLUGIN_ICON_EXTENSIONS = ['svg', 'png', 'jpg', 'webp'] as const
 export type PluginIconExtension = (typeof PLUGIN_ICON_EXTENSIONS)[number]
+
+/** 存量公开图标对象键前缀：只兼容读取，不再新写。 */
+export const LEGACY_PLUGIN_ICON_KEY_PREFIX = 'dsh/icons/'
 
 /** 暂存包键：`plugin/staging/{versionId}/package.tgz`。 */
 export const PLUGIN_STAGING_KEY_PREFIX = 'plugin/staging/'
@@ -45,7 +49,8 @@ export const PLUGIN_I18N_NAMESPACE = 'plugin'
 /** 仅限治理侧/提交者视图的能力披露键；公共表面一律不渲染（PRD v2.20）。 */
 export const PLUGIN_GOVERNANCE_ONLY_I18N_PREFIX = 'plugin.scan.'
 
-const PLUGIN_KEY_PATTERN = /^[0-9a-f]{16}$/
+const PLUGIN_ID_PATTERN = /^[1-9][0-9]*$/
+const AVATAR_UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const STAGING_ID_PATTERN = /^[A-Za-z0-9_-]+$/
 
 export interface PluginIndexPointer {
@@ -92,15 +97,23 @@ export function buildIndexObjectKey(gen: number): string {
   return `${PLUGIN_INDEX_OBJECT_KEY_PREFIX}v${String(gen).padStart(PLUGIN_INDEX_GENERATION_DIGITS, '0')}${PLUGIN_INDEX_OBJECT_KEY_SUFFIX}`
 }
 
-/** 用已知 pluginKey 与允许的扩展名生成图标对象键。 */
-export function buildIconObjectKey(pluginKey: string, extension: PluginIconExtension): string {
-  if (!PLUGIN_KEY_PATTERN.test(pluginKey)) {
-    throw new TypeError('pluginKey must be 16 lowercase hex characters')
+/** 用 pluginId、UUID 与允许的扩展名生成公开头像对象键（与 HTTP 路径同构）。 */
+export function buildAvatarObjectKey(
+  pluginId: number | string,
+  uuid: string,
+  extension: PluginIconExtension,
+): string {
+  const id = String(pluginId)
+  if (!PLUGIN_ID_PATTERN.test(id)) {
+    throw new TypeError('pluginId must be a positive integer')
+  }
+  if (!AVATAR_UUID_PATTERN.test(uuid)) {
+    throw new TypeError('avatar uuid must be a canonical UUID string')
   }
   if (!PLUGIN_ICON_EXTENSIONS.includes(extension)) {
     throw new TypeError(`unsupported icon extension: ${extension}`)
   }
-  return `${PLUGIN_ICON_KEY_PREFIX}${pluginKey}.${extension}`
+  return `${PLUGIN_AVATAR_KEY_PREFIX}${id}/${uuid}.${extension}`
 }
 
 /** 为一个插件版本生成暂存包对象键。 */

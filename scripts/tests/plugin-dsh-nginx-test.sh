@@ -46,6 +46,17 @@ fi
 grep -q 'proxy_set_header Cookie "";' <<<"$dsh_block" \
   || fail "/dsh/ block must strip Cookie so the index read path stays anonymous"
 
+# 3b) Public avatars use the same anonymous, no-redirect upstream contract.
+avatar_block="$(block_of '    location ^~ /plugin-avatars/ {')"
+[[ -n "$avatar_block" ]] || fail "missing 'location ^~ /plugin-avatars/' block (the ^~ modifier is required)"
+grep -q 'proxy_pass \$dshhub_api_upstream;' <<<"$avatar_block" \
+  || fail "/plugin-avatars/ block must proxy_pass to the API upstream"
+grep -q 'proxy_set_header Cookie "";' <<<"$avatar_block" \
+  || fail "/plugin-avatars/ block must strip Cookie so avatars stay anonymous"
+if grep -Eq '(^|[[:space:]])return[[:space:]]+30[0-9]' <<<"$avatar_block"; then
+  fail "/plugin-avatars/ block must not return a 3xx status"
+fi
+
 # 4) Existing SPA routes keep falling back to index.html.
 root_block="$(block_of '    location / {')"
 [[ -n "$root_block" ]] || fail "missing SPA fallback 'location / {'"
@@ -68,6 +79,6 @@ grep -q 'proxy_pass \$dshhub_api_upstream;' <<<"$api_block" \
 #    duplicate `location ^~ /dsh/` (Nginx would refuse to start).
 ENTRYPOINT="$REPO_ROOT/web/docker-entrypoint.d/20-base-path.sh"
 [[ -f "$ENTRYPOINT" ]] || fail "missing base-path entrypoint: $ENTRYPOINT"
-grep -q '|dsh)' "$ENTRYPOINT" || fail "base-path entrypoint must reject 'dsh' as a reserved first segment"
+grep -q '|dsh|plugin-avatars)' "$ENTRYPOINT" || fail "base-path entrypoint must reject 'dsh' and 'plugin-avatars' as reserved first segments"
 
 echo "plugin-dsh-nginx-test: OK"

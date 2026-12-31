@@ -87,7 +87,8 @@ class PluginAvatarAppServiceTest {
             service.save("team", "demo", "owner", UPLOAD_ID, Set.of(), null);
             verify(storage).putObject(keyCap.capture(), any(InputStream.class), eq((long) IMAGE.length),
                     eq("image/png"));
-            assertThat(keyCap.getValue()).matches("dsh/icons/[0-9a-f]{16}\\.png");
+            assertThat(keyCap.getValue())
+                    .matches("plugin-avatars/2/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.png");
             assertThat(plugin.getActiveAvatarId()).isEqualTo(keyCap.getValue());
             assertThat(upload.getObjectKey()).isNull();
             verify(storage, never()).deleteObjects(anyList());
@@ -205,7 +206,8 @@ class PluginAvatarAppServiceTest {
             service.activate(version, plugin, null);
             verify(storage).putObject(keyCap.capture(), any(InputStream.class), eq((long) IMAGE.length),
                     eq("image/png"));
-            assertThat(keyCap.getValue()).matches("dsh/icons/[0-9a-f]{16}\\.png");
+            assertThat(keyCap.getValue())
+                    .matches("plugin-avatars/2/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.png");
             assertThat(plugin.getActiveAvatarId()).isEqualTo(keyCap.getValue());
             assertThat(upload.getObjectKey()).isNull();
             synchronizations().forEach(callback -> callback.afterCompletion(0));
@@ -251,8 +253,8 @@ class PluginAvatarAppServiceTest {
     void activateFallsBackToThePackageIconOnlyWhenNoAvatarExists() {
         PluginVersion version = version(42L);
         service.activate(version, plugin, staged("image/svg+xml", new byte[] {1}));
-        assertThat(plugin.getActiveAvatarId()).isEqualTo("dsh/icons/" + com.scb.dshhub.domain.plugin.PluginMarketContract
-                .pluginKey("@team/demo") + ".svg");
+        assertThat(plugin.getActiveAvatarId())
+                .matches("plugin-avatars/2/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.svg");
         verify(storage).putObject(eq(plugin.getActiveAvatarId()), any(InputStream.class), eq(1L),
                 eq("image/svg+xml"));
 

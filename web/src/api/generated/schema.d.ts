@@ -3456,6 +3456,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dsh/sessions/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["uploadArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/device/authorize": {
         parameters: {
             query?: never;
@@ -4099,6 +4115,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/dsh-sessions/{id}/reparse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reparse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/client-downloads/releases": {
         parameters: {
             query?: never;
@@ -4289,6 +4321,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateProfile"];
+        trace?: never;
+    };
+    "/plugin-avatars/{pluginId}/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["avatar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/dsh/install/{namespace}/{slug}/{version}.md": {
@@ -7227,6 +7275,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dsh/app/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["checkUpdate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/download": {
         parameters: {
             query?: never;
@@ -7355,6 +7419,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["userOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/system-config/roles": {
         parameters: {
             query?: never;
@@ -7460,6 +7540,182 @@ export interface paths {
             cookie?: never;
         };
         get: operations["searchMemberCandidates_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/trajectory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["trajectory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/trajectory/records/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recordDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/events/{seq}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["event"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/event-stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["eventStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["conversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/attachments/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/attachments/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsh-sessions/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadArchive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9657,6 +9913,30 @@ export interface components {
         ClawHubDeleteResponse: {
             ok?: boolean;
         };
+        ApiResponseDshArchiveUploadResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshArchiveUploadResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshArchiveUploadResponse: {
+            /** Format: int64 */
+            id?: number;
+            sessionId?: string;
+            sha256?: string;
+            duplicate?: boolean;
+            parseStatus?: string;
+            /** Format: date-time */
+            receivedAt?: string;
+        };
         AuthorizeRequest: {
             userCode?: string;
         };
@@ -9935,6 +10215,27 @@ export interface components {
             /** Format: int32 */
             sortOrder?: number;
             translations: components["schemas"]["LabelTranslationItemRequest"][];
+        };
+        ApiResponseDshReparseResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshReparseResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshReparseResponse: {
+            /** Format: int64 */
+            id?: number;
+            parseStatus?: string;
+            /** Format: int64 */
+            totalTokens?: number;
         };
         ClientPlatformCreateRequest: {
             id: string;
@@ -12278,6 +12579,29 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
+        ApiResponseAppUpdateCheckResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["AppUpdateCheckResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        AppUpdateCheckResponse: {
+            hasUpdate?: boolean;
+            version?: string;
+            downloadUrl?: string;
+            sha256?: string;
+            fileName?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
         ApiResponseClientDownloadCatalogueResponse: {
             /** Format: int32 */
             code?: number;
@@ -12389,6 +12713,29 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        ApiResponseUserOptionsResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["UserOptionsResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        UserOption: {
+            userId?: string;
+            userName?: string;
+            avatarUrl?: string;
+        };
+        UserOptionsResponse: {
+            items?: components["schemas"]["UserOption"][];
+            hasNext?: boolean;
         };
         ApiResponseListPlatformRoleResponse: {
             /** Format: int32 */
@@ -12554,6 +12901,470 @@ export interface components {
             details?: {
                 [key: string]: Record<string, never>;
             };
+        };
+        ApiResponseDshSessionListResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshSessionListResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshSessionListResponse: {
+            items?: components["schemas"]["DshSessionSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            stats?: components["schemas"]["DshSessionListStatsResponse"];
+        };
+        DshSessionListStatsResponse: {
+            /** Format: int64 */
+            sessionCount?: number;
+            /** Format: int64 */
+            userCount?: number;
+            /** Format: int64 */
+            totalTokens?: number;
+        };
+        DshSessionSummaryResponse: {
+            /** Format: int64 */
+            id?: number;
+            sessionId?: string;
+            title?: string;
+            displayTitle?: string;
+            userId?: string;
+            userName?: string;
+            dshApplicationVersion?: string;
+            /** Format: date-time */
+            firstTurnStartAt?: string;
+            /** Format: date-time */
+            sessionReceivedAt?: string;
+            parseStatus?: string;
+            parseError?: string;
+        };
+        ApiResponseDshSessionDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshSessionDetailResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshSessionDetailResponse: {
+            /** Format: int64 */
+            id?: number;
+            sessionId?: string;
+            title?: string;
+            displayTitle?: string;
+            userId?: string;
+            userName?: string;
+            dshApplicationVersion?: string;
+            /** Format: date-time */
+            firstTurnStartAt?: string;
+            /** Format: date-time */
+            sessionReceivedAt?: string;
+            parseStatus?: string;
+            parseError?: string;
+            /** Format: date-time */
+            lastTurnEndAt?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            /** Format: int64 */
+            totalTokens?: number;
+            sessionObjectKey?: string;
+            archiveAvailable?: boolean;
+        };
+        ApiResponseDshTrajectoryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshTrajectoryResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshSessionStatsResponse: {
+            /** Format: int64 */
+            turns?: number;
+            /** Format: int64 */
+            steps?: number;
+            /** Format: int64 */
+            llmMs?: number;
+            /** Format: int64 */
+            toolMs?: number;
+            /** Format: int64 */
+            ttftMs?: number;
+            /** Format: int64 */
+            ttftSteps?: number;
+            /** Format: int64 */
+            decodeMs?: number;
+            /** Format: int64 */
+            decodeTokens?: number;
+        };
+        DshTrajectoryResponse: {
+            stats?: components["schemas"]["DshSessionStatsResponse"];
+            usage?: components["schemas"]["DshUsageResponse"];
+            /** Format: int32 */
+            totalTurns?: number;
+            /** Format: int32 */
+            fromTurn?: number;
+            /** Format: int32 */
+            turnLimit?: number;
+            hasMore?: boolean;
+            turns?: components["schemas"]["DshTrajectoryTurn"][];
+        };
+        DshTrajectoryTurn: {
+            /** Format: int32 */
+            turn?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            records?: components["schemas"]["Record"][];
+        };
+        DshUsageResponse: {
+            /** Format: int64 */
+            uncachedInputTokens?: number;
+            /** Format: int64 */
+            outputTokens?: number;
+            /** Format: int64 */
+            cacheReadTokens?: number;
+            /** Format: int64 */
+            cacheWriteTokens?: number;
+            /** Format: int64 */
+            reasoningTokens?: number;
+            /** Format: int64 */
+            totalTokens?: number;
+        };
+        Record: {
+            id?: string;
+            type?: string;
+            /** Format: int32 */
+            turn?: number;
+            /** Format: int32 */
+            step?: number;
+            /** Format: int32 */
+            requestNumber?: number;
+            status?: string;
+            label?: string;
+            preview?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            /** Format: int64 */
+            ttftMs?: number;
+            /** Format: int64 */
+            decodeMs?: number;
+            messageSource?: Record<string, never>;
+            argumentsPreview?: string;
+            resultPreview?: string;
+            usage?: components["schemas"]["DshUsageResponse"];
+            model?: components["schemas"]["Route"];
+            tool?: components["schemas"]["ToolInfo"];
+            frameSeqs?: number[];
+        };
+        Route: {
+            provider?: string;
+            model?: string;
+        };
+        ToolInfo: {
+            name?: string;
+            callId?: string;
+            target?: string;
+            isError?: boolean;
+        };
+        ApiResponseDshTrajectoryRecordDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshTrajectoryRecordDetailResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        Assistant: {
+            reasoning?: string;
+            text?: string;
+            toolCalls?: components["schemas"]["ToolCallContent"][];
+        };
+        DshTrajectoryRecordDetailResponse: {
+            record?: components["schemas"]["Record"];
+            assistant?: components["schemas"]["Assistant"];
+            toolCall?: components["schemas"]["ToolCall"];
+            systemPrompt?: components["schemas"]["SystemPrompt"];
+            options?: components["schemas"]["Options"];
+            raw?: components["schemas"]["Raw"];
+        };
+        JsonNode: Record<string, never>;
+        Options: {
+            recorded?: boolean;
+            value?: components["schemas"]["JsonNode"];
+        };
+        Raw: {
+            /** Format: int64 */
+            seq?: number;
+            type?: string;
+            /** Format: date-time */
+            time?: string;
+            payload?: components["schemas"]["JsonNode"];
+        };
+        SystemPrompt: {
+            text?: string;
+            tools?: string[];
+        };
+        ToolCall: {
+            arguments?: components["schemas"]["JsonNode"];
+            schemaAvailable?: boolean;
+            result?: string;
+            error?: string;
+        };
+        ToolCallContent: {
+            /** @enum {string} */
+            kind: "tool-call";
+            callId?: string;
+            name?: string;
+            arguments?: string;
+            status?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            resultPreview?: string;
+            /** Format: int64 */
+            resultSeq?: number;
+            error?: string;
+        };
+        ApiResponseDshEventListResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshEventListResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshEventItemResponse: {
+            /** Format: int64 */
+            seq?: number;
+            type?: string;
+            /** Format: date-time */
+            time?: string;
+            lane?: string;
+            /** Format: int32 */
+            turn?: number;
+            /** Format: int32 */
+            step?: number;
+            summary?: string;
+        };
+        DshEventListResponse: {
+            items?: components["schemas"]["DshEventItemResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        ApiResponseDshEventDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshEventDetailResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshEventDetailResponse: {
+            /** Format: int64 */
+            seq?: number;
+            type?: string;
+            /** Format: date-time */
+            time?: string;
+            lane?: string;
+            /** Format: int32 */
+            turn?: number;
+            /** Format: int32 */
+            step?: number;
+            redacted?: boolean;
+            payload?: components["schemas"]["JsonNode"];
+        };
+        ApiResponseDshEventStreamResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshEventStreamResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshAttachmentItem: {
+            entryPath?: string;
+            fileName?: string;
+            mediaType?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
+        DshEventStreamResponse: {
+            events?: components["schemas"]["DshSessionEvent"][];
+            attachments?: components["schemas"]["DshAttachmentItem"][];
+            attachmentsMissing?: boolean;
+        };
+        DshSessionEvent: {
+            /** Format: int64 */
+            seq?: number;
+            type?: string;
+            /** Format: date-time */
+            time?: string;
+            data?: components["schemas"]["JsonNode"];
+            surfaceOp?: string;
+        };
+        ApiResponseDshConversationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DshConversationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        DshConversationAssistantMessage: {
+            /** Format: int64 */
+            seq?: number;
+            /** Format: date-time */
+            time?: string;
+            /** Format: int32 */
+            step?: number;
+            status?: string;
+            model?: components["schemas"]["Route"];
+            /** Format: int64 */
+            durationMs?: number;
+            /** Format: int64 */
+            ttftMs?: number;
+            /** Format: int64 */
+            decodeMs?: number;
+            usage?: components["schemas"]["DshUsageResponse"];
+            content?: components["schemas"]["DshConversationContent"][];
+        };
+        DshConversationAttachment: {
+            name?: string;
+            mediaType?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+        };
+        DshConversationContent: components["schemas"]["DshConversationTextContent"] | components["schemas"]["ToolCallContent"];
+        DshConversationProcess: {
+            items?: components["schemas"]["DshConversationProcessItem"][];
+            /** Format: int64 */
+            durationMs?: number;
+        };
+        DshConversationProcessItem: {
+            kind?: string;
+            label?: string;
+            /** Format: int32 */
+            count?: number;
+            status?: string;
+            target?: string;
+            /** Format: int64 */
+            durationMs?: number;
+        };
+        DshConversationResponse: {
+            stats?: components["schemas"]["DshSessionStatsResponse"];
+            usage?: components["schemas"]["DshUsageResponse"];
+            /** Format: int32 */
+            totalTurns?: number;
+            /** Format: int32 */
+            fromTurn?: number;
+            /** Format: int32 */
+            turnLimit?: number;
+            hasMore?: boolean;
+            turns?: components["schemas"]["DshConversationTurn"][];
+        };
+        DshConversationTextContent: {
+            /** @enum {string} */
+            kind: "text" | "reasoning";
+            text?: string;
+        };
+        DshConversationTrigger: {
+            kind?: string;
+            label?: string;
+            sourceKind?: string;
+            /** Format: int64 */
+            seq?: number;
+            /** Format: date-time */
+            time?: string;
+            text?: string;
+        };
+        DshConversationTurn: {
+            /** Format: int32 */
+            turn?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: int64 */
+            durationMs?: number;
+            endReason?: string;
+            trigger?: components["schemas"]["DshConversationTrigger"];
+            userMessage?: components["schemas"]["DshConversationUserMessage"];
+            process?: components["schemas"]["DshConversationProcess"];
+            assistantMessages?: components["schemas"]["DshConversationAssistantMessage"][];
+            usage?: components["schemas"]["DshUsageResponse"];
+            routes?: components["schemas"]["Route"][];
+            /** Format: double */
+            cacheHitPercent?: number;
+        };
+        DshConversationUserMessage: {
+            /** Format: int64 */
+            seq?: number;
+            /** Format: date-time */
+            time?: string;
+            text?: string;
+            attachments?: components["schemas"]["DshConversationAttachment"][];
         };
         AdminClientDownloadsResponse: {
             platforms?: components["schemas"]["ClientPlatformResponse"][];
@@ -19730,6 +20541,30 @@ export interface operations {
             };
         };
     };
+    uploadArchive: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-DSH-Session-Id"?: string;
+                "X-DSH-Content-Sha256"?: string;
+                "X-DSH-Client-Version"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshArchiveUploadResponse"];
+                };
+            };
+        };
+    };
     authorizeDevice: {
         parameters: {
             query?: never;
@@ -20781,6 +21616,28 @@ export interface operations {
             };
         };
     };
+    reparse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshReparseResponse"];
+                };
+            };
+        };
+    };
     uploadRelease: {
         parameters: {
             query: {
@@ -21159,6 +22016,29 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUpdateProfileResponse"];
+                };
+            };
+        };
+    };
+    avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: string;
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -25635,6 +26515,29 @@ export interface operations {
             };
         };
     };
+    checkUpdate: {
+        parameters: {
+            query: {
+                platformId: string;
+                currentVersion: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAppUpdateCheckResponse"];
+                };
+            };
+        };
+    };
     downloadByQuery: {
         parameters: {
             query: {
@@ -25804,6 +26707,30 @@ export interface operations {
             };
         };
     };
+    userOptions: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUserOptionsResponse"];
+                };
+            };
+        };
+    };
     listRoles: {
         parameters: {
             query?: never;
@@ -25967,6 +26894,270 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListNamespaceCandidateUserResponse"];
+                };
+            };
+        };
+    };
+    list_8: {
+        parameters: {
+            query?: {
+                q?: string;
+                userId?: string[];
+                parseStatus?: string;
+                sessionStartFrom?: string;
+                sessionStartTo?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshSessionListResponse"];
+                };
+            };
+        };
+    };
+    detail_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshSessionDetailResponse"];
+                };
+            };
+        };
+    };
+    trajectory: {
+        parameters: {
+            query?: {
+                fromTurn?: number;
+                turnLimit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshTrajectoryResponse"];
+                };
+            };
+        };
+    };
+    recordDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                recordId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshTrajectoryRecordDetailResponse"];
+                };
+            };
+        };
+    };
+    events: {
+        parameters: {
+            query?: {
+                type?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshEventListResponse"];
+                };
+            };
+        };
+    };
+    event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                seq: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshEventDetailResponse"];
+                };
+            };
+        };
+    };
+    eventStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshEventStreamResponse"];
+                };
+            };
+        };
+    };
+    conversation: {
+        parameters: {
+            query?: {
+                fromTurn?: number;
+                turnLimit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDshConversationResponse"];
+                };
+            };
+        };
+    };
+    preview_4: {
+        parameters: {
+            query: {
+                entryPath: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    downloadAttachment: {
+        parameters: {
+            query: {
+                entryPath: string;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    downloadArchive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };

@@ -15,9 +15,10 @@ const RESERVED_FIRST_SEGMENTS = new Set([
   'runtime-config.js',
   '_dshhub-analytics',
   // Reserved since T06: web/nginx.conf.template declares `location ^~ /dsh/` for the
-  // plugin market index. A `/dsh/` base path would generate a duplicate location and
-  // Nginx would refuse to start.
+  // plugin market index and `location ^~ /plugin-avatars/` for public avatars. A base
+  // path starting with either would generate a duplicate location and Nginx would refuse to start.
   'dsh',
+  'plugin-avatars',
 ])
 
 /**

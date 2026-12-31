@@ -74,14 +74,34 @@ public class PluginIndexController extends BaseApiController {
     }
 
     /**
-     * 获取插件图标。
+     * 获取插件公开头像：`/plugin-avatars/{pluginId}/{uuid}.{ext}`，与对象键同构。
      */
-    @GetMapping(PluginMarketContract.ICON_KEY_PREFIX + "{key}")
+    @GetMapping(PluginMarketContract.AVATAR_PATH_PREFIX + "{pluginId}/{file}")
+    public ResponseEntity<byte[]> avatar(@PathVariable String pluginId, @PathVariable String file) {
+        if (pluginId == null || !pluginId.matches("^[1-9][0-9]*$")) {
+            return ResponseEntity.notFound().build();
+        }
+        String objectKey;
+        try {
+            objectKey = PluginMarketContract.avatarObjectKeyFromPath(Long.valueOf(pluginId), file);
+        } catch (IllegalArgumentException invalid) {
+            return ResponseEntity.notFound().build();
+        }
+        return servePublicIcon(objectKey);
+    }
+
+    /**
+     * 存量 `dsh/icons/{key}` 兼容读：不迁移桶内旧对象，头像被替换后自然失效。
+     */
+    @GetMapping(PluginMarketContract.LEGACY_ICON_KEY_PREFIX + "{key}")
     public ResponseEntity<byte[]> icon(@PathVariable String key) {
         if (key == null || !key.matches(ICON_KEY_PATTERN)) {
             return ResponseEntity.notFound().build();
         }
-        String objectKey = PluginMarketContract.ICON_KEY_PREFIX + key;
+        return servePublicIcon(PluginMarketContract.LEGACY_ICON_KEY_PREFIX + key);
+    }
+
+    private ResponseEntity<byte[]> servePublicIcon(String objectKey) {
         if (!pluginInstallDocService.isPublicIcon(objectKey)) {
             return ResponseEntity.notFound().header(HttpHeaders.CACHE_CONTROL, "no-store").build();
         }

@@ -223,18 +223,26 @@ public final class PluginIndexAssembler {
                 .orElse(null);
     }
 
-    /** 对象键 {@code dsh/icons/{key}.{ext}} → 索引相对路径 {@code icons/{key}.{ext}}。 */
+    /**
+     * 头像对象键 → 索引内 {@code plugins[].icon} 相对路径（相对 {@code /dsh/index.json}）。
+     *
+     * <p>新键 {@code plugin-avatars/{pluginId}/{uuid}.{ext}} 映射为 {@code ../plugin-avatars/...}，
+     * 按 URL 相对路径解析后即 {@code /plugin-avatars/...}；存量 {@code dsh/icons/...} 沿用
+     * {@code icons/...}，保证存量头像在替换前仍可被索引引用。
+     */
     static String iconRelativePath(String iconObjectKey) {
         if (iconObjectKey == null || iconObjectKey.isBlank()) {
             return null;
         }
         String key = iconObjectKey.trim();
-        if (key.startsWith(PluginMarketContract.ICON_OBJECT_KEY_ROOT)) {
-            key = key.substring(PluginMarketContract.ICON_OBJECT_KEY_ROOT.length());
+        if (key.startsWith(PluginMarketContract.AVATAR_KEY_PREFIX)) {
+            return PluginMarketContract.AVATAR_INDEX_RELATIVE_PREFIX + key;
         }
-        return key.startsWith(PluginMarketContract.ICON_RELATIVE_PREFIX)
-                ? key
-                : PluginMarketContract.ICON_RELATIVE_PREFIX + key;
+        if (key.startsWith(PluginMarketContract.LEGACY_ICON_KEY_PREFIX)) {
+            return PluginMarketContract.LEGACY_ICON_RELATIVE_PREFIX
+                    + key.substring(PluginMarketContract.LEGACY_ICON_KEY_PREFIX.length());
+        }
+        throw new IllegalArgumentException("unsupported avatar object key: " + key);
     }
 
     /**

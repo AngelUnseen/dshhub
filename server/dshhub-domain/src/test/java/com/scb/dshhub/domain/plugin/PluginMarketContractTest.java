@@ -21,43 +21,59 @@ class PluginMarketContractTest {
 
     @Test
     void objectKeysMatchFrozenTemplates() {
-        assertEquals("dsh/index/current.json", PluginMarketContract.INDEX_POINTER_KEY);
-        assertEquals("dsh/index/v0000000042.json", PluginMarketContract.indexObjectKey(42));
-        assertEquals("dsh/index/v0000000000.json", PluginMarketContract.indexObjectKey(0));
-        assertEquals("dsh/icons/0c981653eb38f219.svg",
-                PluginMarketContract.iconObjectKey("0c981653eb38f219", "svg"));
-        assertEquals("dsh/icons/0c981653eb38f219.webp",
-                PluginMarketContract.iconObjectKey("0c981653eb38f219", "webp"));
-        assertEquals("plugin-packages/123/package.tgz", PluginMarketContract.tarballObjectKey(123L));
-        assertEquals("plugins/123/docs/guide.md",
-                PluginMarketContract.fileObjectKey(123L, "docs/guide.md"));
+        assertEquals("plugin-index/current.json", PluginMarketContract.INDEX_POINTER_KEY);
+        assertEquals("plugin-index/v0000000042.json", PluginMarketContract.indexObjectKey(42));
+        assertEquals("plugin-index/v0000000000.json", PluginMarketContract.indexObjectKey(0));
+        assertEquals("plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.svg",
+                PluginMarketContract.avatarObjectKey(3L, "0c981653-eb38-4f21-9a01-000000000001", "svg"));
+        assertEquals("plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.webp",
+                PluginMarketContract.avatarObjectKey(3L, "0c981653-eb38-4f21-9a01-000000000001", "webp"));
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.tarballObjectKey(null));
+                () -> PluginMarketContract.avatarObjectKey(3L, "../escape", "png"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.avatarObjectKey(3L, "0c981653-eb38-4f21-9a01-000000000001", "gif"));
+        assertEquals("plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.png",
+                PluginMarketContract.avatarObjectKeyFromPath(3L,
+                        "0c981653-eb38-4f21-9a01-000000000001.png"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.avatarObjectKeyFromPath(3L, "../../etc/passwd"));
+        assertEquals("plugin-packages/3/123/package.tgz",
+                PluginMarketContract.tarballObjectKey(3L, 123L));
+        assertEquals("plugins/3/123/docs/guide.md",
+                PluginMarketContract.fileObjectKey(3L, 123L, "docs/guide.md"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.tarballObjectKey(null, 123L));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.tarballObjectKey(3L, null));
     }
 
     /**
      * 成员文件键与整包键必须是两个命名空间：包内真的有 {@code package.tgz} 时不能与整包撞键。
      *
-     * <p>键里没有 pluginId 是刻意的：版本行可能先于插件行存在，发布只改归属、不搬字节。
+     * <p>两层 ID 都必填，因此不同插件即使发布相同版本、或不同版本之间也不会撞键。
      */
     @Test
     void fileKeysAreSeparateFromTheTarballKeyAndRejectUnsafePaths() {
-        assertEquals("plugin-packages/7/package.tgz", PluginMarketContract.tarballObjectKey(7L));
-        assertEquals("plugins/7/package.tgz", PluginMarketContract.fileObjectKey(7L, "package.tgz"));
-        assertTrue(!PluginMarketContract.tarballObjectKey(7L)
-                .equals(PluginMarketContract.fileObjectKey(7L, "package.tgz")));
+        assertEquals("plugin-packages/3/7/package.tgz", PluginMarketContract.tarballObjectKey(3L, 7L));
+        assertEquals("plugins/3/7/package.tgz", PluginMarketContract.fileObjectKey(3L, 7L, "package.tgz"));
+        assertTrue(!PluginMarketContract.tarballObjectKey(3L, 7L)
+                .equals(PluginMarketContract.fileObjectKey(3L, 7L, "package.tgz")));
+        assertTrue(!PluginMarketContract.fileObjectKey(3L, 7L, "a.md")
+                .equals(PluginMarketContract.fileObjectKey(4L, 7L, "a.md")));
 
         // 绝对路径 / 空段 / 点段一律拒绝生成键。
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.fileObjectKey(7L, "/etc/passwd"));
+                () -> PluginMarketContract.fileObjectKey(3L, 7L, "/etc/passwd"));
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.fileObjectKey(7L, "../escape"));
+                () -> PluginMarketContract.fileObjectKey(3L, 7L, "../escape"));
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.fileObjectKey(7L, "a//b"));
+                () -> PluginMarketContract.fileObjectKey(3L, 7L, "a//b"));
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.fileObjectKey(7L, ""));
+                () -> PluginMarketContract.fileObjectKey(3L, 7L, ""));
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.fileObjectKey(null, "a.md"));
+                () -> PluginMarketContract.fileObjectKey(null, 7L, "a.md"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.fileObjectKey(3L, null, "a.md"));
     }
 
     @Test

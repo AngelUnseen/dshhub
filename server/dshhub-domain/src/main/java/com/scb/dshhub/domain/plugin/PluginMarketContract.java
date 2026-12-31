@@ -11,6 +11,17 @@ import java.util.Set;
  *
  * <p>这些标识会持久化到对象存储或出现在协议字段中，每个常量都视为不可变：需要改名时
  * 必须升级契约版本，不能就地修改。T01R 只做机械式包名改名，不改变本类任何取值。
+ *
+ * <p><b>内容键契约 v2</b>：整包与成员文件键补上 {@code pluginId} 段，与技能侧
+ * {@code skills/{skillId}/{versionId}/{path}} / {@code packages/{skillId}/{versionId}/bundle.zip}
+ * 对齐；原 v1 键（不含 pluginId）只作为存量数据留在 DB 的 {@code tarball_key} /
+ * {@code storage_key} 中，读取与删除均以行上记录为准，不做桶内迁移。
+ *
+ * <p><b>分发键契约 v3</b>：索引对象键从 {@code dsh/index/} 迁到 {@code plugin-index/}
+ * （对外 HTTP 路径 {@code /dsh/index.json} 不变）；公开头像对象键与 HTTP 路径一起迁到
+ * {@code /plugin-avatars/{pluginId}/{uuid}.{ext}}，与技能侧 {@code skill-avatars/{skillId}/{uuid}.png}
+ * 对齐。存量 {@code dsh/index/} 与 {@code dsh/icons/} 对象不迁移，读取与删除仍以 DB 中
+ * {@code current_key} / {@code active_avatar_id} 为准；旧图标 HTTP 路径保留兼容读。
  */
 public final class PluginMarketContract {
 
@@ -21,32 +32,28 @@ public final class PluginMarketContract {
     public static final int PLUGIN_KEY_HEX_LENGTH = 16;
 
     public static final int PLUGIN_INDEX_FORMAT = 1;
-    public static final String INDEX_OBJECT_KEY_PREFIX = "dsh/index/";
+    public static final String INDEX_OBJECT_KEY_PREFIX = "plugin-index/";
     public static final String INDEX_OBJECT_KEY_SUFFIX = ".json";
     public static final int INDEX_GENERATION_DIGITS = 10;
-    public static final String INDEX_POINTER_KEY = "dsh/index/current.json";
-    public static final String ICON_KEY_PREFIX = "dsh/icons/";
-    /** 整包对象键前缀：`plugin-packages/{versionId}/package.tgz`。 */
+    public static final String INDEX_POINTER_KEY = "plugin-index/current.json";
+
+    /** 公开头像对象键前缀，与 HTTP 路径前缀一致：`plugin-avatars/{pluginId}/{uuid}.{ext}`。 */
+    public static final String AVATAR_KEY_PREFIX = "plugin-avatars/";
+    public static final String AVATAR_PATH_PREFIX = "/plugin-avatars/";
+    /** 存量公开图标对象键前缀：只用于兼容读取，不再新写。 */
+    public static final String LEGACY_ICON_KEY_PREFIX = "dsh/icons/";
+
+    /** 整包对象键前缀：`plugin-packages/{pluginId}/{versionId}/package.tgz`。 */
     public static final String PACKAGE_KEY_PREFIX = "plugin-packages/";
     public static final String PACKAGE_KEY_SUFFIX = "/package.tgz";
 
     /**
-     * 源码快照对象键前缀：`plugin-sources/{versionId}/package.tgz`。
-     *
-     * <p>服务端构建的输入。与 {@link #PACKAGE_KEY_PREFIX} 分开是必须的：整包键在构建成功后
-     * 要被**构建产物**占用（扫描与代发读它），源码若同键就会被覆盖，事后再也答不出「这份产物
-     * 是哪份源码构建的」。
-     */
-    public static final String SOURCE_KEY_PREFIX = "plugin-sources/";
-
-    /**
-     * 成员文件对象键前缀：`plugins/{versionId}/{path}`。
+     * 成员文件对象键前缀：`plugins/{pluginId}/{versionId}/{path}`。
      *
      * <p>与 {@link #PACKAGE_KEY_PREFIX} 分开，是因为两者可能包含同名成员
      * （包内真的有 {@code package.tgz} 时不能与整包撞键）。
      *
-     * <p><b>键里没有 pluginId</b>：版本行可能先于插件行存在，归属在发布时才确定；
-     * 发布只改 {@code plugin_id}、不搬字节，因此键不能携带归属信息。删除按
+     * <p>键带 {@code pluginId} 与技能侧对齐，桶内可直接看出归属；删除仍按
      * {@code plugin_file.storage_key} 逐条收集，不做前缀扫描。
      */
     public static final String FILE_KEY_PREFIX = "plugins/";
@@ -57,11 +64,14 @@ public final class PluginMarketContract {
 
     public static final Set<String> ICON_EXTENSIONS = Set.of("svg", "png", "jpg", "webp");
 
-        /** 索引内 {@code plugins[].icon} 的相对路径前缀（与 {@code /dsh/index.json} 同级解析）。 */
-    public static final String ICON_RELATIVE_PREFIX = "icons/";
+    /** 新头像对象键转索引相对路径的前缀：相对 {@code /dsh/index.json} 解析到 {@code /plugin-avatars/}。 */
+    public static final String AVATAR_INDEX_RELATIVE_PREFIX = "../";
 
-        /** 图标对象键去掉该前缀后即为索引里的相对路径（{@code dsh/index.json} 与 {@code dsh/icons/} 同级）。 */
-    public static final String ICON_OBJECT_KEY_ROOT = "dsh/";
+    /** 存量图标在索引里的相对路径前缀（与 {@code /dsh/index.json} 同级解析）。 */
+    public static final String LEGACY_ICON_RELATIVE_PREFIX = "icons/";
+
+    private static final java.util.regex.Pattern AVATAR_UUID =
+            java.util.regex.Pattern.compile("^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$");
 
         /** 单次构建的候选项上限（裁决 D5：常量 + 超限 warn，不新增配置键）。 */
     public static final int INDEX_MAX_PLUGINS = 500;
@@ -205,7 +215,7 @@ public final class PluginMarketContract {
         }
     }
 
-        /** 生成版本化索引对象键 `dsh/index/v{gen:010d}.json`。 */
+        /** 生成版本化索引对象键 `plugin-index/v{gen:010d}.json`。 */
     public static String indexObjectKey(long gen) {
         if (gen < 0) {
             throw new IllegalArgumentException("gen must not be negative");
@@ -213,15 +223,34 @@ public final class PluginMarketContract {
         return INDEX_OBJECT_KEY_PREFIX + "v" + String.format("%010d", gen) + INDEX_OBJECT_KEY_SUFFIX;
     }
 
-        /** 生成图标对象键 `dsh/icons/{pluginKey}.{ext}`。 */
-    public static String iconObjectKey(String pluginKey, String extension) {
-        if (!pluginKey.matches("[0-9a-f]{16}")) {
-            throw new IllegalArgumentException("pluginKey must be 16 lowercase hex characters");
+    /**
+     * 生成公开头像对象键 `plugin-avatars/{pluginId}/{uuid}.{ext}`。
+     *
+     * <p>与技能侧 `skill-avatars/{skillId}/{uuid}.png` 同构：HTTP 路径与对象键一致，
+     * 桶内可直接看出归属；替换只切 {@code plugin.active_avatar_id}，不覆写旧对象。
+     */
+    public static String avatarObjectKey(Long pluginId, String uuid, String extension) {
+        if (uuid == null || !AVATAR_UUID.matcher(uuid).matches()) {
+            throw new IllegalArgumentException("avatar uuid must be a canonical UUID string");
         }
         if (!ICON_EXTENSIONS.contains(extension)) {
             throw new IllegalArgumentException("unsupported icon extension: " + extension);
         }
-        return ICON_KEY_PREFIX + pluginKey + "." + extension;
+        return AVATAR_KEY_PREFIX + requireId(pluginId, "pluginId") + "/" + uuid + "." + extension;
+    }
+
+    /** 由公开头像 HTTP 路径参数还原对象键；非法形状抛 {@link IllegalArgumentException}。 */
+    public static String avatarObjectKeyFromPath(Long pluginId, String file) {
+        requireId(pluginId, "pluginId");
+        if (file == null) {
+            throw new IllegalArgumentException("avatar file must not be null");
+        }
+        int dot = file.lastIndexOf('.');
+        if (dot < 0 || !AVATAR_UUID.matcher(file.substring(0, dot)).matches()
+                || !ICON_EXTENSIONS.contains(file.substring(dot + 1))) {
+            throw new IllegalArgumentException("avatar file must be {uuid}.{ext}");
+        }
+        return AVATAR_KEY_PREFIX + pluginId + "/" + file;
     }
 
     /**
@@ -243,33 +272,28 @@ public final class PluginMarketContract {
     }
 
     /**
-     * 为一次头像发布生成新的不可变图标对象键 `dsh/icons/{16hex}.{ext}`。
+     * 为一次头像发布生成新的不可变对象键 `plugin-avatars/{pluginId}/{uuid}.{ext}`。
      *
      * <p>与技能侧 `skill-avatars/{skillId}/{uuid}.png` 同一语义：替换头像只换对象、不覆写旧对象，
      * 数据库事务失败时可以安全删掉新对象而不影响当前生效头像。
      */
-    public static String newIconObjectKey(String contentType) {
-        return iconObjectKey(pluginKey("avatar:" + java.util.UUID.randomUUID()),
-                iconExtension(contentType));
+    public static String newAvatarObjectKey(Long pluginId, String contentType) {
+        return avatarObjectKey(pluginId, java.util.UUID.randomUUID().toString(), iconExtension(contentType));
     }
 
-    /** 生成整包对象键 `plugin-packages/{versionId}/package.tgz`。 */
-    public static String tarballObjectKey(Long versionId) {
-        return PACKAGE_KEY_PREFIX + requireVersionId(versionId) + PACKAGE_KEY_SUFFIX;
-    }
-
-    /** 生成源码快照对象键 `plugin-sources/{versionId}/package.tgz`。 */
-    public static String sourceObjectKey(Long versionId) {
-        return SOURCE_KEY_PREFIX + requireVersionId(versionId) + PACKAGE_KEY_SUFFIX;
+    /** 生成整包对象键 `plugin-packages/{pluginId}/{versionId}/package.tgz`。 */
+    public static String tarballObjectKey(Long pluginId, Long versionId) {
+        return PACKAGE_KEY_PREFIX + requireId(pluginId, "pluginId") + "/"
+                + requireId(versionId, "versionId") + PACKAGE_KEY_SUFFIX;
     }
 
     /**
-     * 生成成员文件对象键 `plugins/{versionId}/{path}`。
+     * 生成成员文件对象键 `plugins/{pluginId}/{versionId}/{path}`。
      *
      * <p>路径由解包器规范化（POSIX 相对路径、无前导斜杠、无 {@code ..} 段），
      * 这里只补最后一道形状校验：越界路径不生成键，而不是生成一个"看着像"的键。
      */
-    public static String fileObjectKey(Long versionId, String path) {
+    public static String fileObjectKey(Long pluginId, Long versionId, String path) {
         if (path == null || path.isBlank() || path.startsWith("/")) {
             throw new IllegalArgumentException("plugin file path must be a relative path");
         }
@@ -278,13 +302,14 @@ public final class PluginMarketContract {
                 throw new IllegalArgumentException("plugin file path must not contain empty or dotted segments");
             }
         }
-        return FILE_KEY_PREFIX + requireVersionId(versionId) + "/" + path;
+        return FILE_KEY_PREFIX + requireId(pluginId, "pluginId") + "/"
+                + requireId(versionId, "versionId") + "/" + path;
     }
 
-    private static String requireVersionId(Long versionId) {
-        if (versionId == null || versionId <= 0) {
-            throw new IllegalArgumentException("versionId must be positive");
+    private static String requireId(Long id, String name) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException(name + " must be positive");
         }
-        return String.valueOf(versionId);
+        return String.valueOf(id);
     }
 }

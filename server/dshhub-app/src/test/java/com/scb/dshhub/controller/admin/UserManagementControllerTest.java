@@ -33,6 +33,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.mockito.ArgumentMatchers.any;
+import com.scb.dshhub.dto.UserOption;
+import com.scb.dshhub.dto.UserOptionsResponse;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -124,6 +126,22 @@ class UserManagementControllerTest {
                     """))
             .andExpect(status().isForbidden())
             .andExpect(jsonPath("$.code").value(403));
+    }
+
+    @Test
+    void auditorCanReadOptionsButNotManagementList() throws Exception {
+        var principal = new PlatformPrincipal("u", "audit", "", "", "github", Set.of("AUDITOR"));
+        var auth = new UsernamePasswordAuthenticationToken(
+                principal, null, List.of(new SimpleGrantedAuthority("ROLE_AUDITOR")));
+        when(adminUserAppService.userOptions("Ali", 0, 20)).thenReturn(
+                new UserOptionsResponse(List.of(new UserOption("42", "Alice", "/avatar.png")), false));
+        mockMvc.perform(get("/api/v1/admin/users/options").param("q", "Ali").with(authentication(auth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].userName").value("Alice"))
+                .andExpect(jsonPath("$.data.items[0].avatarUrl").value("/avatar.png"))
+                .andExpect(jsonPath("$.data.items[0].email").doesNotExist());
+        mockMvc.perform(get("/api/v1/admin/users").with(authentication(auth)))
+                .andExpect(status().isForbidden());
     }
 
     @Test

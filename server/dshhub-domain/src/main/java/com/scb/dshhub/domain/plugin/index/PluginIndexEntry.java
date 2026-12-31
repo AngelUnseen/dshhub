@@ -18,7 +18,7 @@ import java.util.Objects;
  * @param namespaceDisplayName 空间展示名（作者缺失时的回落值）
  * @param ownerDisplayName 归属人展示名（{@code user_account.display_name}）；账号缺失为 {@code null}
  * @param primaryCategorySlug 主标签 slug；无标签为 {@code null}
- * @param iconObjectKey 图标对象键 {@code dsh/icons/{pluginKey}.{ext}}；无图标为 {@code null}
+ * @param iconObjectKey 头像对象键 {@code plugin-avatars/{pluginId}/{uuid}.{ext}}（或存量 {@code dsh/icons/...}）；无图标为 {@code null}
  * @param versions 已上架版本，按上架时间倒序
  */
 public record PluginIndexEntry(Plugin plugin,

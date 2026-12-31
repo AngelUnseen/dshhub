@@ -301,9 +301,9 @@ public class PluginVersionAcceptService {
             throw bumpVersion(pkg, PluginVersionStatus.DRAFT.name());
         }
 
-        // 制品写入：整包 + 逐文件。键依赖 versionId，所以只能在这里做。
+        // 制品写入：整包 + 逐文件。键依赖 pluginId 与 versionId，所以只能在这里做。
         PluginVersionArtifactWriter.Written written =
-                artifactWriter.write(created.getId(), pkg.tarball(), pkg.entries());
+                artifactWriter.write(created.getPluginId(), created.getId(), pkg.tarball(), pkg.entries());
         created.recordArtifact(written.tarballKey(), written.tarballSizeBytes(), written.sha512(),
                 written.fileCount(), written.totalSize());
         // 头像与受理同一事务：消费暂存并把私有对象键冻结到版本上。

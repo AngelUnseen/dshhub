@@ -13,8 +13,9 @@ import java.time.Instant;
 /**
  * 一个插件版本的成员文件；与 {@code SkillFile} 同列同形。
  *
- * <p>对象键由 {@code plugins/{versionId}/{path}} 生成，不含 pluginId：版本行可能先于插件行存在，
- * 发布只改归属、不搬字节。删除时按本行 {@code storageKey} 逐个删除，不做前缀扫描。
+ * <p>对象键由 {@code plugins/{pluginId}/{versionId}/{path}} 生成，与技能侧
+ * {@code skills/{skillId}/{versionId}/{path}} 对齐。删除时按本行 {@code storageKey}
+ * 逐个删除，不做前缀扫描，因此 v1 存量键也能正常清理。
  */
 @Entity
 @Table(name = "plugin_file")

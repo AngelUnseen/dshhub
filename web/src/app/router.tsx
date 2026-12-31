@@ -774,6 +774,33 @@ const adminUsersRoute = createRoute({
   component: AdminUsersPage,
 })
 
+const DshAuditList = createRoleProtectedRouteComponent(
+  () => import('@/pages/dashboard/dsh-audit/list'),
+  'DshAuditList',
+  ['AUDITOR', 'SUPER_ADMIN'],
+  dashboardRouteOptions,
+)
+const DshAuditDetail = createRoleProtectedRouteComponent(
+  () => import('@/pages/dashboard/dsh-audit/detail'),
+  'DshAuditDetail',
+  ['AUDITOR', 'SUPER_ADMIN'],
+  dashboardRouteOptions,
+)
+
+const dshAuditListRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/dsh-audit',
+  beforeLoad: requireAuth,
+  component: DshAuditList,
+})
+
+const dshAuditDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/dsh-audit/$id',
+  beforeLoad: requireAuth,
+  component: DshAuditDetail,
+})
+
 const adminAuditLogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'admin/audit-log',
@@ -874,6 +901,8 @@ const routeTree = rootRoute.addChildren([
   settingsAccountsRoute,
   adminUsersRoute,
   adminAuditLogRoute,
+  dshAuditListRoute,
+  dshAuditDetailRoute,
   adminLabelsRoute,
   systemConfigRoute,
   adminNamespacesRoute,

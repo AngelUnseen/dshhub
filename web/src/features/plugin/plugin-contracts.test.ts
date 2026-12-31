@@ -9,7 +9,7 @@ import {
   PLUGIN_I18N_NAMESPACE,
   PLUGIN_GOVERNANCE_ONLY_I18N_PREFIX,
   PLUGIN_STAGING_KEY_PREFIX,
-  buildIconObjectKey,
+  buildAvatarObjectKey,
   buildIndexObjectKey,
   buildIndexPointer,
   buildStagingObjectKey,
@@ -31,20 +31,23 @@ describe('T01 shared contract: pluginKey', () => {
 })
 
 describe('T01 shared contract: object keys', () => {
-  it('freezes the versioned index body key shape dsh/index/v{gen:010d}.json', () => {
-    expect(PLUGIN_INDEX_OBJECT_KEY_PREFIX).toBe('dsh/index/')
+  it('freezes the versioned index body key shape plugin-index/v{gen:010d}.json', () => {
+    expect(PLUGIN_INDEX_OBJECT_KEY_PREFIX).toBe('plugin-index/')
     expect(PLUGIN_INDEX_GENERATION_DIGITS).toBe(10)
-    expect(buildIndexObjectKey(42)).toBe('dsh/index/v0000000042.json')
-    expect(buildIndexObjectKey(0)).toBe('dsh/index/v0000000000.json')
+    expect(buildIndexObjectKey(42)).toBe('plugin-index/v0000000042.json')
+    expect(buildIndexObjectKey(0)).toBe('plugin-index/v0000000000.json')
     expect(() => buildIndexObjectKey(-1)).toThrow(RangeError)
   })
 
-  it('freezes the pointer key and icon extension set', () => {
-    expect(PLUGIN_INDEX_POINTER_KEY).toBe('dsh/index/current.json')
+  it('freezes the pointer key and avatar key shape', () => {
+    expect(PLUGIN_INDEX_POINTER_KEY).toBe('plugin-index/current.json')
     expect([...PLUGIN_ICON_EXTENSIONS]).toEqual(['svg', 'png', 'jpg', 'webp'])
-    expect(buildIconObjectKey('0c981653eb38f219', 'svg')).toBe('dsh/icons/0c981653eb38f219.svg')
-    expect(buildIconObjectKey('0c981653eb38f219', 'webp')).toBe('dsh/icons/0c981653eb38f219.webp')
-    expect(() => buildIconObjectKey('ABCDEF0123456789', 'png')).toThrow(TypeError)
+    expect(buildAvatarObjectKey(3, '0c981653-eb38-4f21-9a01-000000000001', 'svg'))
+      .toBe('plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.svg')
+    expect(buildAvatarObjectKey('3', '0c981653-eb38-4f21-9a01-000000000001', 'webp'))
+      .toBe('plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.webp')
+    expect(() => buildAvatarObjectKey(0, '0c981653-eb38-4f21-9a01-000000000001', 'png')).toThrow(TypeError)
+    expect(() => buildAvatarObjectKey(3, 'ABCDEF0123456789', 'png')).toThrow(TypeError)
   })
 
   it('uses the version id for plugin/staging/{versionId}/package.tgz', () => {
@@ -61,17 +64,17 @@ describe('T01 shared contract: pointer object', () => {
       sha256: '9f2c',
       size: 182734,
       builtAt: '2026-11-25T10:12:31Z',
-      previous: 'dsh/index/v0000000041.json',
+      previous: 'plugin-index/v0000000041.json',
     })
     expect(Object.keys(pointer)).toEqual([...PLUGIN_INDEX_POINTER_FIELDS])
     expect(pointer).toEqual({
       format: 1,
       gen: 42,
-      key: 'dsh/index/v0000000042.json',
+      key: 'plugin-index/v0000000042.json',
       sha256: '9f2c',
       size: 182734,
       builtAt: '2026-11-25T10:12:31Z',
-      previous: 'dsh/index/v0000000041.json',
+      previous: 'plugin-index/v0000000041.json',
     })
     expect(Object.isFrozen(pointer)).toBe(true)
     expect(PLUGIN_INDEX_FORMAT).toBe(1)
@@ -80,7 +83,7 @@ describe('T01 shared contract: pointer object', () => {
   it('keeps previous null for the first generation', () => {
     const pointer = buildIndexPointer({ gen: 0, sha256: 'abc', size: 0, builtAt: '2026-01-01T00:00:00Z' })
     expect(pointer.previous).toBeNull()
-    expect(pointer.key).toBe('dsh/index/v0000000000.json')
+    expect(pointer.key).toBe('plugin-index/v0000000000.json')
   })
 })
 

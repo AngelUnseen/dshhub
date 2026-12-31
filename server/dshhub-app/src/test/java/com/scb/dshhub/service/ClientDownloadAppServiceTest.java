@@ -19,6 +19,7 @@ import com.scb.dshhub.domain.clientdownload.ClientPlatform;
 import com.scb.dshhub.domain.clientdownload.NewClientRelease;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
+import com.scb.dshhub.dto.AppUpdateCheckResponse;
 import com.scb.dshhub.dto.ClientDownloadCatalogueResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.storage.ObjectStorageService;
@@ -149,6 +150,60 @@ class ClientDownloadAppServiceTest {
         when(storage.exists(live.getObjectKey())).thenReturn(false);
 
         assertThatThrownBy(() -> service.openRelease(4L)).isInstanceOf(DomainNotFoundException.class);
+    }
+
+    @Test
+    void checkAppUpdateUsesVersionInequalityRatherThanSemverOrdering() {
+        when(domain.findLiveRelease("windows")).thenReturn(Optional.of(live("windows", "1.2.4")));
+
+        AppUpdateCheckResponse newer = service.checkAppUpdate("windows", "1.2.3");
+        assertThat(newer.hasUpdate()).isTrue();
+        assertThat(newer.version()).isEqualTo("1.2.4");
+        assertThat(newer.downloadUrl()).isEqualTo("/api/v1/client-downloads/1/file");
+        assertThat(newer.sha256()).isEqualTo("sha");
+        assertThat(newer.fileName()).isEqualTo("1.2.4.exe");
+        assertThat(newer.sizeBytes()).isEqualTo(1024L);
+
+        AppUpdateCheckResponse same = service.checkAppUpdate("windows", "1.2.4");
+        assertThat(same.hasUpdate()).isFalse();
+        assertThat(same.version()).isEqualTo("1.2.4");
+
+        // Rollback is deliberately treated as an update too: any difference triggers it.
+        assertThat(service.checkAppUpdate("windows", "1.2.5").hasUpdate()).isTrue();
+    }
+
+    @Test
+    void checkAppUpdateReturnsNullFieldsWhenPlatformHasNoLivePackage() {
+        when(domain.findLiveRelease("founder")).thenReturn(Optional.empty());
+
+        AppUpdateCheckResponse response = service.checkAppUpdate("founder", "1.0.0");
+
+        assertThat(response.hasUpdate()).isFalse();
+        assertThat(response.version()).isNull();
+        assertThat(response.downloadUrl()).isNull();
+        assertThat(response.sha256()).isNull();
+        assertThat(response.fileName()).isNull();
+        assertThat(response.sizeBytes()).isNull();
+    }
+
+    @Test
+    void checkAppUpdateBuildsAbsoluteDownloadUrlFromConfiguredPublicBaseUrl() {
+        ClientDownloadAppService withBase = new ClientDownloadAppService(
+                domain, storage, auditLogService, new RequestIdAccessor(), 10L,
+                "https://dshhub.example.com/subpath/");
+        when(domain.findLiveRelease("windows")).thenReturn(Optional.of(live("windows", "1.2.4")));
+
+        assertThat(withBase.checkAppUpdate("windows", "1.2.3").downloadUrl())
+                .isEqualTo("https://dshhub.example.com/subpath/api/v1/client-downloads/1/file");
+    }
+
+    @Test
+    void checkAppUpdateRejectsBlankArgumentsBeforeQuerying() {
+        assertThatThrownBy(() -> service.checkAppUpdate(" ", "1.2.3"))
+                .isInstanceOf(com.scb.dshhub.domain.shared.exception.DomainBadRequestException.class);
+        assertThatThrownBy(() -> service.checkAppUpdate("windows", ""))
+                .isInstanceOf(com.scb.dshhub.domain.shared.exception.DomainBadRequestException.class);
+        verify(domain, never()).findLiveRelease(anyString());
     }
 
     private static ClientDownload live(String platformId, String version) {

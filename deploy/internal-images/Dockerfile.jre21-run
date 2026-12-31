@@ -1,0 +1,13 @@
+# 派生镜像：server 运行层基础镜像
+# 用途：在 eclipse-temurin:21-jre-noble 上预装 wget，并固化 uid=100/gid=101 的 app 用户
+# 构建（从仓库根目录）：
+#   docker build -f deploy/internal-images/Dockerfile.jre21-run \
+#     -t HARBOR_HOST/dshhub/jre21-run:21 deploy/internal-images
+# 若在内网机器上重建且无法访问公网 apt 源，请先把 apt 源改为内网源。
+FROM eclipse-temurin:21-jre-noble
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends wget \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid 101 app \
+ && useradd --system --uid 100 --gid app --create-home app

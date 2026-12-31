@@ -186,7 +186,7 @@ validate_web_base_path_format() {
     first_segment=${value#/}
     first_segment=${first_segment%%/*}
     case "$first_segment" in
-      api|oauth2|login|assets|registry|nginx-health|.well-known|runtime-config.js|_dshhub-analytics|dsh)
+      api|oauth2|login|assets|registry|nginx-health|.well-known|runtime-config.js|_dshhub-analytics|dsh|plugin-avatars)
         error "DSHHUB_WEB_BASE_PATH must not start with a segment reserved by the DSHHub server ($first_segment); it would shadow the server's own Nginx location: $value"
         ;;
     esac

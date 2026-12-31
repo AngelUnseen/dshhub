@@ -128,6 +128,18 @@ class PluginIndexAssemblerMappingTest {
     }
 
     @Test
+    @DisplayName("新头像对象键转 ../plugin-avatars/... 相对路径，相对 /dsh/index.json 解析为 /plugin-avatars/...")
+    void mapsNewAvatarKeyToParentRelativeIconPath() {
+        String key = "plugin-avatars/3/0c981653-eb38-4f21-9a01-000000000001.png";
+        assertThat(PluginIndexAssembler.iconRelativePath(key))
+                .isEqualTo("../" + key);
+        assertThat(PluginIndexAssembler.iconRelativePath("dsh/icons/0123456789abcdef.svg"))
+                .isEqualTo("icons/0123456789abcdef.svg");
+        assertThatThrownBy(() -> PluginIndexAssembler.iconRelativePath("other/bucket/icon.png"))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @DisplayName("主标签取查询侧算好的 slug；仓库地址来自版本（插件行不再存）")
     void keepsPrimaryCategoryAndRepository() {
         Plugin plugin = listedPlugin("bar");
